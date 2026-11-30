@@ -19,7 +19,8 @@ export const dictionaries = {
     "meetings.granola.noAttempt": "No check has been recorded yet.",
     "meetings.granola.unknownAttempt": "The last attempt time is unknown.",
     "meetings.granola.failed": "The last check failed. New notes may not appear.",
-    "meetings.granola.unavailable": "Granola status is unavailable. Try reloading the page."
+    "meetings.granola.unavailable": "Granola status is unavailable. Try reloading the page.",
+    "home.stickers.actionFailed": "Could not complete the action. Please try again."
   },
   "ru": {
     "settings.notificationSound.title": "Звук уведомлений",
@@ -40,6 +41,7 @@ export const dictionaries = {
     "meetings.granola.noAttempt": "Попыток проверки ещё нет.",
     "meetings.granola.unknownAttempt": "Время последней попытки неизвестно.",
     "meetings.granola.failed": "Последняя проверка не удалась. Новые заметки могут не появиться.",
-    "meetings.granola.unavailable": "Granola: статус недоступен. Попробуйте обновить страницу."
+    "meetings.granola.unavailable": "Granola: статус недоступен. Попробуйте обновить страницу.",
+    "home.stickers.actionFailed": "Не получилось. Попробуйте ещё раз."
   }
 } as const;
