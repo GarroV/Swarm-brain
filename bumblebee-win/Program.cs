@@ -7,13 +7,30 @@ public static class Program
     {
         if (args.Contains("--selftest")) return SelfTest.Run(args).GetAwaiter().GetResult();
         if (args.Contains("--verify-ui")) return SelfTest.RunUi(args);
-        using var mutex = new Mutex(true, "Local\\BumblebeeWin", out var first);
+        if (args.Contains("--register")) return Installation.Configure(false);
+        if (args.Contains("--unregister")) return Installation.Configure(true);
+        if (args.Contains("--apply-update")) return UpdateService.Apply(args);
+        if (args.Contains("--maintenance"))
+        {
+            using var probe = new Mutex(false, UpdateService.AppMutex);
+            bool available; try { available = probe.WaitOne(0); } catch (AbandonedMutexException) { available = true; }
+            if (!available) return 0;
+            probe.ReleaseMutex();
+            return UpdateService.Maintenance().GetAwaiter().GetResult();
+        }
+        using var mutex = new Mutex(true, UpdateService.AppMutex, out var first);
         if (!first) return 0;
+        Diagnostics.Begin();
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => {
+            if (e.ExceptionObject is Exception error) Diagnostics.Error("fatal", error);
+        };
         var app = new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.DispatcherUnhandledException += (_, e) => Diagnostics.Error("ui_fatal", e.Exception);
         Settings settings;
         try { settings = Settings.Load(); }
-        catch { settings = new(); }
+        catch (Exception error) { Diagnostics.Error("settings_load", error); settings = new(); }
         var main = new MainWindow(settings);
+        main.Loaded += (_, _) => { UpdateService.Healthy(args); if (args.Contains("--background")) main.Collapse(); };
         app.Run(main);
         return 0;
     }

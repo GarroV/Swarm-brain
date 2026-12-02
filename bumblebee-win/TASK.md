@@ -1,33 +1,45 @@
-# Windows client — first preview
+# Windows client — installable preview 0.2.0
 
 Branch: `GarroV/bumblebee-win`.
-Component: `bumblebee-win`; independent Windows application and version sequence.
+Component: `bumblebee-win`; independent Windows application and release sequence.
 
-Owner requirement: start a Windows version in a separate branch and component.
-Initial scope: recording microphone and output audio, durable local files,
-existing server protocol, one expandable bee and the daily board.
-The Windows client has a smaller feature scope and separate release cadence.
+Owner requirement: provide an installer for a first external user now, preserve
+room for subsequent improvements and updates. Automatic calendar monitoring and
+per-user diagnostics are part of the client; a complete macOS port is not required.
 
-## Current state
+## Verified result
 
-Native Windows build succeeds. Physical microphone/loopback capture, queue/API
-checks and a walk through the recording screen have passed on Windows 11 x64.
-Screenshots were captured from the native WPF window. The portable package was
-built through build.ps1, including the isolated protocol checks. Native audio
-checks passed (19), desktop recording walkthrough passed (6). Evidence is saved
-in verification.json and tied to the native source inputs. This is a preview,
-not a team rollout; no live meetings were created during verification.
+- Native Windows 11 x64 self-contained executable and per-user Inno Setup installer.
+- Actual WASAPI microphone/loopback capture and the expanded/collapsed recording screen.
+- Queue, retry, ownership, API upload contract, calendar reminders/removals/auth failures,
+  diagnostics contract, import of a web setup command without execution, signed-manifest
+  verification and rejection of a modified manifest/foreign download host.
+- Native checks: 26 passed. Recording screen walkthrough: 6 passed, with screenshots.
+- Real installer: install, executable identity, startup/limited maintenance registration,
+  reinstall preserving data, uninstall preserving data and removing registration passed.
+- `verification.json` binds native evidence to sources and EXE. Installer hash and
+  five installer checks are in `installer-verification.json`.
+- Installer, user instruction and native screen images copied to the owner's Downloads;
+  downloaded installer SHA256 matches the tested installer.
+- Knowledge instruction saved and retrieved from Roy:
+  `83a93efa-b5cc-4e55-bd27-697c8e746345` (02 December 2026).
+- Test tasks and test installation removed from the shared Windows stand afterward.
 
-Pending recordings are bound to the authenticated account before upload. A new
-key for another account cannot transfer existing audio; this is checked before
-claim or ingest. Device-start failures do not claim that a recording was saved.
+No production meeting or audio upload was created by these isolated checks.
+No production API, web settings, macOS release or update feed was deployed.
 
-## Remaining before team use
+## Explicit preview limits
 
-- Authorised end-to-end claim/ingest on a test meeting against the live server.
-- Windows-specific key provisioning and download entry in the web settings.
-- Platform-aware presence/heartbeat contract without overwriting macOS presence.
-- Device-specific credential lifecycle so a new device cannot revoke the other.
-- Default-device changes during recording and explicit device selection.
-- Installer signing, update distribution and broader Windows machine coverage.
-- Meeting admission detection and the remaining macOS board features.
+- Live account/calendar and a complete server transcription will be first exercised
+  with the recipient's own key and a deliberate test meeting.
+- Windows update client, signature verification, idle gate, helper and rollback are
+  implemented. No Windows feed has been published; replacement between two actual
+  published versions has not yet been exercised. Until publication, periodic checks
+  may report an unavailable channel. Reinstallation preserves user data.
+- Installer has no publisher certificate yet and can trigger a Windows warning.
+- Operational diagnostics can be inspected remotely from recorder_diagnostics,
+  by authenticated user plus installation ID. Remote desktop control is not bundled.
+- Meeting admission detection is absent: users start recording after joining.
+- Shared device credential lifecycle and platform-aware presence remain server work;
+  do not rotate an existing Mac credential when connecting a second device.
+- Default audio-device changeover during a recording is not implemented.

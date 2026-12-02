@@ -37,6 +37,7 @@ public static class SelfTest
         try
         {
             await Contracts();
+            await OperationsContracts();
             if (args.Contains("--audio")) await Capture();
             Report(output, "selftest"); Directory.Delete(Paths.Root, true); return 0;
         }
@@ -44,6 +45,7 @@ public static class SelfTest
     }
     private static async Task Contracts()
     {
+        Check(CredentialInput.Extract("curl fixture | SWARM_TOKEN='fixture-key' bash") == "fixture-key", "web setup command imports only credential and never executes shell");
         var settings = new Settings { Token = new string('x', 40) };
         settings.Save();
         Check(Settings.Load().Token == settings.Token, "DPAPI current-user credential roundtrip");
@@ -91,6 +93,27 @@ public static class SelfTest
         AudioSession.RepairWave(recovery);
         using var recovered = new WaveFileReader(recovery);
         Check(Math.Abs(recovered.TotalTime.TotalSeconds - 1) < 0.01, "interrupted WAV header repaired without deleting samples");
+    }
+    private static async Task OperationsContracts()
+    {
+        using var rsa = System.Security.Cryptography.RSA.Create(2048);
+        var payload = JsonSerializer.Serialize(new UpdateDescriptor("0.3.0", "https://github.com/GarroV/Swarm-brain/releases/download/bumblebee-win-0.3.0/bumblebee-win.exe", new string('a', 64), 2048, DateTimeOffset.UtcNow.AddDays(30)));
+        var signature = Convert.ToBase64String(rsa.SignData(Encoding.UTF8.GetBytes(payload), System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.RSASignaturePadding.Pkcs1));
+        var envelope = JsonSerializer.Serialize(new SignedUpdate(payload, signature));
+        Check(UpdateService.Verify(envelope, rsa.ExportSubjectPublicKeyInfoPem(), DateTimeOffset.UtcNow).Version == "0.3.0", "signed Windows update manifest accepted");
+        var rejected = false;
+        try { UpdateService.Verify(envelope.Replace("0.3.0", "0.4.0"), rsa.ExportSubjectPublicKeyInfoPem(), DateTimeOffset.UtcNow); }
+        catch (System.Security.Cryptography.CryptographicException) { rejected = true; }
+        Check(rejected && !UpdateService.AllowedAsset("https://example.org/bumblebee-win.exe"), "tampered manifest and foreign update host rejected");
+        var monitor = new CalendarMonitor(); var now = DateTimeOffset.UtcNow;
+        var call = new CalendarCall("fixture", "Private fixture title", now.AddMinutes(1), now.AddHours(1), "https://meet.google.com/fixture", null, false);
+        Check(monitor.Accept(new([call], null), now, false) is not null && monitor.Accept(new([call], null), now, false) is null, "calendar reminds once without starting recording");
+        Check(new CalendarMonitor().Accept(new([call with { Covered = true }], null), now, false) is null, "calendar does not remind for already covered meeting");
+        monitor.Accept(new([], null), now, false); monitor.Failure(new ApiFailure(401));
+        Check(monitor.Snapshot.Calls.Count == 0 && monitor.Message == Words.InvalidKey, "removed calendar meeting and expired credential are reflected");
+        using var handler = new FixtureApi(); using var api = new SwarmApi(new string('d', 40), handler);
+        Diagnostics.Write("fixture", new { pending = 1 });
+        Check(await Diagnostics.Send(api) && handler.DiagnosticsReceived && !string.Join("", Diagnostics.Tail()).Contains(call.Title), "per-user diagnostics contract excludes meeting content");
     }
     private static async Task Capture()
     {
@@ -167,6 +190,7 @@ internal sealed class FixtureApi : HttpMessageHandler
 {
     public bool FailUpload, Deny, ValidMultipart, Defer;
     public int Uploads, Completed;
+    public bool DiagnosticsReceived;
     public long Owner = 1;
     public List<string> Keys { get; } = [];
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
@@ -175,6 +199,12 @@ internal sealed class FixtureApi : HttpMessageHandler
         var path = request.RequestUri!.AbsolutePath;
         object response = new { ok = true };
         if (path.EndsWith("meeting-webtoken")) response = new { jwt = "fixture-session", telegram_id = Owner };
+        else if (path.EndsWith("recorder-diag"))
+        {
+            using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(token));
+            DiagnosticsReceived = body.RootElement.GetProperty("lines").GetArrayLength() > 0 && request.Headers.Authorization?.Scheme == "Bearer";
+        }
+        else if (path.EndsWith("meeting-current")) response = new { meetings = Array.Empty<object>(), reason = "google_not_connected" };
         else if (path.EndsWith("meeting-claim"))
         {
             using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(token));

@@ -9,7 +9,7 @@
     <AssemblyName>bumblebee-win</AssemblyName>
     <RootNamespace>BumblebeeWin</RootNamespace>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <ApplicationIcon>Assets/bee.ico</ApplicationIcon>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <PublishTrimmed>false</PublishTrimmed>

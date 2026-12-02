@@ -29,7 +29,7 @@ public sealed class SwarmApi : IDisposable
         client.BaseAddress = new Uri(Base);
         client.Timeout = TimeSpan.FromMinutes(15);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("bumblebee-win/0.1.0");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("bumblebee-win/" + UpdateService.Current);
     }
     private static async Task<JsonDocument> Json(HttpResponseMessage response)
     {
@@ -78,6 +78,34 @@ public sealed class SwarmApi : IDisposable
             }
         return new(tasks, meetings);
     }
+    public async Task SendDiagnostics(string kind, string[] lines)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        using var response = await client.PostAsJsonAsync("recorder-diag", new { kind, lines }, timeout.Token);
+        if (!response.IsSuccessStatusCode) throw new ApiFailure((int)response.StatusCode);
+    }
+    public async Task<CalendarSnapshot> GetCalendar()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        using var json = await Json(await client.GetAsync("meeting-current", timeout.Token));
+        var root = json.RootElement;
+        static string? S(JsonElement e, string key) => e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+        static DateTimeOffset? D(JsonElement e, string key) => DateTimeOffset.TryParse(S(e, key), out var date) ? date : null;
+        static HashSet<string> Keys(JsonElement r, string name) => r.TryGetProperty(name, out var a) && a.ValueKind == JsonValueKind.Array
+            ? a.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToHashSet() : [];
+        var covered = Keys(root, "recorded_now"); covered.ExceptWith(Keys(root, "backup_available"));
+        var raw = root.TryGetProperty("meetings", out var list) && list.ValueKind == JsonValueKind.Array ? list.EnumerateArray().ToArray()
+            : root.TryGetProperty("meeting", out var one) && one.ValueKind == JsonValueKind.Object ? [one] : Array.Empty<JsonElement>();
+        var calls = new List<CalendarCall>();
+        foreach (var e in raw)
+        {
+            var key = S(e, "identity_key"); var room = S(e, "join_url");
+            if (string.IsNullOrEmpty(key) || !Uri.TryCreate(room, UriKind.Absolute, out var uri) || uri.Scheme != "https") continue;
+            calls.Add(new(key, S(e, "title") ?? Words.Meeting, D(e, "started_at"), D(e, "ended_at"), room!,
+                e.TryGetProperty("open_url", out var open) ? (open.ValueKind == JsonValueKind.String ? open.GetString() : null) : room, covered.Contains(key)));
+        }
+        return new(calls, S(root, "reason"));
+    }
     public async Task CompleteTask(string id)
     {
         using var request = new HttpRequestMessage(HttpMethod.Patch, "swarm-api/tasks/" + Uri.EscapeDataString(id));
@@ -101,7 +129,7 @@ public sealed class SwarmApi : IDisposable
             started_at = recording.StartedAt.ToString("O"),
             ended_at = recording.StartedAt.AddSeconds(recording.Seconds).ToString("O"),
             recorded_seconds = recording.Seconds, mic_start_offset = 0,
-            agent_version = "bumblebee-win/0.1.0", join_url = recording.JoinUrl
+            agent_version = "bumblebee-win/" + UpdateService.Current, join_url = recording.JoinUrl
         }));
         recording.MeetingId = claim.RootElement.GetProperty("meeting_id").GetString();
         if (claim.RootElement.GetProperty("decision").GetString() != "transcribe")

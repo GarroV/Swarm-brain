@@ -62,7 +62,7 @@ public partial class MainWindow : Window
             if (!busy && (audio.Fault is not null || audio.Seconds >= 4 * 3600)) await ToggleRecording();
         };
         timer.Start();
-        Loaded += async (_, _) => await RefreshBoard();
+        StartOperations(testApi is not null);
         Closing += (_, e) => { if (!exiting) { e.Cancel = true; Collapse(); } };
         Closed += (_, _) => { timer.Stop(); tray.Dispose(); api?.Dispose(); pill.Close(); };
     }
@@ -85,7 +85,7 @@ public partial class MainWindow : Window
     {
         RecordButton.IsEnabled = !busy;
         RetryButton.IsEnabled = !busy && !IsRecording;
-        SaveKeyButton.IsEnabled = !busy;
+        SaveKeyButton.IsEnabled = !busy && !IsRecording && !retrying && sending.CurrentCount != 0;
         RecordButton.Content = IsRecording ? Words.Stop : Words.Record;
         pill.SetRecording(IsRecording);
     }
@@ -101,12 +101,14 @@ public partial class MainWindow : Window
                     CalendarKey = selectedMeeting?.CalendarKey, JoinUrl = selectedMeeting?.RoomUrl };
                 audio = await Task.Run(() => AudioSession.Start(draft));
                 recording = draft; StatusText.Text = Words.Recording;
+                Diagnostics.Write("record_start", new { calendar = draft.CalendarKey is not null, system = true, microphone = true });
             }
             else
             {
                 StatusText.Text = Words.Working;
                 var current = audio; audio = null;
                 await current.Stop();
+                Diagnostics.Write("record_stop", new { seconds = recording?.Seconds, state = recording?.State, fault = current.Fault?.GetType().Name });
                 StatusText.Text = Words.Saved;
                 if (api is not null && recording is not null)
                 {
@@ -118,7 +120,7 @@ public partial class MainWindow : Window
         catch (ApiFailure e) { StatusText.Text = e.Message; }
         catch (HttpRequestException) { StatusText.Text = Words.Network; }
         catch (TaskCanceledException) { StatusText.Text = Words.Network; }
-        catch (Exception) { StatusText.Text = Words.AudioUnavailable; }
+        catch (Exception error) { Diagnostics.Error("record", error); StatusText.Text = Words.AudioUnavailable; }
         finally { busy = false; UpdateControls(); }
     }
     private async Task SendRecording(Recording item)
@@ -128,11 +130,12 @@ public partial class MainWindow : Window
         {
             if (api is null || exiting) return;
             await api.Upload(item);
+            Diagnostics.Write("upload", new { state = item.State, seconds = item.Seconds });
             if (!IsRecording) StatusText.Text = item.State == "uploaded" ? Words.Sent : Words.Deferred;
         }
-        catch (RecordingOwnerMismatch e) { if (!IsRecording) StatusText.Text = e.Message; }
-        catch (ApiFailure e) { if (!IsRecording) StatusText.Text = e.Message; }
-        catch (Exception) { if (!IsRecording) StatusText.Text = Words.Network; }
+        catch (RecordingOwnerMismatch e) { Diagnostics.Error("upload", e); if (!IsRecording) StatusText.Text = e.Message; }
+        catch (ApiFailure e) { Diagnostics.Error("upload", e); if (!IsRecording) StatusText.Text = e.Message; }
+        catch (Exception error) { Diagnostics.Error("upload", error); if (!IsRecording) StatusText.Text = Words.Network; }
         finally { sending.Release(); }
     }
     private async void Record_Click(object sender, RoutedEventArgs e) => await ToggleRecording();
@@ -151,7 +154,8 @@ public partial class MainWindow : Window
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshBoard();
     private async void SaveKey_Click(object sender, RoutedEventArgs e)
     {
-        var token = TokenBox.Password.Trim();
+        if (IsRecording || busy || retrying || sending.CurrentCount == 0) return;
+        var token = CredentialInput.Extract(TokenBox.Password);
         if (token.Length < 16 || token.Any(c => c < 33 || c > 126)) { StatusText.Text = Words.InvalidKey; return; }
         SaveKeyButton.IsEnabled = false;
         var candidate = new SwarmApi(token);
@@ -162,15 +166,17 @@ public partial class MainWindow : Window
             settings.Token = token; settings.AccountId = candidate.AccountId;
             try { settings.Save(); } catch { settings.Token = previous; settings.AccountId = previousAccount; throw; }
             api?.Dispose(); api = candidate; TokenBox.Clear(); Connection.IsExpanded = false;
-            StatusText.Text = Words.Connected; await RefreshBoard();
+            StatusText.Text = Words.Connected; await RefreshBoard(); await RefreshCalendar();
+            await Diagnostics.Send(api);
         }
         catch (Exception error) { candidate.Dispose(); StatusText.Text = error is ApiFailure ? error.Message : Words.Network; }
         finally { SaveKeyButton.IsEnabled = true; }
     }
-    private async void Retry_Click(object sender, RoutedEventArgs e)
+    private async void Retry_Click(object sender, RoutedEventArgs e) => await RetrySaved();
+    private async Task RetrySaved()
     {
         if (busy || IsRecording || retrying) return;
-        if (api is null) { Connection.IsExpanded = true; StatusText.Text = Words.Saved; return; }
+        if (api is null) return;
         retrying = true; RetryButton.IsEnabled = false;
         try
         {
@@ -196,6 +202,7 @@ public partial class MainWindow : Window
         if (sender is not Button button || button.Tag is not BoardMeeting meeting) return;
         if (!Uri.TryCreate(meeting.Join, UriKind.Absolute, out var uri) || uri.Scheme != "https") return;
         selectedMeeting = meeting; MeetingTitle.Text = meeting.Title;
+        Diagnostics.Write("join_open", new { calendar = meeting.CalendarKey is not null });
         Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
         StatusText.Text = Words.JoinHint;
     }
@@ -213,6 +220,7 @@ public partial class MainWindow : Window
         if (busy) return;
         if (audio is not null) await ToggleRecording();
         exiting = true;
+        operations.Stop(); Diagnostics.End();
         api?.CancelPending();
         await lastSend;
         Close(); System.Windows.Application.Current.Shutdown();

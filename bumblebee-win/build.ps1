@@ -19,11 +19,11 @@ try {
         if ($ui.ExitCode -ne 0) { throw 'Desktop flow failed; inspect checks/ui-check.json' }
         & "$PSScriptRoot/save-verification.ps1" -Evidence $checks -Exe $exe
     }
-    Copy-Item README.md, THIRD-PARTY-NOTICES.md -Destination $Output
+    Copy-Item README.md, USER-GUIDE.txt, THIRD-PARTY-NOTICES.md -Destination $Output
     Copy-Item licenses -Destination $Output -Recurse -Force
     $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  bumblebee-win.exe" | Set-Content (Join-Path $Output 'SHA256SUMS') -Encoding ASCII
-    $package = Join-Path $Output 'bumblebee-win-0.1.0-win-x64.zip'
-    Compress-Archive -Path $exe,(Join-Path $Output 'README.md'),(Join-Path $Output 'THIRD-PARTY-NOTICES.md'),(Join-Path $Output 'licenses'),(Join-Path $Output 'SHA256SUMS') -DestinationPath $package -Force
+    $package = Join-Path $Output 'bumblebee-win-0.2.0-win-x64.zip'
+    Compress-Archive -Path $exe,(Join-Path $Output 'README.md'),(Join-Path $Output 'USER-GUIDE.txt'),(Join-Path $Output 'THIRD-PARTY-NOTICES.md'),(Join-Path $Output 'licenses'),(Join-Path $Output 'SHA256SUMS') -DestinationPath $package -Force
     Write-Output $package
 } finally { Pop-Location }

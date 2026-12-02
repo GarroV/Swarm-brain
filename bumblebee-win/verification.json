@@ -1,11 +1,12 @@
-﻿{
-    "verified_at":  "2026-12-02T13:32:12.3464172+00:00",
-    "source_sha256":  "1f43ea759522f73afbe7f1dd4ff9cae8465026dc1859c3cefe24f7786648cd0b",
-    "artifact_sha256":  "a67356323d1500c7b24aaba7374ffec94457aa0de685d3c47dcd2acc86d62e6d",
+{
+    "verified_at":  "2026-12-02T14:51:41.1228251+00:00",
+    "source_sha256":  "ab7af0337892270fca11e08f35e495f0ea6b63d9e83ebdbaa633e1f78ca202e0",
+    "artifact_sha256":  "4effea94cf8e265e5c1aa4b8e205b53a6cbf38468b13e734232339d959c07814",
     "native":  {
                    "passed":  true,
-                   "checks":  19,
+                   "checks":  26,
                    "evidence":  [
+                                    "web setup command imports only credential and never executes shell",
                                     "DPAPI current-user credential roundtrip",
                                     "credential not stored as plaintext",
                                     "failed upload is not reported as accepted",
@@ -20,12 +21,18 @@
                                     "task completion uses authenticated task route",
                                     "401 cannot replace saved credential",
                                     "interrupted WAV header repaired without deleting samples",
+                                    "signed Windows update manifest accepted",
+                                    "tampered manifest and foreign update host rejected",
+                                    "calendar reminds once without starting recording",
+                                    "calendar does not remind for already covered meeting",
+                                    "removed calendar meeting and expired credential are reflected",
+                                    "per-user diagnostics contract excludes meeting content",
                                     "real WASAPI system and microphone capture",
                                     "silence preserves elapsed audio duration",
                                     "two tracks share one timeline",
                                     "loopback contains the application\u0027s test tone",
                                     "live meters show audio and decay during silence",
-                                    "audio_seconds=4,22; loopback_peak=0,0250"
+                                    "audio_seconds=3,99; loopback_peak=0,0250"
                                 ],
                    "error":  null,
                    "detail":  null,

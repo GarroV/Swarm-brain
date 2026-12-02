@@ -69,20 +69,30 @@
    <StackPanel Grid.Row="3" Margin="0,14,0,10"><TextBlock Text="{x:Static local:Words.Notes}" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,0,6"/>
     <TextBox x:Name="Notes" AcceptsReturn="True" Height="76" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" TextChanged="Notes_Changed"/>
    </StackPanel>
-   <StackPanel Grid.Row="4">
+   <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" MaxHeight="240"><StackPanel>
+    <TextBlock x:Name="CalendarText" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,0,0,6"/>
     <TextBlock x:Name="StatusText" Text="{x:Static local:Words.Local}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,10"/>
     <WrapPanel><Button Content="{x:Static local:Words.Refresh}" Click="Refresh_Click" Margin="0,0,8,8"/>
      <Button x:Name="RetryButton" Content="{x:Static local:Words.Retry}" Click="Retry_Click" Margin="0,0,8,8"/>
      <Button Content="{x:Static local:Words.Folder}" Click="Folder_Click" Margin="0,0,8,8"/>
     </WrapPanel>
+    <Expander x:Name="Support" Foreground="{StaticResource Muted}" Margin="0,0,0,8">
+     <StackPanel Margin="0,8,0,0"><TextBlock x:Name="SupportId" FontSize="11"/>
+      <TextBlock x:Name="SupportExplanation" FontSize="12" TextWrapping="Wrap" Margin="0,6"/>
+      <WrapPanel><Button x:Name="SendDiagnostics" Click="SendDiagnostics_Click" Margin="0,0,8,6"/>
+       <Button x:Name="ExportDiagnostics" Click="ExportDiagnostics_Click" Margin="0,0,8,6"/>
+       <Button x:Name="UpdateNow" Click="UpdateNow_Click" Margin="0,0,8,6"/></WrapPanel>
+      <TextBlock x:Name="UpdateText" FontSize="12" TextWrapping="Wrap"/>
+     </StackPanel>
+    </Expander>
     <Expander x:Name="Connection" Header="{x:Static local:Words.Connect}" Foreground="{StaticResource Muted}">
      <StackPanel Margin="0,8,0,0"><TextBlock Text="{x:Static local:Words.KeyHint}" FontSize="12" TextWrapping="Wrap"/>
-      <PasswordBox x:Name="TokenBox" Margin="0,6" Padding="8" MaxLength="1024"/>
+      <PasswordBox x:Name="TokenBox" Margin="0,6" Padding="8" MaxLength="2048"/>
       <StackPanel Orientation="Horizontal"><Button x:Name="SaveKeyButton" Content="{x:Static local:Words.Save}" Click="SaveKey_Click"/>
        <Button Content="swarm-team.app" Click="Web_Click" Margin="8,0,0,0"/></StackPanel>
      </StackPanel>
     </Expander>
-   </StackPanel>
+   </StackPanel></ScrollViewer>
   </Grid>
  </Border>
 </Window>
