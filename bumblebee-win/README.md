@@ -20,6 +20,8 @@
 
 ## Установка
 
+Скачать [установщик 0.2.0](https://github.com/GarroV/Swarm-brain/releases/download/bumblebee-win-0.2.0/bumblebee-win-0.2.0-setup.exe).
+Короткая инструкция доступна в том же preview-релизе и в базе знаний Роя.
 Передайте пользователю `bumblebee-win-0.2.0-setup.exe` и `USER-GUIDE.txt`.
 Установщик размещает приложение в `%LOCALAPPDATA%\Programs\bumblebee-win`,
 создаёт ярлык, автозапуск при входе и пользовательскую задачу проверки обновлений.

@@ -23,6 +23,8 @@ per-user diagnostics are part of the client; a complete macOS port is not requir
   downloaded installer SHA256 matches the tested installer.
 - Knowledge instruction saved and retrieved from Roy:
   `83a93efa-b5cc-4e55-bd27-697c8e746345` (02 December 2026).
+- Public prerelease installer published as `bumblebee-win-0.2.0`; Roy instruction
+  updated with the direct download URL. Existing updater feeds remain unchanged.
 - Test tasks and test installation removed from the shared Windows stand afterward.
 
 No production meeting or audio upload was created by these isolated checks.
