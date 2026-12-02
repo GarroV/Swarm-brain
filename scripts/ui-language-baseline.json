@@ -372,92 +372,36 @@
   },
   {
     "file": "miniapp/src/components/SettingsScreen.tsx",
-    "context": "jsx-text",
-    "text": "bumblebee пишет звук созвона на Mac, сервер делает расшифровку и тезисы — готовая встреча приходит во «Встречи» сама. Токен bumblebee отдельный от Claude Desktop.",
-    "count": 1,
-    "reason": "Унаследованный литерал SettingsScreen.tsx на origin/main 39bac434; #735 ограничен сторожем новых строк, полный перевод отдельно (решение 2026-10-19)."
-  },
-  {
-    "file": "miniapp/src/components/SettingsScreen.tsx",
-    "context": "jsx-text",
-    "text": "Обновить bumblebee на этом маке — вставь в Терминал (токен менять не нужно):",
-    "count": 1,
-    "reason": "Унаследованный литерал SettingsScreen.tsx на origin/main 39bac434; #735 ограничен сторожем новых строк, полный перевод отдельно (решение 2026-10-19)."
-  },
-  {
-    "file": "miniapp/src/components/SettingsScreen.tsx",
     "context": "children",
     "text": "✓ Скопировано",
-    "count": 4,
-    "reason": "Унаследованный литерал SettingsScreen.tsx на origin/main 39bac434; #735 ограничен сторожем новых строк, полный перевод отдельно (решение 2026-10-19)."
-  },
-  {
-    "file": "miniapp/src/components/SettingsScreen.tsx",
-    "context": "children",
-    "text": "Скопировать команду обновления",
-    "count": 1,
+    "count": 2,
     "reason": "Унаследованный литерал SettingsScreen.tsx на origin/main 39bac434; #735 ограничен сторожем новых строк, полный перевод отдельно (решение 2026-10-19)."
   },
   {
     "file": "miniapp/src/components/SettingsScreen.tsx",
     "context": "children",
     "text": "Готовлю…",
-    "count": 3,
-    "reason": "Унаследованный литерал SettingsScreen.tsx на origin/main 39bac434; #735 ограничен сторожем новых строк, полный перевод отдельно (решение 2026-10-19)."
-  },
-  {
-    "file": "miniapp/src/components/SettingsScreen.tsx",
-    "context": "children",
-    "text": "Перевыпустить токен (потерял / другой мак)",
-    "count": 1,
+    "count": 2,
     "reason": "Унаследованный литерал SettingsScreen.tsx на origin/main 39bac434; #735 ограничен сторожем новых строк, полный перевод отдельно (решение 2026-10-19)."
   },
   {
     "file": "miniapp/src/components/SettingsScreen.tsx",
     "context": "children",
     "text": "Получить команду установки",
-    "count": 2,
+    "count": 1,
     "reason": "Унаследованный литерал SettingsScreen.tsx на origin/main 39bac434; #735 ограничен сторожем новых строк, полный перевод отдельно (решение 2026-10-19)."
   },
   {
     "file": "miniapp/src/components/SettingsScreen.tsx",
     "context": "jsx-text",
     "text": "1. Открой Терминал (⌘+Пробел → «Терминал»), вставь строку и нажми Enter:",
-    "count": 2,
+    "count": 1,
     "reason": "Унаследованный литерал SettingsScreen.tsx на origin/main 39bac434; #735 ограничен сторожем новых строк, полный перевод отдельно (решение 2026-10-19)."
   },
   {
     "file": "miniapp/src/components/SettingsScreen.tsx",
     "context": "children",
     "text": "Скопировать команду",
-    "count": 2,
-    "reason": "Унаследованный литерал SettingsScreen.tsx на origin/main 39bac434; #735 ограничен сторожем новых строк, полный перевод отдельно (решение 2026-10-19)."
-  },
-  {
-    "file": "miniapp/src/components/SettingsScreen.tsx",
-    "context": "jsx-text",
-    "text": "2. Скрипт поставит приложение и откроет его.",
-    "count": 1,
-    "reason": "Унаследованный литерал SettingsScreen.tsx на origin/main 39bac434; #735 ограничен сторожем новых строк, полный перевод отдельно (решение 2026-10-19)."
-  },
-  {
-    "file": "miniapp/src/components/SettingsScreen.tsx",
-    "context": "jsx-text",
-    "text": "3. Выдай разрешение:",
-    "count": 1,
-    "reason": "Унаследованный литерал SettingsScreen.tsx на origin/main 39bac434; #735 ограничен сторожем новых строк, полный перевод отдельно (решение 2026-10-19)."
-  },
-  {
-    "file": "miniapp/src/components/SettingsScreen.tsx",
-    "context": "jsx-text",
-    "text": "→ включи bumblebee → перезапусти (⌘Q и открой заново).",
-    "count": 1,
-    "reason": "Унаследованный литерал SettingsScreen.tsx на origin/main 39bac434; #735 ограничен сторожем новых строк, полный перевод отдельно (решение 2026-10-19)."
-  },
-  {
-    "file": "miniapp/src/components/SettingsScreen.tsx",
-    "context": "jsx-text",
-    "text": "Токен личный, никому не пересылай. Для авто-предложения записи нужен подключённый Google-календарь (секция выше).",
     "count": 1,
     "reason": "Унаследованный литерал SettingsScreen.tsx на origin/main 39bac434; #735 ограничен сторожем новых строк, полный перевод отдельно (решение 2026-10-19)."
   },
