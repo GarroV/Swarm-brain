@@ -15,5 +15,14 @@ Windows-tested artifact: 7480214fd54125442166e3b080cbd67dab57306f9ab53aaa187395a
 
 Owner approved immediate production publication of this prepared settings package in the
 current conversation on 02 December 2026. This approval is specific to this package.
-Production verification is pending deployment; live recording-to-transcription and a
-Windows update between published versions are outside this UI verification evidence.
+Production published successfully from main commit
+`6cdb7e269e9fe1a901272ef93d73f9c5ab6a3715` through PR #1367. Cloudflare Pages
+reported success. Verified at 2026-12-02 18:46 UTC on https://swarm-team.app with
+Chrome for Testing and a real public demo session; no API requests were intercepted.
+The named settings screen displayed the Windows installer, detected Windows,
+downloaded `bumblebee-win-0.2.0-setup.exe`, and preserved the Mac setup view.
+No recorder key was issued or rotated; no browser runtime errors occurred.
+Screenshot and check report are in the owner's Downloads:
+`bumblebee-settings-production.png`, `bumblebee-settings-production-check.json`.
+Live recording-to-transcription and a Windows update between published versions
+remain outside this UI verification evidence.
