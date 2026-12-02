@@ -22,6 +22,6 @@ jobs:
         run: ./bumblebee-win/build.ps1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: bumblebee-win-0.1.0-win-x64
-          path: bumblebee-win/artifacts/bumblebee-win-0.1.0-win-x64.zip
+          name: bumblebee-win-0.2.0-win-x64
+          path: bumblebee-win/artifacts/bumblebee-win-0.2.0-win-x64.zip
           retention-days: 7
