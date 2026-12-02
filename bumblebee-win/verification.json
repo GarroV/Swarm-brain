@@ -1,0 +1,49 @@
+﻿{
+    "verified_at":  "2026-12-02T13:32:12.3464172+00:00",
+    "source_sha256":  "1f43ea759522f73afbe7f1dd4ff9cae8465026dc1859c3cefe24f7786648cd0b",
+    "artifact_sha256":  "a67356323d1500c7b24aaba7374ffec94457aa0de685d3c47dcd2acc86d62e6d",
+    "native":  {
+                   "passed":  true,
+                   "checks":  19,
+                   "evidence":  [
+                                    "DPAPI current-user credential roundtrip",
+                                    "credential not stored as plaintext",
+                                    "failed upload is not reported as accepted",
+                                    "offline audio and queue entry retained",
+                                    "retry sends existing audio successfully",
+                                    "retry keeps original meeting identity",
+                                    "system and microphone multipart manifests match ingest contract",
+                                    "accepted upload retains local audio",
+                                    "server arbitration retains audio without unauthorized upload",
+                                    "saved audio stays with its original authenticated account",
+                                    "board and JWT exchange parsed",
+                                    "task completion uses authenticated task route",
+                                    "401 cannot replace saved credential",
+                                    "interrupted WAV header repaired without deleting samples",
+                                    "real WASAPI system and microphone capture",
+                                    "silence preserves elapsed audio duration",
+                                    "two tracks share one timeline",
+                                    "loopback contains the application\u0027s test tone",
+                                    "live meters show audio and decay during silence",
+                                    "audio_seconds=4,22; loopback_peak=0,0250"
+                                ],
+                   "error":  null,
+                   "detail":  null,
+                   "windows":  "Microsoft Windows NT 10.0.26200.0"
+               },
+    "ui":  {
+               "passed":  true,
+               "checks":  6,
+               "evidence":  [
+                                "today screen shown",
+                                "bee collapses to one compact surface",
+                                "bee expands to today",
+                                "record button starts physical audio capture",
+                                "stop button saves audio",
+                                "UI stop sends captured tracks through ingest contract"
+                            ],
+               "error":  null,
+               "detail":  null,
+               "windows":  "Microsoft Windows NT 10.0.26200.0"
+           }
+}

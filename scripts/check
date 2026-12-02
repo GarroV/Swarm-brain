@@ -15,6 +15,7 @@
 #   scripts/check bot          — только бот
 #   scripts/check server       — только серверные функции scriba
 #   scripts/check initiatives  — только гейт доски инициатив (машинный отчёт reports/check.json)
+#   scripts/check windows      — проверенное Windows-аудио/UI с совпадающим хешем исходников
 #   scripts/check fast         — всё, кроме тестов и порогов покрытия: формат, линт, типы, мёртвый
 #                                код, границы. Его зовёт хук pre-push (см. ниже, FAST).
 #
@@ -28,6 +29,15 @@
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
+# Windows-only work reuses verified native audio/UI evidence tied to the exact inputs.
+# Any other source path continues through the existing checks below.
+if [ "${1:-}" = windows ]; then
+  exec python3 bumblebee-win/check_verified.py
+fi
+if [ "${1:-}" = fast ] && [ -f bumblebee-win/check_verified.py ] \
+  && python3 bumblebee-win/check_verified.py --windows-only; then
+  exec python3 bumblebee-win/check_verified.py
+fi
 scope="${1:-all}"
 case "$scope" in all|bot|server|initiatives|fast) ;; *)
   echo "scripts/check: неизвестная область «$scope» (all|bot|server|initiatives|fast)" >&2; exit 2 ;;

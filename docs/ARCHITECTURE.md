@@ -1,5 +1,17 @@
 # Swarm Brain — Architecture
 
+## Windows preview bumblebee win (02.12.2026)
+
+`bumblebee-win/` — самостоятельный WPF/.NET 10 клиент с собственной версией 0.1.0.
+`AudioSession` захватывает microphone и WASAPI loopback, сохраняет общий таймлайн
+и AAC-части по 10 минут. `Storage` держит локальные записи и DPAPI-настройки;
+`SwarmApi` использует существующие claim/ingest, webtoken и board API, сохраняя
+идентичность при повторной отправке. Приём сервером не удаляет локальное аудио.
+`MainWindow` и `PillWindow` показываются взаимоисключающе; `WindowMovement`
+отделяет клик от переноса. Заметки первой версии локальные, запись включается
+вручную. Heartbeat macOS не переиспользуется. [Компонент](../bumblebee-win/README.md),
+[решение](decisions/2026-12-02-bumblebee-win.md), [ход задачи](../bumblebee-win/TASK.md).
+
 ## Доставка заданий Scriba без опроса (28.11.2026)
 
 `meeting_invites` и `meeting_calendar_jobs` транзакционно создают сигналы в
