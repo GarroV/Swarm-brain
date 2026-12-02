@@ -53,5 +53,10 @@ link, Mac/Windows setup selection, raw Windows key copy, confirmation before rep
 an existing key and failure feedback. Downloading does not issue or rotate credentials.
 The original Mac update action remains separate. The named screen was exercised through
 the actual production web build on the isolated remote stand with synthetic API data;
-no real user's credential was issued or replaced. Web publishing is still pending the
-owner's approval for this package and the deployment window.
+no real user's credential was issued or replaced. The web-only package was published from `GarroV/bumblebee-win-settings-release`
+through PR #1367, production main commit `6cdb7e269e9fe1a901272ef93d73f9c5ab6a3715`.
+Production verification used a real public demo session without API interception:
+Settings → bumblebee, Windows detection, actual EXE download and the Mac setup view
+passed; no key was issued or rotated and no runtime error occurred.
+The deployment report and screenshot were delivered in Downloads. This completes
+the settings publication; the explicit native-preview limits above still apply.
