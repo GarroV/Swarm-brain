@@ -14,7 +14,7 @@ import { mcpOAuthMessages } from "@/lib/mcp-oauth-messages";
 
 const TITLE: Record<ConnectorId, [string, string]> = {
   calendar: ["Google Календарь", "Google Calendar"],
-  recorder: ["bumblebee — запись встреч (Mac)", "bumblebee — meeting recorder (Mac)"],
+  recorder: ["bumblebee — запись встреч (Mac и Windows)", "bumblebee — meeting recorder (Mac and Windows)"],
   bot: ["scriba", "scriba"],
   telegram: ["Telegram", "Telegram"],
   granola: ["Granola", "Granola"],
@@ -43,13 +43,13 @@ const ABOUT: Record<ConnectorId, [string[], string[]]> = {
   ],
   recorder: [
     [
-      "bumblebee — программа для вашего Mac, которая записывает звонки: Zoom, Google Meet, Контур и другие.",
-      "Когда начинается встреча, она предлагает записать её, а после звонка сама отправляет запись в Swarm — во «Встречах» появятся стенограмма и тезисы.",
+      "bumblebee — программа для Mac и Windows, которая записывает звонки: Zoom, Google Meet, Контур и другие.",
+      "На Mac приложение предлагает записать встречу; в тестовой версии Windows запись включается вручную. После звонка запись отправляется в Swarm — во «Встречах» появятся стенограмма и тезисы.",
       "Подходит для встреч, куда бота звать неудобно, и для звонков не в Meet.",
     ],
     [
-      "bumblebee is a Mac app that records your calls: Zoom, Google Meet and others.",
-      "When a meeting starts it offers to record it, and after the call it sends the recording to Swarm — the transcript and notes appear in Meetings.",
+      "bumblebee is a Mac and Windows app that records your calls: Zoom, Google Meet and others.",
+      "On Mac the app offers to record a meeting; in the Windows preview you start recording manually. After the call it sends the recording to Swarm — the transcript and notes appear in Meetings.",
       "Good for meetings where a bot would be awkward, and for calls outside Meet.",
     ],
   ],

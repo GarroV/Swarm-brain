@@ -45,3 +45,13 @@ No production API, web settings, macOS release or update feed was deployed.
 - Shared device credential lifecycle and platform-aware presence remain server work;
   do not rotate an existing Mac credential when connecting a second device.
 - Default audio-device changeover during a recording is not implemented.
+
+## Web installation screen correction
+
+The canonical user flow is Settings → bumblebee. Added a visible Windows installer
+link, Mac/Windows setup selection, raw Windows key copy, confirmation before replacing
+an existing key and failure feedback. Downloading does not issue or rotate credentials.
+The original Mac update action remains separate. The named screen was exercised through
+the actual production web build on the isolated remote stand with synthetic API data;
+no real user's credential was issued or replaced. Web publishing is still pending the
+owner's approval for this package and the deployment window.

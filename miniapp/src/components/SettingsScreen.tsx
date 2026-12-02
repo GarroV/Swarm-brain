@@ -5,7 +5,6 @@ import {
   openGoogleConnect, disconnectGoogle,
   fetchGranolaUnprocessed, previewGranolaNote, importGranolaNote, skipGranolaNote,
   generateDigest, uploadFile, logout,
-  fetchRecorderSetup, mintRecorderToken,
   fetchMcpSetup, mintMcpToken, fetchClaudeInstructions,
 } from "@/lib/api";
 import { countryCode } from "@/lib/countries";
@@ -17,6 +16,8 @@ import { ChatGptSection } from "@/components/ChatGptSection";
 import { IntegrationStatusLine } from "@/components/profile/IntegrationStatusLine";
 import { STALE_DAYS } from "@/lib/integrationStatus";
 import { TelegramPanel } from "@/components/profile/TelegramPanel";
+import { RecorderSection } from "./settings/RecorderSection";
+export { RecorderSection };
 import { NotificationSoundToggle } from "@/components/settings/NotificationSoundToggle";
 import { useGranolaSave } from "@/components/settings/useGranolaSave";
 import { AppearanceSection, BackdropSection } from "@/components/profile/BackdropSection";
@@ -607,112 +608,6 @@ export function GoogleCalendarSection() {
 // ── Recorder section (Mac) ──────────────────────────────────────────────────────
 // Зеркало бот-команды /recordertoken: минт отдельного токена рекордера + однострочник
 // установки для Терминала. Токен НЕ Claude-Desktop MCP (/mytoken) — отдельный, на год.
-
-export function RecorderSection() {
-  const confirm = useConfirm();
-  const dt = useDt();
-  const [setup, setSetup] = useState<{ active: boolean; expiresAt: string | null; lastSeenAt?: string | null; updateOneLiner?: string } | null>(null);
-  const [oneLiner, setOneLiner] = useState<string | null>(null);
-  const [minting, setMinting] = useState(false);
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    fetchRecorderSetup().then(setSetup).catch(() => setSetup({ active: false, expiresAt: null }));
-  }, []);
-
-  const getCommand = async (reissue: boolean) => {
-    // Про перекрытие говорим, только если сервер уже умеет его давать. Признак — updateOneLiner
-    // в ответе: он появляется той же раскаткой, что и перекрытие. Иначе веб (он уезжает раньше,
-    // Pages собирает прод сам на мёрж) пообещал бы сутки запаса, которых на сервере ещё нет.
-    const serverHasGrace = !!setup?.updateOneLiner;
-    if (reissue && !(await confirm({
-      title: "Перевыпустить токен bumblebee?",
-      description: serverHasGrace
-        ? "Нужно, только если ты потерял токен или ставишь bumblebee на ДРУГОЙ мак. Для обновления на этом маке токен менять не надо — есть команда выше. Прежний токен после перевыпуска поработает ещё сутки, чтобы записи не потерялись."
-        : "Старый токен перестанет работать — bumblebee нужно будет переустановить командой ниже.",
-      confirmText: "Перевыпустить",
-    }))) return;
-    setMinting(true);
-    try {
-      const { oneLiner: cmd, expiresAt } = await mintRecorderToken();
-      setOneLiner(cmd);
-      setSetup((cur) => ({ ...cur, active: true, expiresAt }));
-    } finally {
-      setMinting(false);
-    }
-  };
-
-  const [copiedUpdate, setCopiedUpdate] = useState(false);
-
-  const copyText = async (text: string, mark: (v: boolean) => void = setCopiedUpdate) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      mark(true);
-      setTimeout(() => mark(false), 2000);
-    } catch { /* clipboard недоступен — пользователь скопирует вручную */ }
-  };
-
-  const copy = () => oneLiner && copyText(oneLiner, setCopied);
-
-  const expStr = setup?.expiresAt
-    ? new Date(setup.expiresAt).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" })
-    : null;
-
-  return (
-    <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        bumblebee пишет звук созвона на Mac, сервер делает расшифровку и тезисы — готовая встреча приходит во «Встречи» сама. Токен bumblebee отдельный от Claude Desktop.
-      </p>
-
-      {setup?.active && !oneLiner && (
-        <IntegrationStatusLine
-          active
-          lastSeenAt={setup.lastSeenAt}
-          staleDays={STALE_DAYS.recorder}
-          suffix={expStr ? dt(`токен действует до ${expStr}`, `token valid until ${expStr}`) : null}
-        />
-      )}
-
-      {/* Уже подключённым почти всегда нужно обновить приложение, а не сменить токен. Эта команда
-          идёт БЕЗ токена: установщик возьмёт прописанный на маке, поэтому брошенная на полпути
-          установка ничего не ломает. Перевыпуск ниже — для потери токена и другого мака. */}
-      {setup?.active && setup.updateOneLiner && !oneLiner && (
-        <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">Обновить bumblebee на этом маке — вставь в Терминал (токен менять не нужно):</p>
-          <div className="rounded-lg border bg-muted/50 p-2.5">
-            <code className="block break-all text-xs">{setup.updateOneLiner}</code>
-          </div>
-          <Button size="sm" variant="secondary" onClick={() => copyText(setup.updateOneLiner!)} className="w-full">
-            {copiedUpdate ? "✓ Скопировано" : "Скопировать команду обновления"}
-          </Button>
-        </div>
-      )}
-
-      {!oneLiner ? (
-        <Button size="sm" variant={setup?.active ? "ghost" : "default"} onClick={() => getCommand(setup?.active ?? false)} disabled={minting || setup === null} className="w-full">
-          {minting ? "Готовлю…" : setup?.active ? "Перевыпустить токен (потерял / другой мак)" : "Получить команду установки"}
-        </Button>
-      ) : (
-        <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">1. Открой Терминал (⌘+Пробел → «Терминал»), вставь строку и нажми Enter:</p>
-          <div className="rounded-lg border bg-muted/50 p-2.5">
-            <code className="block break-all text-xs">{oneLiner}</code>
-          </div>
-          <Button size="sm" variant="secondary" onClick={copy} className="w-full">
-            {copied ? "✓ Скопировано" : "Скопировать команду"}
-          </Button>
-          <p className="text-xs text-muted-foreground">2. Скрипт поставит приложение и откроет его.</p>
-          <p className="text-xs text-muted-foreground">
-            3. Выдай разрешение: <b>System Settings → Privacy &amp; Security → Screen &amp; System Audio Recording</b> → включи bumblebee → перезапусти (⌘Q и открой заново).
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Токен личный, никому не пересылай. Для авто-предложения записи нужен подключённый Google-календарь (секция выше).
-          </p>
-        </div>
-      )}
-    </div>
-  );
-}
 
 // ── Claude Desktop section ──────────────────────────────────────────────────────
 // Зеркало бот-команды /setup: минт MCP-токена (Claude Desktop) + однострочник установки.
