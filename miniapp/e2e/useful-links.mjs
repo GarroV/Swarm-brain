@@ -102,6 +102,9 @@ try {
   await page.goto(BASE_URL + "?view=usefulLinks", { waitUntil: "networkidle2" });
   await wait("Показатели доставки");
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  await wait("Показатели доставки");
+  await page.addStyleTag({ content: "*,*::before,*::after{animation:none!important;transition:none!important}" });
+  await page.waitForFunction(() => document.querySelectorAll("article").length === 3 && [...document.querySelectorAll("article img")].every((img) => img.complete));
   await page.screenshot({ path: path.join(artifacts, "links-mobile-light.png"), fullPage: true });
   await page.evaluate(() => document.documentElement.classList.add("dark"));
   await page.screenshot({ path: path.join(artifacts, "links-mobile-dark.png"), fullPage: true });
