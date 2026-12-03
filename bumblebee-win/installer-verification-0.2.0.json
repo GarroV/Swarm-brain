@@ -1,0 +1,11 @@
+{
+    "installer_sha256":  "7480214fd54125442166e3b080cbd67dab57306f9ab53aaa187395ae4c544405",
+    "checks":  [
+                   "per-user installation without elevation",
+                   "installed executable matches verified build",
+                   "autostart and least-privilege hourly maintenance registered",
+                   "reinstallation preserves user data",
+                   "uninstallation preserves user data and removes autostart and maintenance"
+               ],
+    "passed":  true
+}
