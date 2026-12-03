@@ -29,10 +29,10 @@ export function prepareMiniApp(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
   const tg = telegramApp();
   if (!tg?.initData) return Promise.resolve();
-  tg.ready();
-  tg.expand();
-  tg.disableVerticalSwipes?.();
   if (!login) {
+    tg.ready();
+    tg.expand();
+    tg.disableVerticalSwipes?.();
     login = fetch("/api/auth/miniapp", {
       method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ init_data: tg.initData }),
