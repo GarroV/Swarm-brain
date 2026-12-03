@@ -1,13 +1,13 @@
 import { assert, assertEquals } from "@std/assert";
 import { createClient } from "@supabase/supabase-js";
 import { createHmac } from "node:crypto";
-import { signJWT, verifyJWT } from "../../../supabase/functions/_shared/jwt.ts";
-import { handleMiniAppAuth } from "../../../supabase/functions/swarm-api/miniapp-auth.ts";
-import { onRequestPost } from "../../functions/api/auth/miniapp.ts";
-import { requireSession, stepPassedResponse } from "../../functions/_lib/passkey-call.ts";
-import { readSessionCookie } from "../../functions/_lib/session-cookie.ts";
-import { onRequestPost as logout } from "../../functions/api/auth/logout.ts";
-import { onRequest as proxy } from "../../functions/api/[[path]].ts";
+import { signJWT, verifyJWT } from "../functions/_shared/jwt.ts";
+import { handleMiniAppAuth } from "../functions/swarm-api/miniapp-auth.ts";
+import { onRequestPost } from "../../miniapp/functions/api/auth/miniapp.ts";
+import { requireSession, stepPassedResponse } from "../../miniapp/functions/_lib/passkey-call.ts";
+import { readSessionCookie } from "../../miniapp/functions/_lib/session-cookie.ts";
+import { onRequestPost as logout } from "../../miniapp/functions/api/auth/logout.ts";
+import { onRequest as proxy } from "../../miniapp/functions/api/[[path]].ts";
 
 const botToken = "test-bot-token";
 const secret = "test-session-secret";
