@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import { interfaceFontVariables } from "../fonts/interface";
 import "../fonts/fallbacks.css";
 import "./globals.css";
@@ -46,6 +47,7 @@ export default function RootLayout({
   return (
     <html lang="ru" className={interfaceFontVariables} suppressHydrationWarning>
       <body className="bg-background text-foreground antialiased min-h-screen">
+        <Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" />
         {/* Один инлайн-скрипт (CSP): тема по системе + задник из кэша до первой отрисовки. */}
         <script dangerouslySetInnerHTML={{ __html: `${chunkRecoveryScript(process.env.CF_PAGES_COMMIT_SHA ?? "unstamped")};${THEME_SCRIPT};${BACKDROP_SCRIPT}` }} />
         <BackdropLayer />

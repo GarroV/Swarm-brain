@@ -47,7 +47,8 @@ export async function sendTaskCard(chatId: number, task: Task): Promise<void> {
   const text = [`📌 <b>${escapeHtml(task.title)}</b>`, meta].filter(Boolean).join("\n");
 
   await sendInlineMessage(chatId, text, [[
-    { text: "✅ Готово", callback_data: `ts_${task.id}_done` },
+    { text: "✅ Завершить задачу", callback_data: `ts_${task.id}_done` },
+  ], [
     { text: "🗑 Удалить", callback_data: `tdc_${task.id}` },
     { text: "📅 Дедлайн", callback_data: `tdate_${task.id}` },
   ]]);

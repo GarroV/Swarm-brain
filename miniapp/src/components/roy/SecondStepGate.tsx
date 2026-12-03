@@ -8,13 +8,16 @@ import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import type { Me } from "@/types";
 import { logout } from "@/lib/api";
 import { runStep } from "./PasskeyStep";
+import { miniAppKeyBlocked, telegramApp } from "@/lib/telegramMiniApp";
 
 type Stage = "idle" | "busy" | "failed" | "unsupported";
 
 export function SecondStepGate({ me }: { me: Me }) {
   const en = me.language === "en";
   const t = (ru: string, enText: string) => (en ? enText : ru);
+  const dt = t;
   const [stage, setStage] = useState<Stage>("idle");
+  const [inTelegram, setInTelegram] = useState(false);
   const started = useRef(false);
   const busy = useRef(false);
 
@@ -39,7 +42,8 @@ export function SecondStepGate({ me }: { me: Me }) {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    if (!browserSupportsWebAuthn()) setStage("unsupported");
+    setInTelegram(!!telegramApp());
+    if (!browserSupportsWebAuthn() || miniAppKeyBlocked()) setStage("unsupported");
     else void attempt(true);
   }, []);
 
@@ -49,6 +53,10 @@ export function SecondStepGate({ me }: { me: Me }) {
     <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 text-foreground">
       <div className="flex w-full max-w-[400px] flex-col gap-4 rounded-[14px] border border-line bg-surface p-6">
         <h1 className="font-semibold text-ink" style={{ fontSize: 20 }}>{t("Подтвердите вход по Touch ID", "Confirm sign-in with Touch ID")}</h1>
+        {inTelegram && <a className="text-primary underline" href="https://swarm-team.app/" target="_blank" rel="noopener noreferrer"
+          onClick={(event) => { const app = telegramApp(); if (app?.openLink) { event.preventDefault(); app.openLink("https://swarm-team.app/"); } }}>
+          {dt("Если ключ не открывается — продолжить в браузере", "If the device key doesn't open, continue in your browser")}
+        </a>}
         <p className="text-ink-soft" style={{ fontSize: 14, lineHeight: 1.5 }}>
           {stage === "unsupported"
             ? t("Этот браузер не умеет Touch ID. Откройте SWARM в Chrome или Safari.", "This browser doesn't support Touch ID. Open SWARM in Chrome or Safari.")

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { fetchMe } from "@/lib/api";
+import { MiniAppAuthError, prepareMiniApp } from "@/lib/telegramMiniApp";
 import { applyBackdrop, readCachedBackdrop, resolveBackdrop } from "@/lib/backdrop";
 import { readCachedScheme, resolveScheme } from "@/lib/scheme";
 import { applyScheme, syncBrowserChrome } from "@/lib/theme";
@@ -37,6 +38,7 @@ export default function Home() {
   const [oauthRequest, setOauthRequest] = useState<string | null>(null);
   const [routeReady, setRouteReady] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [telegramError, setTelegramError] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -46,7 +48,7 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    fetchMe()
+    prepareMiniApp().then(() => fetchMe())
       .then((m) => {
         setMe(m);
         // Задник — из профиля (едет между устройствами). Нет поля — сервер старый, остаётся кэш вкладки.
@@ -61,6 +63,11 @@ export default function Home() {
         }
       })
       .catch((err: unknown) => {
+        if (err instanceof MiniAppAuthError) {
+          setTelegramError(err.status);
+          setLoadFailed(true);
+          return;
+        }
         // В браузере (вне Telegram) без сессии → на страницу входа
         if ((err as { status?: number }).status === 401) goToLogin();
         // Иначе (сеть, 5xx) — не вечная заставка, а экран ошибки с повтором.
@@ -76,7 +83,11 @@ export default function Home() {
     const copy = LOAD_ERROR_COPY[browserLang()];
     return (
       <main role="alert" className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background p-4 text-center">
-        <p>{copy.title}</p>
+        <p>{telegramError === 403
+          ? (browserLang() === "ru" ? "Этот Telegram не привязан к рабочему аккаунту Swarm. Привяжите его в настройках сайта." : "This Telegram is not linked to a Swarm work account. Link it in the website settings.")
+          : telegramError === 401
+          ? (browserLang() === "ru" ? "Вход истёк. Закройте и снова откройте приложение из бота." : "Sign-in expired. Close and reopen the app from the bot.")
+          : copy.title}</p>
         <button type="button" className="rounded-md border px-4 py-2" onClick={() => { setLoadFailed(false); setAttempt((n) => n + 1); }}>
           {copy.retry}
         </button>

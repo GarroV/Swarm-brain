@@ -32,7 +32,7 @@ const apiOrigin = (() => {
 
 // Демо-витрина встраивается iframe'ом на портфолио — frame-ancestors должен это пускать
 // (X-Frame-Options списка доменов не умеет, поэтому его не используем).
-const EMBEDDERS = ["'self'", "https://garrov.github.io"];
+const EMBEDDERS = ["'self'", "https://garrov.github.io", "https://web.telegram.org"];
 
 // Блокирующая политика включается переменной: CSP_ENFORCE=1. По умолчанию Report-Only —
 // нарушения видны в консоли, но ничего не запрещается (issue #100: включать строгую политику
@@ -86,7 +86,7 @@ function routeFor(file) {
 function csp(hashes) {
   return [
     "default-src 'self'",
-    `script-src 'self' ${hashes.join(" ")}`.trim(),
+    `script-src 'self' https://telegram.org ${hashes.join(" ")}`.trim(),
     // style-src с 'unsafe-inline' осознанно: интерфейс широко использует style={{…}} (inline-
     // атрибуты), их хешировать нельзя. Скрипты при этом остаются под хешами — а именно они и
     // дают XSS-исполнение.

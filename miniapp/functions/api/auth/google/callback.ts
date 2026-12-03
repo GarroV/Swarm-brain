@@ -3,6 +3,7 @@ import { avatarSigPayload, type GoogleName, hasCalendarScope, nameSigPayload, no
 import { signJWT, SESSION_TTL_SEC, verifyJWT } from "../../../_lib/jwt";
 import { functionsBase, swarmApiUrl } from "../../../_lib/api-url";
 import { CALENDAR_REPAIR_COOKIE, calendarRepairCookie, needsCalendarRepair } from "../../../_lib/calendar-repair";
+import { readSessionCookie } from "../../../_lib/session-cookie";
 
 // CF Pages Function: GET /api/auth/google/callback — Google вернул code.
 // Обмен кода → userinfo → сверка verified email + домена → резолв личности через Supabase
@@ -183,7 +184,7 @@ async function calendarCallback(
   code: string,
   stateTid: number | null,
 ): Promise<Response> {
-  const session = readCookie(request.headers.get("Cookie"), "roj_session");
+  const session = readSessionCookie(request.headers.get("Cookie")).token;
   const claims = session ? await verifyJWT(session, env.WEB_JWT_SECRET) : null;
   if (!session || !claims || claims.telegram_id !== stateTid) {
     return textErr(403, "Calendar was not connected: sign in to Swarm in this browser and try again. / Календарь не подключён: войдите в Swarm в этом браузере и повторите.");
