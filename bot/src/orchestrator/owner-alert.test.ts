@@ -7,7 +7,7 @@ describe("silenceAlertText — текст, утверждённый владел
     expect(
       silenceAlertText({ audio: "silent", title: "Синк", platform: "kontur", runId: "r-1" }),
     ).toBe(
-      "⚠️ Scriba: в звонке «Синк» (Толк) 3 мин нет звука, запись сейчас пишет тишину. Запуск r-1.",
+      "⚠️ Scriba: в звонке «Синк» (Толк) 1 мин нет звука, запись сейчас пишет тишину. Запуск r-1.",
     );
     expect(
       silenceAlertText({ audio: "silent", title: "Синк", platform: "meet", runId: "r" }),
@@ -21,6 +21,12 @@ describe("silenceAlertText — текст, утверждённый владел
     expect(
       silenceAlertText({ audio: "silent", title: "X", platform: undefined, runId: "r" }),
     ).toContain("(площадка неизвестна)");
+  });
+
+  it("тихий конец: спокойное предупреждение и оставшиеся четыре минуты", () => {
+    expect(silenceAlertText({ audio: "quiet", title: "Синк", platform: "meet", runId: "r" })).toBe(
+      "Scriba: встреча «Синк» затихла. Если разговор не возобновится, Scriba завершит запись через 4 минуты. Запуск r.",
+    );
   });
 
   it("звук вернулся", () => {

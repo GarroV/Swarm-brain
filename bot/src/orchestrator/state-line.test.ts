@@ -14,6 +14,7 @@ describe("строка состояния", () => {
     expect(
       parseStateLine(formatStateLine({ audio: "silent", title: "Синк", platform: "kontur" })),
     ).toEqual({ audio: "silent", title: "Синк", platform: "kontur" });
+    expect(parseStateLine(formatStateLine({ audio: "quiet" }))).toEqual({ audio: "quiet" });
     expect(parseStateLine('scriba-state {"audio":"loud","title":"","platform":""}')).toBeNull();
   });
 

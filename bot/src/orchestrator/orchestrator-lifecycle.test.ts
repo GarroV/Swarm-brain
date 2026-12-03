@@ -368,11 +368,13 @@ describe("оркестратор", () => {
       const id = await orchestrator.startForMeeting(MEET, "meet", 744, PASS);
 
       engine.say(id, 'scriba-state {"audio":"silent","title":"Синк","platform":"kontur"}');
+      engine.say(id, 'scriba-state {"audio":"quiet","title":"Синк","platform":"kontur"}');
       engine.say(id, 'scriba-state {"audio":"back","title":"Синк","platform":"kontur"}');
       await settle();
 
       expect(sent).toEqual([
-        "⚠️ Scriba: в звонке «Синк» (Толк) 3 мин нет звука, запись сейчас пишет тишину. Запуск run-1.",
+        "⚠️ Scriba: в звонке «Синк» (Толк) 1 мин нет звука, запись сейчас пишет тишину. Запуск run-1.",
+        "Scriba: встреча «Синк» затихла. Если разговор не возобновится, Scriba завершит запись через 4 минуты. Запуск run-1.",
         "✅ Scriba: звук в «Синк» вернулся.",
       ]);
     });

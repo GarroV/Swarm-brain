@@ -14,6 +14,23 @@ describe("SilenceWatch", () => {
     expect(alerts).toEqual([null, null, null, "silent", null, null]);
   });
 
+  it("ровно минута тишины без говорящего — спокойное предупреждение", () => {
+    const watch = new SilenceWatch(MINUTE);
+    const sample = { silent: true, alone: false, lastSpokeAt: null };
+    expect(watch.observe(sample, 0)).toBeNull();
+    expect(watch.observe(sample, MINUTE - 1)).toBeNull();
+    expect(watch.observe(sample, MINUTE)).toBe("quiet");
+    expect(watch.observe(sample, 2 * MINUTE)).toBeNull();
+  });
+
+  it("при говорящем и тишине предупреждает о захвате", () => {
+    const watch = new SilenceWatch(MINUTE);
+    watch.observe({ silent: true, alone: false, lastSpokeAt: 0 }, 0);
+    expect(watch.observe({ silent: true, alone: false, lastSpokeAt: MINUTE }, MINUTE)).toBe(
+      "silent",
+    );
+  });
+
   it("звук посреди отсчёта сбрасывает его", () => {
     const watch = new SilenceWatch(3 * MINUTE);
     watch.observe({ silent: true, alone: false }, 0);
@@ -46,8 +63,8 @@ describe("SilenceWatch", () => {
 
 describe("QuietEndTimer", () => {
   it("тишина и никто не говорит дольше порога — уходим", () => {
-    const timer = new QuietEndTimer(15 * MINUTE);
-    const verdicts = [0, 5, 10, 14, 15].map((minute) =>
+    const timer = new QuietEndTimer(5 * MINUTE);
+    const verdicts = [0, 1, 3, 4, 5].map((minute) =>
       timer.observe({ silent: true, lastSpokeAt: null }, minute * MINUTE),
     );
 
@@ -55,27 +72,27 @@ describe("QuietEndTimer", () => {
   });
 
   it("звук посреди отсчёта сбрасывает его", () => {
-    const timer = new QuietEndTimer(15 * MINUTE);
+    const timer = new QuietEndTimer(5 * MINUTE);
     timer.observe({ silent: true, lastSpokeAt: null }, 0);
-    timer.observe({ silent: false, lastSpokeAt: null }, 10 * MINUTE);
+    timer.observe({ silent: false, lastSpokeAt: null }, 2 * MINUTE);
 
-    expect(timer.observe({ silent: true, lastSpokeAt: null }, 16 * MINUTE)).toBe(false);
-    expect(timer.observe({ silent: true, lastSpokeAt: null }, 31 * MINUTE)).toBe(true);
+    expect(timer.observe({ silent: true, lastSpokeAt: null }, 6 * MINUTE)).toBe(false);
+    expect(timer.observe({ silent: true, lastSpokeAt: null }, 11 * MINUTE)).toBe(true);
   });
 
   it("неудачный замер сбрасывает отсчёт", () => {
-    const timer = new QuietEndTimer(15 * MINUTE);
+    const timer = new QuietEndTimer(5 * MINUTE);
     timer.observe({ silent: true, lastSpokeAt: null }, 0);
-    timer.observe({ silent: null, lastSpokeAt: null }, 10 * MINUTE);
+    timer.observe({ silent: null, lastSpokeAt: null }, 2 * MINUTE);
 
-    expect(timer.observe({ silent: true, lastSpokeAt: null }, 16 * MINUTE)).toBe(false);
+    expect(timer.observe({ silent: true, lastSpokeAt: null }, 6 * MINUTE)).toBe(false);
   });
 
   it("говорящий при тишине в записи — сломан захват, бот остаётся", () => {
-    const timer = new QuietEndTimer(15 * MINUTE);
+    const timer = new QuietEndTimer(5 * MINUTE);
     timer.observe({ silent: true, lastSpokeAt: 0 }, 0);
 
-    expect(timer.observe({ silent: true, lastSpokeAt: 14 * MINUTE }, 20 * MINUTE)).toBe(false);
-    expect(timer.observe({ silent: true, lastSpokeAt: 14 * MINUTE }, 29 * MINUTE)).toBe(true);
+    expect(timer.observe({ silent: true, lastSpokeAt: 4 * MINUTE }, 6 * MINUTE)).toBe(false);
+    expect(timer.observe({ silent: true, lastSpokeAt: 4 * MINUTE }, 9 * MINUTE)).toBe(true);
   });
 });

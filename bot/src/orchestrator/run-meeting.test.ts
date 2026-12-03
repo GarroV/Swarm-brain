@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { SwarmHttpError } from "../swarm-client/errors.ts";
+import { BOT_PROFILE } from "./profile.ts";
 import { type MeetingRunOptions, runMeeting } from "./run-meeting.ts";
 import { build, refusal, TIMING, type Script } from "../../test-support/run-meeting.ts";
 
@@ -287,7 +288,11 @@ async function watch(
     log: (line) => {
       lines.push(line);
     },
-    timing: { ...TIMING, audioSampleMs: 60_000, silenceAlertMs: 180_000 },
+    timing: {
+      ...TIMING,
+      audioSampleMs: BOT_PROFILE.silence.sampleMs,
+      silenceAlertMs: BOT_PROFILE.silence.alertMs,
+    },
     audioWatch: {
       sampleSilent: () => {
         samples += 1;
@@ -303,11 +308,11 @@ async function watch(
 }
 
 describe("сторож тишины (#861)", () => {
-  it("люди в звонке и 3 минуты тишины — одно предупреждение", async () => {
+  it("люди в звонке и минута тишины — одно предупреждение", async () => {
     const lines: string[] = [];
     const reports = await watch({ alone: [false], stopAfterPolls: 120 }, () => true, lines);
 
-    expect(reports).toEqual(["silent"]);
+    expect(reports).toEqual(["quiet"]);
     const diagnostic = lines.filter((line) => line.startsWith("capture-diagnostic "));
     expect(diagnostic).toHaveLength(1);
     expect(diagnostic[0]).toContain('"event":"silence_detected","meetingId":"m-1","episode":1');
@@ -315,10 +320,10 @@ describe("сторож тишины (#861)", () => {
 
   it("звук вернулся — одно «вернулся», дальше сторож молчит", async () => {
     const reports = await watch({ alone: [false], stopAfterPolls: 120 }, (call) =>
-      call <= 4 ? true : call % 2 === 0,
+      call <= 8 ? true : call % 2 === 0,
     );
 
-    expect(reports).toEqual(["silent", "back"]);
+    expect(reports).toEqual(["quiet", "back"]);
   });
 
   it("бот один или замер не удался — тревоги нет", async () => {
@@ -348,7 +353,7 @@ describe("сторож тишины (#861)", () => {
 
 type Speakers = "silent" | "talking" | "no_signal";
 
-async function quietRun(speakers: Speakers): Promise<string[]> {
+async function quietRun(speakers: Speakers): Promise<{ lines: string[]; elapsed: number }> {
   const world = build({ alone: [false], stopAfterPolls: 1000 });
   const lines: string[] = [];
   const lastSpokeAt =
@@ -357,34 +362,41 @@ async function quietRun(speakers: Speakers): Promise<string[]> {
       : (): number | null => (speakers === "talking" ? world.now : null);
   await runMeeting({
     ...world.options,
-    timing: { ...TIMING, audioSampleMs: 60_000, silenceAlertMs: 180_000, quietEndMs: 900_000 },
+    timing: {
+      ...TIMING,
+      audioSampleMs: BOT_PROFILE.silence.sampleMs,
+      silenceAlertMs: BOT_PROFILE.silence.alertMs,
+      quietEndMs: BOT_PROFILE.silence.endMs,
+    },
     timeline: { ...world.options.timeline, ...(lastSpokeAt && { lastSpokeAt }) },
     log: (line) => {
       lines.push(line);
     },
     audioWatch: { sampleSilent: () => Promise.resolve(true), report: (): void => undefined },
   });
-  return lines;
+  return { lines, elapsed: world.now };
 }
 
 describe("тихий конец встречи (#376)", () => {
   const QUIET = "тишина и никто не говорит";
 
-  it("люди в звонке, но 15 минут тишины и никто не говорит — бот выходит", async () => {
-    const lines = await quietRun("silent");
+  it("люди в звонке, но 5 минут тишины и никто не говорит — бот выходит", async () => {
+    const { lines, elapsed } = await quietRun("silent");
 
+    expect(elapsed).toBeGreaterThanOrEqual(300_000);
+    expect(elapsed).toBeLessThanOrEqual(315_000);
     expect(lines.some((line) => line.includes(QUIET))).toBe(true);
     expect(lines.some((line) => line.includes("остановка снаружи"))).toBe(false);
   });
 
   it("сборщик говорящих без сигнала — решает один звук", async () => {
-    const lines = await quietRun("no_signal");
+    const { lines } = await quietRun("no_signal");
 
     expect(lines.some((line) => line.includes(QUIET))).toBe(true);
   });
 
   it("кто-то подсвечен говорящим — тишина в записи не конец встречи", async () => {
-    const lines = await quietRun("talking");
+    const { lines } = await quietRun("talking");
 
     expect(lines.some((line) => line.includes(QUIET))).toBe(false);
   });

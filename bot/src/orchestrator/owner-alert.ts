@@ -5,6 +5,7 @@
  * условие утверждены владельцем 08.10.2026; менять их — снова через его «да» (глобальное правило
  * «никакой коммуникации без владельца»).
  */
+import { BOT_PROFILE } from "./profile.ts";
 import type { AudioState } from "./state-line.ts";
 
 const PLATFORM_LABEL: Readonly<Record<string, string>> = { kontur: "Толк", meet: "Meet" };
@@ -21,9 +22,13 @@ export interface SilenceAlertInput {
 export function silenceAlertText(input: SilenceAlertInput): string {
   const title = input.title ?? UNTITLED;
   if (input.audio === "back") return `✅ Scriba: звук в «${title}» вернулся.`;
+  if (input.audio === "quiet") {
+    const remainingMinutes = (BOT_PROFILE.silence.endMs - BOT_PROFILE.silence.alertMs) / 60_000;
+    return `Scriba: встреча «${title}» затихла. Если разговор не возобновится, Scriba завершит запись через ${String(remainingMinutes)} минуты. Запуск ${input.runId}.`;
+  }
   const platform = PLATFORM_LABEL[input.platform ?? ""] ?? input.platform ?? "площадка неизвестна";
   return (
-    `⚠️ Scriba: в звонке «${title}» (${platform}) 3 мин нет звука, ` +
+    `⚠️ Scriba: в звонке «${title}» (${platform}) ${String(BOT_PROFILE.silence.alertMs / 60_000)} мин нет звука, ` +
     `запись сейчас пишет тишину. Запуск ${input.runId}.`
   );
 }
