@@ -10,7 +10,8 @@ import { STALE_DAYS } from "@/lib/integrationStatus";
 const subscribePlatform = () => () => {};
 const isWindows = () => /Windows/i.test(navigator.userAgent);
 
-const WINDOWS_RECORDER_DOWNLOAD = "https://github.com/GarroV/Swarm-brain/releases/download/bumblebee-win-0.2.1/bumblebee-win-0.2.1-setup.exe";
+const WINDOWS_RECORDER_VERSION = "0.2.1";
+const WINDOWS_RECORDER_DOWNLOAD = `https://github.com/GarroV/Swarm-brain/releases/download/bumblebee-win-${WINDOWS_RECORDER_VERSION}/bumblebee-win-${WINDOWS_RECORDER_VERSION}-setup.exe`;
 
 export function RecorderSection() {
   const confirm = useConfirm();
@@ -74,7 +75,7 @@ export function RecorderSection() {
     <div className="space-y-4">
       <div className="rounded-lg border bg-muted/30 p-4 space-y-2">
         <div className="font-medium">{t("settings.recorder.bumblebeeForWindows")}</div>
-        <p className="text-xs text-muted-foreground">{t("settings.recorder.windows11X64Preview020")}</p>
+        <p className="text-xs text-muted-foreground">{t("settings.recorder.windows11X64Preview", { version: WINDOWS_RECORDER_VERSION })}</p>
         <a href={WINDOWS_RECORDER_DOWNLOAD} rel="noreferrer" className={buttonVariants({ size: "sm" })} onClick={() => setPlatform("windows")}>
           {t("settings.recorder.downloadWindowsInstallerExe")}
         </a>

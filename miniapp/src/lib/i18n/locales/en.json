@@ -24,7 +24,7 @@
   "settings.recorder.reissue": "Reissue",
   "settings.recorder.couldNotIssueAKeyPleaseTry": "Could not issue a key. Please try again.",
   "settings.recorder.bumblebeeForWindows": "bumblebee for Windows",
-  "settings.recorder.windows11X64Preview020": "Windows 11 · x64 · preview 0.2.0",
+  "settings.recorder.windows11X64Preview": "Windows 11 · x64 · preview {{version}}",
   "settings.recorder.downloadWindowsInstallerExe": "Download Windows installer (.exe)",
   "settings.recorder.noAdministratorRightsRequiredThisPreviewHas": "No administrator rights required. This preview has no publisher certificate yet; Windows may show a warning.",
   "settings.recorder.recorderSetup": "Recorder setup",
