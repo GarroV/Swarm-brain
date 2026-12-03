@@ -1,0 +1,28 @@
+{
+  "checks": [
+    "final installer installs verified executable",
+    "bundled instructions match published source",
+    "notes and local recordings preserved",
+    "test app removed and previous data restored"
+  ],
+  "error": null,
+  "verified_at": "2026-12-03T16:44:11.4625642+00:00",
+  "installer_sha256": "810a92bcbe9f4a6af887979502fd4c8c112aeee990e6221a96a6f124e3b8846d",
+  "passed": true,
+  "version": "0.2.1",
+  "artifact_sha256": "e2ef6289d61905195a7e5ecdcc6f7222927052ac6621c3cb8125f0a5bad8b0a6",
+  "upgrade": {
+    "passed": true,
+    "checks": [
+      "native capture, protocol and WPF recording screen passed",
+      "live upload cannot run without explicit upload flag",
+      "real installed 0.2.0 helper accepted the production-key signed 0.2.1 candidate",
+      "real executable replacement and healthy restart passed; rollback executable retained",
+      "local notes and recording directory preserved across replacement",
+      "final 0.2.1 installer installs exact verified executable and preserves notes and recordings"
+    ],
+    "error": null,
+    "stage": "apply-update",
+    "verified_at": "2026-12-03T16:09:28.6066231+00:00"
+  }
+}
