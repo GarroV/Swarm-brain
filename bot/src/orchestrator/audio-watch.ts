@@ -19,7 +19,9 @@ export interface AudioSample {
   Один ли бот; `null` — сигнала нет.
   */
   readonly alone: boolean | null;
-  /** Last speaker indicator; omitted by older producers. */
+  /**
+  Last speaker indicator; omitted by older producers.
+  */
   readonly lastSpokeAt?: number | null;
 }
 
@@ -49,10 +51,10 @@ export class SilenceWatch {
     this.#silentSince ??= nowMs;
     if (nowMs - this.#silentSince < this.#silentMs) return null;
     this.#alerted = true;
-    const noSpeaker =
+    const isSpeakerAbsent =
       sample.lastSpokeAt === null ||
       (sample.lastSpokeAt !== undefined && nowMs - sample.lastSpokeAt >= this.#silentMs);
-    return noSpeaker ? "quiet" : "silent";
+    return isSpeakerAbsent ? "quiet" : "silent";
   }
 }
 

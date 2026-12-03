@@ -53,8 +53,9 @@ export function parseStateLine(line: string): StateUpdate | null {
     if (typeof record.outcome === "string" && record.outcome !== "") {
       update.outcome = record.outcome;
     }
-    if (record.audio === "silent" || record.audio === "quiet" || record.audio === "back")
-      update.audio = record.audio;
+    if (typeof record.audio === "string" && ["silent", "quiet", "back"].includes(record.audio)) {
+      update.audio = record.audio as AudioState;
+    }
     if (typeof record.title === "string" && record.title !== "") update.title = record.title;
     if (typeof record.platform === "string" && record.platform !== "") {
       update.platform = record.platform;

@@ -410,10 +410,11 @@ function audioWatcher(context: RunContext): () => void {
           context.now(),
         );
         if (alert !== null) {
+          const silenceLabel = alert === "quiet" ? "ВСТРЕЧА ЗАТИХЛА" : "ТИШИНА В ЗАПИСИ";
           context.log(
             alert === "back"
               ? "звук в записи вернулся"
-              : `${alert === "quiet" ? "ВСТРЕЧА ЗАТИХЛА" : "ТИШИНА В ЗАПИСИ"}: звука нет ${String(context.timing.silenceAlertMs / 60_000)} мин`,
+              : `${silenceLabel}: звука нет ${String(context.timing.silenceAlertMs / 60_000)} мин`,
           );
           hooks.report(alert);
         }
