@@ -91,6 +91,9 @@ final class BoardPanel: NSObject, NSWindowDelegate {
     var onToggleTask: ((String) -> Void)?
     var onOpenMore: (() -> Void)?
     var onJoin: ((String) -> Void)?
+    var onOpenNotes: (() -> Void)?
+    let recordingNav = RecordingNavigation(selected: .board)
+    private var recordingActive = false
     var onMeetingsToggle: ((Bool) -> Void)?
     var onUndo: (() -> Void)?
     var onClose: (() -> Void)?
@@ -106,35 +109,35 @@ final class BoardPanel: NSObject, NSWindowDelegate {
     let notepad: BoardNotepad
     private(set) var window: BoardWindow!
 
-    private static let minWidth: CGFloat = 380
-    private static let maxWidth: CGFloat = 1060
+    static let minWidth: CGFloat = 680
+    static let maxWidth: CGFloat = 1060
     private static let rowHeight: CGFloat = 30
-    private static let widthKey = "BoardPanelWidth"
-    private static let originKey = "BoardPanelTopLeft"
+    static let widthKey = "BoardPanelWidth"
+    static let originKey = "BoardPanelTopLeft"
 
     private var lang: String
-    private var state: BoardViewState?
-    private var lastConfigWidth: Int?
-    private var programmaticFrame = false
-    /// Где значок шмеля: доска разворачивается из него и стоит рядом (решение владельца 26.10.2026).
-    /// nil — значок выключен в меню, доска — обычное окно на запомненном месте.
+    var state: BoardViewState?
+    var lastConfigWidth: Int?
+    var programmaticFrame = false
+    /// Compact frame used as the origin and destination of the expansion.
     var anchor: (() -> NSRect?)?
-    private var morphing = false
+    var onMoveAnchor: ((CGSize) -> Void)?
+    var morphing = false
+    private var pendingCollapse: (() -> Void)?
     private var rootLeading: NSLayoutConstraint!
     private var rootTrailing: NSLayoutConstraint!
     private var rootWidthLock: NSLayoutConstraint?
     private static let morphSeconds: TimeInterval = 0.24
-    private static let anchorGap: CGFloat = 8
 
     // — вид —
-    private let root = boardStack(.vertical)
-    private let titleLabel = boardLabel("", size: 14, weight: .semibold).hugText()
+    let root = boardStack(.vertical)
+    private let titleLabel = boardLabel("", size: 16, weight: .semibold).hugText()
     private let dateLabel = boardLabel("", size: 12, color: BoardTheme.ink3).hugText()
     private let offlineLabel = boardLabel("", size: 11, color: BoardTheme.ink3).hugText()
     private var micButton: FlatButton!
     private var manualButton: FlatButton!
     private var gearButton: FlatButton!
-    private var closeButton: FlatButton!
+    private var collapseButton: PillToggleButton!
     private let messageLabel = boardLabel("", size: 12, color: BoardTheme.amber)
     private let messageRow: NSStackView
     private let voiceBar = BoxView(fill: BoardTheme.fill, radius: 10)
@@ -172,26 +175,26 @@ final class BoardPanel: NSObject, NSWindowDelegate {
     private let callWrap: NSStackView
     private var callMarkets: [String] = []
 
-    /// Тело доски под шапкой: задачи, встречи и блокнот, разложенные по `BoardLayout`.
     private let body = boardStack(.vertical)
+    var viewport: BoardViewport!
     private var arrangement: BoardArrangement?
     /// Линия между встречами и соседом по столбцу — прячется вместе со встречами.
     private var meetingsSeparator: NSView?
     private let tasksCol = boardStack(.vertical)
-    private let tasksHeader = boardLabel("", size: 10.5, weight: .semibold, color: BoardTheme.ink3)
+    private let tasksHeader = boardLabel("", size: 12, weight: .semibold, color: BoardTheme.ink2)
     private let tasksCount = boardLabel("", size: 11, color: BoardTheme.amber, mono: true).hugText()
     private let addLabel = boardLabel("", size: 13, color: BoardTheme.ink2)
     private let taskRows = boardStack(.vertical)
     private let meetingsCol = boardStack(.vertical)
-    private let meetingsHeader = boardLabel("", size: 10.5, weight: .semibold, color: BoardTheme.ink3)
+    private let meetingsHeader = boardLabel("", size: 12, weight: .semibold, color: BoardTheme.ink2)
     private let meetingsCount = boardLabel("", size: 11, color: BoardTheme.amber, mono: true).hugText()
     private let meetingRows = boardStack(.vertical)
     private let columnsDivider = boardDivider(vertical: true)
     private var meetingsWidth: NSLayoutConstraint!
 
-    init(lang: String, config: BoardConfig) {
+    init(lang: String, config: BoardConfig, notepadURL: URL = BoardNotepad.defaultFileURL) {
         self.lang = lang
-        notepad = BoardNotepad(lang: lang, height: CGFloat(config.notesHeight))
+        notepad = BoardNotepad(lang: lang, height: CGFloat(config.notesHeight), fileURL: notepadURL)
         messageRow = paddedRow(insets: NSEdgeInsets(top: 8, left: 14, bottom: 0, right: 14), views: [messageLabel])
         voiceWrap = boardStack(.vertical, insets: NSEdgeInsets(top: 10, left: 12, bottom: 0, right: 12), views: [voiceBar])
         toastWrap = boardStack(.vertical, insets: NSEdgeInsets(top: 10, left: 12, bottom: 0, right: 12), views: [toastBox])
@@ -200,6 +203,8 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         super.init()
         buildWindow()
         buildHeader()
+        recordingNav.isHidden = true
+        recordingNav.onSelect = { [weak self] page in if page == .notes { self?.onOpenNotes?() } }
         buildVoiceBar()
         buildToast()
         buildForm()
@@ -208,7 +213,8 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         notepad.view.translatesAutoresizingMaskIntoConstraints = false
         for v in [messageRow, voiceWrap, toastWrap, formWrap, callWrap] { v.isHidden = true }
         let divider = boardDivider(vertical: false)
-        for v in [headerBar!, divider, messageRow, callWrap, voiceWrap, toastWrap, formWrap, body] { root.addArrangedSubview(v) }
+        viewport = BoardViewport(content: boardStack(.vertical, views: [messageRow, callWrap, voiceWrap, toastWrap, formWrap, body]))
+        for v in [headerBar!, recordingNav, divider, viewport!] { root.addArrangedSubview(v) }
         arrange(.notesUnderTasks)
         guard let content = window.contentView else { return }
         content.addSubview(root)
@@ -221,17 +227,17 @@ final class BoardPanel: NSObject, NSWindowDelegate {
 
     private func buildWindow() {
         let w = BoardWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 560),
-                            styleMask: [.titled, .resizable, .fullSizeContentView],
+                            styleMask: [.borderless, .resizable],
                             backing: .buffered, defer: false)
         w.titleVisibility = .hidden
         w.titlebarAppearsTransparent = true
         for b in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { w.standardWindowButton(b)?.isHidden = true }
         // Непрозрачное: сквозь доску не должны читаться окна под ней.
-        w.isOpaque = true
-        w.backgroundColor = BoardTheme.panelBg
-        // Тема — системная: светлая или тёмная вслед за macOS (решение владельца 23.10.2026).
-        // Обычное окно, а не плавающее: другие окна его перекрывают, вернуть — через Dock,
-        // ⌘Tab или значок доски (решение владельца 23.10.2026).
+        w.isOpaque = false
+        w.backgroundColor = .clear
+        let card = BoxView(fill: BoardTheme.panelBg, radius: 16, border: BoardTheme.line)
+        card.layer?.masksToBounds = true
+        w.contentView = card
         w.isFloatingPanel = false
         w.level = .normal
         w.hidesOnDeactivate = false
@@ -246,10 +252,23 @@ final class BoardPanel: NSObject, NSWindowDelegate {
     var isVisible: Bool { window.isVisible }
     var isFrontmost: Bool { window.isVisible && window.isKeyWindow }
 
+    func setRecordingActive(_ active: Bool) {
+        recordingActive = active
+        recordingNav.isHidden = !active
+    }
+    func hideImmediately() { pendingCollapse = nil; notepad.flush(); window.orderOut(nil) }
+    func windowDidResignKey(_ notification: Notification) { if recordingActive && window.isVisible && !morphing { onClose?() } }
+
     func show(makeKey: Bool) {
+        recordingNav.select(.board)
         let appearing = !window.isVisible
         window.isMovableByWindowBackground = anchor?() == nil   // у значка доска стоит, двигают значок
-        if appearing, let pill = anchor?() { morphIn(from: pill) }
+        if appearing, let pill = anchor?() {
+            headerRow.removeArrangedSubview(collapseButton); collapseButton.removeFromSuperview()
+            let vf = NSScreen.screens.first(where: { $0.frame.intersects(pill) })?.visibleFrame ?? pill
+            headerRow.insertArrangedSubview(collapseButton, at: growsLeft(pill, vf) ? headerRow.arrangedSubviews.count : 0)
+            morphIn(from: pill)
+        }
         if makeKey {
             NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)
@@ -258,13 +277,13 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         }
     }
 
-    func hide() {
+    func hide(completion: @escaping () -> Void) {
         notepad.flush()
-        guard window.isVisible, !morphing, let pill = anchor?() else { window.orderOut(nil); return }
-        morphOut(into: pill)
+        if morphing { pendingCollapse = completion; return }
+        guard window.isVisible, let pill = anchor?() else { window.orderOut(nil); completion(); return }
+        morphOut(into: pill, completion: completion)
     }
 
-    /// Значок перетащили, пока доска открыта: доска встаёт к нему заново.
     func followAnchor() {
         guard window.isVisible, !morphing, let o = anchoredOrigin(size: window.frame.size) else { return }
         programmaticFrame = true
@@ -274,21 +293,18 @@ final class BoardPanel: NSObject, NSWindowDelegate {
 
     // MARK: разворачивание из значка
 
-    /// Доска встаёт вплотную к значку, верхним краем вровень с ним, в сторону середины экрана.
-    private func anchoredOrigin(size: NSSize) -> NSPoint? {
+    func anchoredOrigin(size: NSSize) -> NSPoint? {
         guard let pill = anchor?() else { return nil }
         let vf = NSScreen.screens.first(where: { $0.frame.intersects(pill) })?.visibleFrame
             ?? NSScreen.main?.visibleFrame ?? pill
-        let x = growsLeft(pill, vf) ? pill.minX - Self.anchorGap - size.width : pill.maxX + Self.anchorGap
+        let x = growsLeft(pill, vf) ? pill.maxX - size.width : pill.minX
         let y = pill.maxY - size.height
         return NSPoint(x: min(max(x, vf.minX), max(vf.minX, vf.maxX - size.width)),
                        y: min(max(y, vf.minY), max(vf.minY, vf.maxY - size.height)))
     }
 
-    private func growsLeft(_ pill: NSRect, _ vf: NSRect) -> Bool { pill.midX > vf.midX }
+    private func growsLeft(_ pill: NSRect, _ vf: NSRect) -> Bool { window.isVisible ? headerRow.arrangedSubviews.last === collapseButton : pill.midX > vf.midX }
 
-    /// Содержимое на время анимации — во всю конечную ширину, прижато к стороне значка: окно
-    /// растёт из угла и открывает его, а не пересобирает вёрстку на каждом кадре.
     private func lockContent(width: CGFloat, toLeftEdge: Bool) {
         rootWidthLock?.isActive = false
         rootWidthLock = root.widthAnchor.constraint(equalToConstant: width)
@@ -304,12 +320,8 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         rootTrailing.isActive = true
     }
 
-    /// Угол значка, из которого растёт окно: размер значка, у того угла итоговой рамки, что к значку.
     private func seed(of final: NSRect, pill: NSRect) -> NSRect {
-        let vf = NSScreen.screens.first(where: { $0.frame.intersects(pill) })?.visibleFrame ?? final
-        let left = growsLeft(pill, vf)
-        return NSRect(x: left ? final.maxX - pill.width : final.minX, y: final.maxY - pill.height,
-                      width: pill.width, height: pill.height)
+        pill
     }
 
     private func morphIn(from pill: NSRect) {
@@ -321,7 +333,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         window.minSize = NSSize(width: 1, height: 1)
         window.contentMinSize = NSSize(width: 1, height: 1)
         programmaticFrame = true
-        window.alphaValue = 0
+        window.alphaValue = 1
         window.setFrame(seed(of: final, pill: pill), display: false)
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = Self.morphSeconds
@@ -337,10 +349,14 @@ final class BoardPanel: NSObject, NSWindowDelegate {
             self.programmaticFrame = false
             self.morphing = false
             self.fit()
+            if let completion = self.pendingCollapse {
+                self.pendingCollapse = nil
+                self.hide(completion: completion)
+            }
         })
     }
 
-    private func morphOut(into pill: NSRect) {
+    private func morphOut(into pill: NSRect, completion: @escaping () -> Void) {
         let final = window.frame
         let vf = NSScreen.screens.first(where: { $0.frame.intersects(pill) })?.visibleFrame ?? final
         morphing = true
@@ -353,7 +369,6 @@ final class BoardPanel: NSObject, NSWindowDelegate {
             ctx.duration = Self.morphSeconds * 0.8
             ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
             window.animator().setFrame(seed(of: final, pill: pill), display: true)
-            window.animator().alphaValue = 0
         }, completionHandler: { [weak self] in
             guard let self else { return }
             self.window.orderOut(nil)
@@ -363,10 +378,11 @@ final class BoardPanel: NSObject, NSWindowDelegate {
             self.unlockContent()
             self.programmaticFrame = false
             self.morphing = false
+            completion()
         })
     }
 
-    func focusFormTitle() { window.makeFirstResponder(formTitle) }
+    func focusFormTitle() { window.makeFirstResponder(formTitle); formTitle.scrollToVisible(formTitle.bounds) }
 
     /// Форма из блокнота: название — текст строки, курсор в конце названия.
     func prefillForm(title: String) {
@@ -381,82 +397,29 @@ final class BoardPanel: NSObject, NSWindowDelegate {
     }
 
     func windowDidEndLiveResize(_ notification: Notification) {
+        guard !programmaticFrame, !morphing else { return }
         UserDefaults.standard.set(Double(window.contentLayoutRect.width), forKey: Self.widthKey)
-    }
-
-    private var savedWidth: CGFloat? {
-        let v = UserDefaults.standard.double(forKey: Self.widthKey)
-        return v > 0 ? CGFloat(v) : nil
-    }
-
-    /// Ширина: сохранённая (человек тянул мышкой) → иначе `panel_width` с сервера.
-    private func targetWidth(config: BoardConfig) -> CGFloat {
-        let screenW = NSScreen.main?.visibleFrame.width ?? 1440
-        let w = savedWidth ?? CGFloat(config.panelWidth)
-        return min(max(w, Self.minWidth), min(Self.maxWidth, screenW - 24))
-    }
-
-    /// Подгоняет высоту окна под содержимое (ширину задаёт человек), верхний левый угол не двигается.
-    private func fit() {
-        guard let state, !morphing else { return }
-        root.layoutSubtreeIfNeeded()
-        let height = ceil(root.fittingSize.height)
-        let width = targetWidth(config: state.config)
-        // Содержимое во всё окно (fullSizeContentView): высота окна = высоте содержимого, строку заголовка не добавляем.
-        let frameSize = NSSize(width: width, height: height)
-        let current = window.frame
-        // Человек тянул ширину — она его; иначе ширину ведёт сервер (`panel_width`) и правка доезжает без сборки.
-        let serverChangedWidth = savedWidth == nil && lastConfigWidth != state.config.panelWidth
-        let newWidth = window.isVisible && !serverChangedWidth ? current.width : frameSize.width
-        let size = NSSize(width: newWidth, height: frameSize.height)
-        var origin = NSPoint(x: current.minX, y: current.maxY - frameSize.height)
-        if let anchored = anchoredOrigin(size: size) {
-            origin = anchored   // у значка: угол к значку держится, растёт в сторону от него
-        } else if !window.isVisible {
-            origin = startOrigin(size: size)
-        }
-        programmaticFrame = true
-        window.contentMinSize = NSSize(width: Self.minWidth, height: height)
-        window.contentMaxSize = NSSize(width: Self.maxWidth, height: height)
-        window.setFrame(NSRect(origin: origin, size: NSSize(width: newWidth, height: frameSize.height)), display: true)
-        programmaticFrame = false
-        lastConfigWidth = state.config.panelWidth
-    }
-
-    private func startOrigin(size: NSSize) -> NSPoint {
-        guard let vf = NSScreen.main?.visibleFrame else { return .zero }
-        if let raw = UserDefaults.standard.string(forKey: Self.originKey) {
-            let topLeft = NSPointFromString(raw)
-            let rect = NSRect(x: topLeft.x, y: topLeft.y - size.height, width: size.width, height: size.height)
-            if let screen = NSScreen.screens.map({ $0.visibleFrame }).first(where: { $0.intersects(rect) }) {
-                let x = min(max(rect.minX, screen.minX), max(screen.minX, screen.maxX - size.width))
-                let y = min(max(rect.minY, screen.minY), max(screen.minY, screen.maxY - size.height))
-                return NSPoint(x: x, y: y)
-            }
-        }
-        // По умолчанию: под пилюлей, правым краем у её правого края (левее капсулы записи).
-        let right = vf.maxX - 18 - 72 - 10
-        return NSPoint(x: max(vf.minX, right - size.width), y: max(vf.minY, vf.maxY - 8 - 44 - 8 - size.height))
+        fit()
     }
 
     // MARK: сборка вида
 
     private var headerBar: NSStackView!
+    private var headerRow: NSStackView!
 
     private func buildHeader() {
         gearButton = FlatButton(title: "⚙", fill: .clear, color: BoardTheme.ink2, size: 14, target: self, action: #selector(gearTapped))
-        closeButton = FlatButton(title: "✕", fill: .clear, color: BoardTheme.ink2, size: 13, target: self, action: #selector(closeTapped))
+        collapseButton = PillToggleButton(target: self, action: #selector(closeTapped))
+        collapseButton.onDrag = { [weak self] in self?.onMoveAnchor?($0) }
         let spacer = boardSpacer()
         let titleStack = boardStack(.horizontal, spacing: 8, views: [titleLabel, dateLabel, offlineLabel])
         callChange = FlatButton(title: "", fill: .clear, color: BoardTheme.amber, size: 12, radius: 6,
                                 target: self, action: #selector(callChangeTapped))
         callChange.isHidden = true
-        let headerRow = boardStack(.horizontal, spacing: 8,
-                                   views: [titleStack, spacer, callChange, gearButton, closeButton])
+        headerRow = boardStack(.horizontal, spacing: 8,
+                                   views: [titleStack, spacer, callChange, gearButton, collapseButton])
         headerRow.setCustomSpacing(4, after: gearButton)
-        // Верхний отступ перекрывает невидимую полосу заголовка окна (~28 pt): кнопки под ней не получили бы клик.
-        // Вертикальные отступы горизонтального стека AppKit игнорирует, поэтому строка лежит в вертикальной обёртке.
-        headerBar = boardStack(.vertical, insets: NSEdgeInsets(top: 30, left: 14, bottom: 10, right: 8), views: [headerRow])
+        headerBar = boardStack(.vertical, insets: NSEdgeInsets(top: 8, left: 8, bottom: 8, right: 8), views: [headerRow])
         titleStack.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     }
 
@@ -600,7 +563,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
 
     /// Задачи слева, встречи справа, пополам; блокнот в своём столбце тянется до низа доски.
     private func twoColumns(left: [NSView], right: [NSView], notesLeft: Bool) {
-        notepad.setFillsColumn(true)
+        notepad.setFillsColumn(false)
         let l = boardStack(.vertical, views: left)
         let r = boardStack(.vertical, views: right)
         let row = boardStack(.horizontal, views: [l, columnsDivider, r])
@@ -608,13 +571,12 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         NSLayoutConstraint.activate([
             r.widthAnchor.constraint(equalTo: row.widthAnchor, multiplier: Self.sideShare),
             columnsDivider.heightAnchor.constraint(equalTo: row.heightAnchor),
-            (notesLeft ? l : r).heightAnchor.constraint(equalTo: row.heightAnchor),
         ])
         body.addArrangedSubview(row)
     }
 
     /// Доля ширины правого столбца (встречи): пополам с задачами.
-    private static let sideShare: CGFloat = 0.5
+    private static let sideShare: CGFloat = 0.42
 
     private func pin(_ v: NSView, in container: NSView) {
         NSLayoutConstraint.activate([
@@ -631,7 +593,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         state = s
         lang = s.lang
         notepad.lang = s.lang
-        notepad.setHeight(CGFloat(s.config.notesHeight))
+        notepad.setHeight(min(200, CGFloat(s.config.notesHeight)))
         func t(_ k: String) -> String { BoardL10n.text(k, lang: s.lang) }
 
         titleLabel.stringValue = t("board.title")
@@ -641,7 +603,6 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         addLabel.stringValue = t("tasks.add")
         micButton.toolTip = t("voice.button") + hint
         manualButton.toolTip = t("manual.button")
-        closeButton.toolTip = t("board.close")
 
         messageLabel.stringValue = s.message ?? ""
         messageRow.isHidden = s.message == nil
@@ -813,7 +774,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         func t(_ k: String) -> String { BoardL10n.text(k, lang: s.lang) }
         var isCountry = false
         if case .country = s.call { isCountry = true }
-        tasksHeader.stringValue = t(isCountry ? "call.tasks.header" : "tasks.header").uppercased()
+        tasksHeader.stringValue = t(isCountry ? "call.tasks.header" : "tasks.header")
         tasksCount.stringValue = s.loaded ? " \(s.tasksTotal) " : ""
         for v in taskRows.arrangedSubviews { taskRows.removeArrangedSubview(v); v.removeFromSuperview() }
         let cut = BoardList.trim(s.tasks, rows: s.config.taskRows, total: s.tasksTotal)
@@ -850,16 +811,18 @@ final class BoardPanel: NSObject, NSWindowDelegate {
             .strikethroughStyle: struck ? NSUnderlineStyle.single.rawValue : 0,
         ])
         label.toolTip = task.title
+        label.heightAnchor.constraint(lessThanOrEqualToConstant: 34).isActive = true
         let row = boardStack(.horizontal, spacing: 10, insets: NSEdgeInsets(top: 5, left: 14, bottom: 5, right: 14),
                              views: [check, label])
         row.alignment = .centerY
-        row.heightAnchor.constraint(greaterThanOrEqualToConstant: Self.rowHeight).isActive = true
+        row.heightAnchor.constraint(equalToConstant: 48).isActive = true
+        row.setAccessibilityIdentifier("board.task.row")
         return row
     }
 
     private func renderMeetings(_ s: BoardViewState) {
         func t(_ k: String) -> String { BoardL10n.text(k, lang: s.lang) }
-        meetingsHeader.stringValue = t("meetings.header").uppercased()
+        meetingsHeader.stringValue = t("meetings.header")
         meetingsCount.stringValue = s.loaded && s.meetingsReason == nil ? " \(s.meetings.count) " : ""
         for v in meetingRows.arrangedSubviews { meetingRows.removeArrangedSubview(v); v.removeFromSuperview() }
         guard s.loaded else { return }
@@ -878,8 +841,9 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         }
         let highlight = BoardList.highlightedMeetingID(s.meetings, now: s.now)
         for m in s.meetings {
-            meetingRows.addArrangedSubview(meetingRow(m, highlighted: m.id == highlight,
-                                                      past: BoardList.isPast(m, now: s.now)))
+            meetingRows.addArrangedSubview(boardMeetingRow(m, highlighted: m.id == highlight,
+                                                      past: BoardList.isPast(m, now: s.now), lang: lang,
+                                                      target: self, action: #selector(joinTapped(_:))))
         }
     }
 
@@ -887,38 +851,6 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         l.maximumNumberOfLines = 0
         l.lineBreakMode = .byWordWrapping
         l.preferredMaxLayoutWidth = max(width, 80)
-    }
-
-    private func meetingRow(_ m: BoardMeeting, highlighted: Bool, past: Bool) -> NSView {
-        let timeText: String
-        if let d = m.start {
-            let f = DateFormatter()
-            f.locale = Locale(identifier: lang)
-            f.dateFormat = "HH:mm"
-            timeText = f.string(from: d)
-        } else { timeText = "--:--" }
-        let time = boardLabel(timeText, size: 12, color: highlighted ? BoardTheme.amber : BoardTheme.ink2, mono: true).hugText()
-        time.setContentCompressionResistancePriority(.required, for: .horizontal)
-        let title = boardLabel(m.title?.isEmpty == false ? m.title! : BoardL10n.text("meetings.untitled", lang: lang),
-                               size: 13, color: highlighted ? BoardTheme.amber : BoardTheme.ink)
-        title.toolTip = title.stringValue
-        let textCol = NSStackView(views: [title])   // не FillStack: кнопка «Подключиться» остаётся по размеру текста
-        textCol.orientation = .vertical
-        textCol.spacing = 3
-        textCol.alignment = .leading
-        textCol.translatesAutoresizingMaskIntoConstraints = false
-        if highlighted, let url = m.joinURL, !url.isEmpty {
-            let join = FlatButton(title: "", fill: BoardTheme.amber, hover: BoardTheme.amber.withAlphaComponent(0.85),
-                                  color: BoardTheme.amberInk, size: 11, weight: .semibold, radius: 6,
-                                  target: self, action: #selector(joinTapped(_:)))
-            join.setTitle(BoardL10n.text("meetings.join", lang: lang), color: BoardTheme.amberInk, size: 11, weight: .semibold)
-            join.identifier = NSUserInterfaceItemIdentifier(url)
-            textCol.addArrangedSubview(join)
-        }
-        let row = paddedRow(spacing: 8, insets: NSEdgeInsets(top: 5, left: 14, bottom: 5, right: 12),
-                            alignment: .top, views: [time, textCol])
-        row.alphaValue = past ? 0.45 : 1
-        return row
     }
 
     // MARK: действия

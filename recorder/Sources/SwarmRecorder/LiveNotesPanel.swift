@@ -15,6 +15,12 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     private var notesSection: NSView?          // сворачиваемая часть (divider+sub+notes+input+footer)
     private var notesStack: NSStackView?
     private let noticeHost = NSStackView()
+    let navigation = RecordingNavigation(selected: .notes)
+    var onOpenBoard: (() -> Void)?
+    var onDidHide: (() -> Void)?
+    var onWillShow: (() -> Void)?
+    var anchor: (() -> CGRect?)?
+    var onMoveAnchor: ((CGSize) -> Void)?
     private var input: NSTextField?
     private var titleField: NSTextField?       // редактируемое название встречи (в шапке, всегда видно)
     private var editedTitle: String?           // переопределение названия пользователем (nil → берём дефолт claim)
@@ -83,13 +89,18 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     func expand() { ensurePanel(); showExpanded() }
 
     private func showExpanded() {
+        navigation.select(.notes)
+        onWillShow?()
         RecorderNotices.shared.embed(in: noticeHost, width: Self.panelWidth - 30)
         notesSection?.isHidden = false
-        guard let panel, let screen = NSScreen.main else { return }
+        let source = anchor?()
+        let screen = source.flatMap { rect in NSScreen.screens.first { $0.frame.contains(CGPoint(x: rect.midX, y: rect.midY)) } } ?? NSScreen.main
+        guard let panel, let screen else { return }
         let vf = screen.visibleFrame
         let h = min(vf.height - Self.margin * 2, 440)
-        panel.setFrame(NSRect(x: vf.maxX - Self.panelWidth - Self.margin, y: vf.maxY - h - Self.margin,
-                              width: Self.panelWidth, height: h), display: true)
+        let frame = NSRect(x: (source?.maxX ?? (vf.maxX - Self.margin)) - Self.panelWidth,
+                           y: (source?.maxY ?? (vf.maxY - Self.margin)) - h, width: Self.panelWidth, height: h)
+        panel.setFrame(PillDrag.movedAnchor(frame, by: .zero, in: vf), display: true)
         startTimers()
         expanded = true
         guard presentsWindow else { return }
@@ -119,6 +130,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         stopTimers()
         panel?.orderOut(nil)
         RecorderNotices.shared.embed(in: nil)
+        onDidHide?()
     }
 
     // Свернуть блокнот в пилюлю — по клику на марке ИЛИ когда пользователь ушёл в другую программу.
@@ -141,6 +153,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         let p = NSPanel(contentRect: frame, styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
                         backing: .buffered, defer: false)
         p.titleVisibility = .hidden
+        p.appearance = NSAppearance(named: .darkAqua)
         p.titlebarAppearsTransparent = true
         p.isMovableByWindowBackground = true
         // Обычный уровень (НЕ .floating): блокнот ведёт себя как нормальное окно — кликнул другую
@@ -167,10 +180,8 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         vfx.layer?.borderColor = RoyArt.amber.withAlphaComponent(0.20).cgColor
 
         // ── шапка (всегда видна) ──
-        let mark = NSImageView(image: RoyArt.markImage(size: 17))
-        mark.toolTip = "Свернуть в пилюлю"
-        mark.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(collapseToPill)))
-        mark.setContentHuggingPriority(.required, for: .horizontal)
+        let mark = PillToggleButton(target: self, action: #selector(collapseToPill))
+        mark.onDrag = { [weak self] in self?.onMoveAnchor?($0) }
 
         let dot = NSView(); dot.wantsLayer = true
         dot.layer?.backgroundColor = Self.rec.cgColor; dot.layer?.cornerRadius = 4
@@ -290,7 +301,8 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         section.setHuggingPriority(.defaultLow, for: .vertical)
         notesSection = section
 
-        let outer = NSStackView(views: [header, section])
+        navigation.onSelect = { [weak self] page in if page == .board { self?.onOpenBoard?() } }
+        let outer = NSStackView(views: [header, navigation, section])
         outer.orientation = .vertical; outer.alignment = .leading; outer.spacing = 8
         outer.edgeInsets = NSEdgeInsets(top: 13, left: 15, bottom: 12, right: 15)
         outer.translatesAutoresizingMaskIntoConstraints = false
@@ -318,6 +330,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         return preview
     }
 
+    func updateConfiguration(_ config: SwarmConfig) { cfg = config }
     var noticeHostForTests: NSStackView { noticeHost }
     var isExpandedForTests: Bool { expanded }
     func addNoteForTests(_ text: String) { input?.stringValue = text; addFromField() }

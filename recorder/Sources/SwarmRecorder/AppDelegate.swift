@@ -12,9 +12,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private let recorder = AudioRecorder()
     private let widget = RecorderWidget()
-    // Доска «Сегодня» (Bumblebee): свои файлы Board*.swift; путь записи встреч она не использует.
-    private lazy var board = BoardHub(config: { [weak self] in self?.configError == nil ? self?.config : nil })
-
+    private lazy var board = BoardHub(config: { [weak self] in self?.configError == nil ? self?.config : nil },
+        widget: widget, onJoin: { [weak self] url in self?.joinMeeting(url) })
+    lazy var meetAdmission = MeetAdmissionCoordinator(widget: widget) { [weak self] identity in
+        self?.beginRecording(identity: identity)
+    }
     var config: SwarmConfig?
     private var configError: String?
     // Пропуски бота (T162, D022, D025): «бот не пришёл на встречу» + «Позвать бота» — в капсуле и в меню.
@@ -29,11 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     //   • noMic             — отказан доступ к микрофону;
     //   • offline           — сеть недоступна (claim/upload не прошли по транспорту);
     //   • tokenExpired      — HTTP 401, токен протух/отозван (ведём в бот /recordertoken).
-    private enum State {
-        case idle, recording, sending
-        case noScreenRecording, noSystemAudio, noMic, offline, tokenExpired
-        case error(String)
-    }
+    private typealias State = RecorderState
     private var state: State = .idle
     // Последнее действие записи — чтобы «Повторить» после сбоя разрешений повторило именно его
     // (встреча из календаря / звонок / ручной старт), а не угадывало контекст заново.
@@ -271,6 +269,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         startWatching()
         missed.start()
         board.onMenuChange = { [weak self] in self?.rebuildMenu() }
+        MainActor.assumeIsolated { bindRecorderSurfaces(widget: widget, board: board, notes: .shared, openNotes: { [weak self] in self?.expandNotes() }) }
         board.start()
 
         // Дозагрузка на старте: если в прошлый раз приложение закрыли/упало с висящими записями
@@ -940,13 +939,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let n = deferredMeetingIds.count
                 menu.addItem(NSMenuItem(title: recorderText("recorder.menu.resend", n > 1 ? " (\(n))" : ""), action: #selector(resendDeferredTapped), keyEquivalent: ""))
             }
-            // «Открыть Рой», «Обновить токен из буфера» и «Не записывать» убраны (владелец 26.10.2026):
-            // веб открывают закладкой, протухший токен лечится переустановкой, а «Не записывать»
-            // дублировал крестик капсулы. Вставка токена осталась там, где без неё не выйти:
-            // при протухшем токене и при первом запуске без токена.
         } else {
             menu.addItem(NSMenuItem(title: recorderText("recorder.menu.pasteToken"), action: #selector(pasteTokenTapped), keyEquivalent: ""))
         }
+        RecorderTokenRecovery.append(to: menu, needed: missed.requiresTokenRefresh, target: self,
+            issue: #selector(getNewTokenTapped), paste: #selector(pasteTokenTapped))
         for item in board.menuItems() { menu.addItem(item) }
         // Бэкстоп: macOS-разрешение на запись системного звука можно открыть вручную в любой
         // момент (Core Audio process-tap при отказе иногда даёт тишину без ошибки → catch не сработает).
@@ -972,17 +969,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         syncWidget()
     }
 
-    // Плавающий виджет следует за состоянием. Бот в капсуле (D031) — только кнопка «Позвать бота»
-    // в капсуле того созвона, куда его можно позвать; текста о боте нет, отдельной капсулы пропуска
-    // нет — без предложения записать пропуск говорит только меню. Во время своей записи капсула —
-    // узкая пилюля без текста: встреча и так пишется.
+    // Одна пилюля: доска в покое, управление записью/обработкой и предложения встречи.
     private func syncWidget() {
-        if configError != nil { widget.hide(); return }
+        board.setRecordingActive(isRecording)
+        if configError != nil { widget.showBoardIfAvailable(); return }
+        if !isRecording, meetAdmission.renderWaiting() { return }
         if !isRecording { botPromptShown = false }
         switch state {
         case .recording:
             if botPromptShown { widget.showBotPrompt(inNotes: notesExpanded); return }
-            // Развёрнут блокнот → показываем его (пилюлю прячем); свёрнуто → вертикальная пилюля рекордера.
             if notesExpanded { widget.hide() }
             else { widget.showRecording(startedAt: recordStartedAt ?? Date()) }
         case .idle:
@@ -1002,13 +997,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 widget.showPending(notice: MeetingNotice(title: recorderText("recorder.status.call"), subtitle: ""),
                                    canJoin: false, missed: missed.capsule(forCall: nil), promptKey: recordingPromptKey())
             } else {
-                widget.hide()   // никакого «кружка»: пилюля только на детект встречи/звонка
+                widget.showBoardIfAvailable()
             }
         case .sending, .error, .tokenExpired,
              .noScreenRecording, .noSystemAudio, .noMic, .offline:
-            // Спиннер-капсулу «отправляется» НЕ показываем (читалась как «зависла»); сбой записи
-            // говорит меню. Пропуск бота здесь — тоже только меню (D031).
-            widget.hide()
+            // До подтверждения загрузки остаётся доступна общая пилюля с задачами.
+            widget.showBoardIfAvailable()
         }
     }
 
@@ -1072,7 +1066,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     private func collapseNotes() {        // клик по марке в блокноте → свернуть (блокнот уже скрылся сам)
         notesExpanded = false
-        rebuildMenu()                     // syncWidget покажет пилюлю рекордера
+        widget.setExpandedSurface(.compact); rebuildMenu()
     }
 
     @objc private func widgetDismiss() {
@@ -1130,11 +1124,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         beginRecording(identity: id)
     }
 
-    // 401: подсказать получить новый токен из бота (команда /recordertoken), затем вставить.
-    // Бот — Telegram, прямой deep-link в конфиге не хранится; ведём текстом к команде.
+    // 401: восстановление через настройки bumblebee в вебе, затем безопасная замена токена.
     @objc private func getNewTokenTapped() {
         postInfoNotice("Нужен новый токен",
-                       "Токен истёк или отозван. Открой бота Swarm Brain в Telegram, набери /recordertoken, скопируй выданный smcp_-токен и нажми «Обновить токен из буфера».")
+                       "Токен истёк или отозван. Открой Рой → Настройки → bumblebee, выпусти токен, скопируй его и нажми «Обновить токен из буфера».")
     }
 
     // Ручной запуск дозагрузки очереди (пункт «N в очереди»).
@@ -1195,27 +1188,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         func info(_ title: String, _ text: String = "") { postInfoNotice(title, text) }
         let clip = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !clip.isEmpty else {
-            info("Буфер пуст", "Скопируй токен из бота: /mytoken (тапни по smcp_-блоку — скопируется целиком).")
+            info("Буфер пуст", "Скопируй токен: Рой → Настройки → bumblebee.")
             return
         }
         guard clip.hasPrefix("smcp_"), clip.count >= 12 else {
-            info("Это не похоже на токен", "В буфере: «\(clip.prefix(24))…». Нужен токен из /mytoken — начинается с smcp_.")
+            info("Это не похоже на токен", "Нужен токен bumblebee из Рой → Настройки → bumblebee — начинается с smcp_.")
             return
         }
         do {
             try SwarmConfig.saveToken(clip)
             config = try SwarmConfig.load()
             configError = nil
-            state = .idle
+            state = state.afterTokenRefresh
             rebuildMenu()
             info("Токен сохранён ✅", "smcp_…\(clip.suffix(4))")
             missed.pollNow()
             // Свежий токен → пробуем дозалить всё, что копилось при протухшем (включая 401-висяки).
             if let cfg = config {
+                Task { @MainActor in LiveNotesPanel.shared.updateConfiguration(cfg) }
                 Task { await UploadQueue.shared.drain(config: cfg); await refreshQueueBadge() }
             }
         } catch {
-            setState(.error("не сохранить токен: \(error)"))
+            if state.protectsActiveWork { info("Не удалось сохранить токен", String(describing: error)) }
+            else { setState(.error("не сохранить токен: \(error)")) }
         }
     }
 
@@ -1228,20 +1223,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func recordMeetingTapped() { acceptPrompt(source: "меню") }
     @objc private func recordCallTapped() { acceptPrompt(source: "меню") }
 
-    // «Подключиться» на баннере: открыть звонок и сразу включить запись (референс Granola,
-    // #193) — один клик вместо «найти ссылку в календаре, зайти, потом вспомнить про запись».
+    // Открытие ссылки не подтверждает вход: разрешение записи приходит от страницы комнаты.
     private func widgetJoin() {
-        guard openJoinLink(pendingMeeting?.browserURL) else { return }
-        widgetRecord(source: "баннер «Подключиться»")
+        guard let meeting = pendingMeeting else { return }
+        joinMeeting(meeting.browserURL, identity: meeting)
     }
 
-    // Выбор из пересекающихся созвонов (D027): «Подключиться» открывает ИМЕННО этот созвон, запись
-    // ложится к этой встрече. Ищем по ключу (MeetingChoice.chosen): встречи уже нет среди
-    // предложений — ничего не открываем и не пишем, соседнюю не подставляем.
     private func joinChosen(_ key: String) {
         guard let m = MeetingChoice.chosen(pendingMeetings, key: \.key, key) else { return }
-        guard openJoinLink(m.browserURL) else { return }
-        recordChosen(key, source: "выбор созвона «Подключиться»")
+        joinMeeting(m.browserURL, identity: m)
     }
 
     private func recordChosen(_ key: String, source: String = "выбор созвона «Записать»") {
@@ -1268,8 +1258,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func dismissMeetingTapped() {
+        meetAdmission.cancel()
         reminder.noteDismissed()
-        // «Не записывать» (✕ капсулы): закрывает всё, что она предлагала, — при выборе все созвоны.
         // Подавляем до конца события (если известен) + буфер, иначе на несколько часов.
         for m in pendingMeetings {
             let end = m.endISO.flatMap { ISO8601DateFormatter().date(from: $0) }?.addingTimeInterval(30 * 60)
@@ -1279,12 +1269,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         rebuildMenu()
     }
     @objc private func dismissCallTapped() {
+        meetAdmission.cancel()
         callDismissedUntil = Date().addingTimeInterval(10 * 60)
         callActive = false
         rebuildMenu()
     }
 
     func beginRecording(identity id: MeetingIdentity.Info?, pick: PickSession? = nil) {
+        meetAdmission.cancel() // Explicit manual recording supersedes any pending browser admission.
         Diagnostics.shared.log("RECORD begin, ключ=\(id?.key ?? "ручная")")
         guard config != nil else { return }
         if case .recording = state { return }

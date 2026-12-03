@@ -30,6 +30,7 @@ public enum BoardL10n {
 
     static let ru: [String: String] = [
         "board.title": "Сегодня",
+        "surface.recording": "● Запись",
         "audio.systemUnresponsive": "Служба звука macOS не отвечает",
         "board.menu": "Задачи и заметки",
         "app.quit": "Выйти из bumblebee",
@@ -46,9 +47,9 @@ public enum BoardL10n {
         "pick.continuation": "Продолжение: %@",
         "pick.other": "Другой звонок (не из календаря)",
         "pick.untitled": "Без названия",
-        "deferred.mine.title": "Запись попала во встречу «%@» (%@)",
-        "deferred.mine.body": "Если это не твоя встреча — отправь запись (%@) как отдельную: аудио то же, встреча будет твоя.",
-        "deferred.mine.button": "Это моя встреча",
+        "deferred.mine.title": "Для встречи «%@» используется запись %@",
+        "deferred.mine.body": "Твоя копия (%@) сохранена на этом Маке. Отправляй её отдельно, только если это другой разговор.",
+        "deferred.mine.button": "Отправить отдельно",
         "deferred.mine.sent": "Запись отправлена как твоя встреча. Тезисы придут в Telegram.",
         "reminder.subtitle": "Идёт созвон — запись не включена",
         "reminder.notNow": "Не сейчас",
@@ -129,6 +130,7 @@ public enum BoardL10n {
 
     static let en: [String: String] = [
         "board.title": "Today",
+        "surface.recording": "● Recording",
         "audio.systemUnresponsive": "The macOS audio service is not responding",
         "board.menu": "Tasks and notes",
         "app.quit": "Quit bumblebee",
@@ -145,9 +147,9 @@ public enum BoardL10n {
         "pick.continuation": "Continuation: %@",
         "pick.other": "Other call (not from the calendar)",
         "pick.untitled": "Untitled",
-        "deferred.mine.title": "Your recording went into the meeting “%@” (%@)",
-        "deferred.mine.body": "If this isn't your meeting, send the recording (%@) as a separate one: same audio, a meeting of your own.",
-        "deferred.mine.button": "This is my meeting",
+        "deferred.mine.title": "The recording for “%@” is provided by %@",
+        "deferred.mine.body": "Your copy (%@) is saved on this Mac. Send it separately only if this was a different conversation.",
+        "deferred.mine.button": "Send separately",
         "deferred.mine.sent": "Recording sent as your own meeting. The summary will arrive in Telegram.",
         "reminder.subtitle": "You're on a call — recording is off",
         "reminder.notNow": "Not now",

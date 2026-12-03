@@ -28,6 +28,10 @@
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
+# Native Windows evidence is valid only for the exact recorded source inputs.
+if [ "${1:-}" = windows ]; then
+  exec python3 bumblebee-win/check_verified.py
+fi
 scope="${1:-all}"
 case "$scope" in all|bot|server|initiatives|fast) ;; *)
   echo "scripts/check: неизвестная область «$scope» (all|bot|server|initiatives|fast)" >&2; exit 2 ;;

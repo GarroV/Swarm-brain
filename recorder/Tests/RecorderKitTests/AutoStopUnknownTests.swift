@@ -18,7 +18,7 @@ final class AutoStopUnknownTests: XCTestCase {
         for _ in 0..<2 {
             XCTAssertNil(rule.observe(elapsed: 100, systemPeak: 0.5, micPeak: 0, realCall: false, roomPresence: nil))
         }
-        XCTAssertEqual(rule.observe(elapsed: 100, systemPeak: 0.5, micPeak: 0, realCall: false, roomPresence: nil), .micReleased)
+        XCTAssertNil(rule.observe(elapsed: 100, systemPeak: 0.5, micPeak: 0, realCall: false, roomPresence: nil))
     }
 
     func testUnknownDetectorDoesNotDisableAudioSilenceRule() {

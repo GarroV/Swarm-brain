@@ -68,6 +68,22 @@ func runInlineNoticesChecks() {
         notices.postBotPrompt(keep: {}, stop: { kept -= 1 })
         press("notice.action.\(RecorderNotices.botPromptId).1", in: host)
         check(kept == 0 && host.views.isEmpty, "stop recording uses its handler")
+        var admission = MeetAdmission()
+        let instant = Date().timeIntervalSince1970 * 1_000
+        let intent = admission.arm(room: "abc-defg-hij", now: instant)
+        notices.post(id: "join-cancel-check", title: "Waiting for admission", lifetime: nil,
+                     onUserDismiss: { admission.cancel() })
+        press("notice.close.join-cancel-check", in: host)
+        check(admission.pending == nil, "closing admission notice cancels the join intent")
+        let document = UUID().uuidString
+        let late = MeetAdmission.Observation(nonce: intent.nonce, room: intent.room, state: .joined,
+            document: document, observedAt: instant + 500, documentStartedAt: instant)
+        check(!admission.observe(late, now: instant + 500), "late admission cannot start after user dismissal")
+        var userCancelled = false
+        notices.post(id: "join-hide-check", title: "Waiting", lifetime: nil,
+                     onUserDismiss: { userCancelled = true })
+        notices.dismiss(id: "join-hide-check")
+        check(!userCancelled, "programmatic notice removal does not imitate a user refusal")
         postChoice()
         notices.dismiss(id: "start-pick")
         notes.hide()
