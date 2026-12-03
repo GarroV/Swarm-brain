@@ -16,6 +16,7 @@ import {
 } from "../_lib/jwt";
 import { swarmApiUrl } from "../_lib/api-url";
 import { mcpMutationAllowed } from "../_lib/mcp-oauth-proxy";
+import { readSessionCookie, sessionCookie } from "../_lib/session-cookie";
 
 type Env = { SWARM_API_URL?: string; WEB_JWT_SECRET?: string };
 type Ctx = { request: Request; env: Env };
@@ -30,11 +31,9 @@ export async function onRequest(ctx: Ctx): Promise<Response> {
   const target = `${swarmApiUrl(env)}/${path}${url.search}`;
 
   const headers = new Headers(request.headers);
-  let sessionToken: string | null = null;
-  const cookie = request.headers.get("Cookie") ?? "";
-  const m = cookie.match(/(?:^|;\s*)roj_session=([^;]+)/);
-  if (m) {
-    sessionToken = m[1];
+  const { token: sessionToken, miniApp } = readSessionCookie(request.headers.get("Cookie"));
+  if (miniApp && !["GET", "HEAD", "OPTIONS"].includes(request.method) && request.headers.get("Origin") !== url.origin) return new Response(null, { status: 403 });
+  if (sessionToken) {
     headers.set("Authorization", `Bearer ${sessionToken}`);
   }
   headers.delete("Cookie");
@@ -51,7 +50,7 @@ export async function onRequest(ctx: Ctx): Promise<Response> {
   }
 
   const res = await fetch(target, init);
-  const renewed = await renewSessionCookie(sessionToken, res.status, env.WEB_JWT_SECRET);
+  const renewed = await renewSessionCookie(sessionToken, res.status, env.WEB_JWT_SECRET, miniApp);
 
   // Пересобираем ответ, потому что headers у ответа fetch иммутабельны. Тело передаём
   // потоком как есть — не буферизуем, чтобы не ломать стриминг.
@@ -76,6 +75,7 @@ async function renewSessionCookie(
   token: string | null,
   upstreamStatus: number,
   secret: string | undefined,
+  miniApp = false,
 ): Promise<string | null> {
   if (!token || !secret) return null;
   // Апстрим не признал эту сессию — продлевать нечего.
@@ -94,7 +94,7 @@ async function renewSessionCookie(
       { telegram_id: claims.telegram_id, auth_time: authTimeForRefresh(claims), second_step: claims.secondStep },
       secret,
     );
-    return `roj_session=${fresh}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${SESSION_TTL_SEC}`;
+    return sessionCookie(fresh, SESSION_TTL_SEC, miniApp);
   } catch {
     // Продление — удобство, а не авторизация: сбой крипты не должен ронять запрос к API.
     // Худшее следствие — сессия доживёт до своего срока и попросит войти заново.

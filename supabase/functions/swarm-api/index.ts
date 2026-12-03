@@ -20,6 +20,7 @@ import { meetingEntryIsLive } from "../_shared/meeting-entry-live.ts";
 // роутера живёт в модулях рядом (task-labels.ts, meeting-invites.ts …), они по канону.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isRenewableSession, isSessionRevoked, type SessionClaims, verifyJWT } from "../_shared/jwt.ts";
+import { handleMiniAppAuth } from "./miniapp-auth.ts";
 import {
   isSecondStepRequired,
   parseSecondStepAudience,
@@ -416,12 +417,11 @@ async function routeRequest(req: Request): Promise<Response> {
     );
   }
 
-  // ── Auth: веб-сессия ──────────────────────────────────────────────────────
-  //   Authorization: Bearer <JWT>  (вариант B+, проксируется CF Pages Function).
-  //   Любая другая схема — 401.
+  if (publicPath === "/auth/miniapp") {
+    return handleMiniAppAuth(req, { supabase, botToken: BOT_TOKEN, sessionSecret: WEB_JWT_SECRET });
+  }
   const authHeader = req.headers.get("Authorization") ?? "";
   let telegram_id: number;
-  // Веб-сессия (Bearer). Сверяется с отзывом ниже, когда загружена строка allowed_users.
   let webSession: SessionClaims | null = null;
 
   if (authHeader.startsWith("Bearer ")) {

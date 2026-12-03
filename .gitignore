@@ -36,7 +36,7 @@ bot/coverage/
 reports/*
 !reports/coverage-baseline-*.txt
 
-# Native Windows build products
+# Windows build products; the bee bitmap is a source resource.
 bumblebee-win/bin/
 bumblebee-win/obj/
 bumblebee-win/artifacts/

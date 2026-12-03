@@ -24,7 +24,7 @@
   "settings.recorder.reissue": "Перевыпустить",
   "settings.recorder.couldNotIssueAKeyPleaseTry": "Не удалось получить ключ. Попробуйте ещё раз.",
   "settings.recorder.bumblebeeForWindows": "bumblebee для Windows",
-  "settings.recorder.windows11X64Preview020": "Windows 11 · x64 · тестовая версия 0.2.0",
+  "settings.recorder.windows11X64Preview": "Windows 11 · x64 · тестовая версия {{version}}",
   "settings.recorder.downloadWindowsInstallerExe": "Скачать установщик для Windows (.exe)",
   "settings.recorder.noAdministratorRightsRequiredThisPreviewHas": "Установка без прав администратора. Тестовая версия пока без подписи издателя — Windows может показать предупреждение.",
   "settings.recorder.recorderSetup": "Подключение рекордера",
