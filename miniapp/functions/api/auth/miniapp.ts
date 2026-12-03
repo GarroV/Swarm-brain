@@ -1,5 +1,6 @@
 import { swarmApiUrl } from "../../_lib/api-url";
 import { readSessionCookie, sessionCookie } from "../../_lib/session-cookie";
+import { isProdHost } from "../../../src/lib/prodHosts";
 
 type Ctx = { request: Request; env: { SWARM_API_URL?: string } };
 
@@ -18,13 +19,25 @@ export async function onRequestPost({ request, env }: Ctx): Promise<Response> {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...(existing.miniApp && existing.token ? { Authorization: `Bearer ${existing.token}` } : {}),
+        ...(existing.miniApp && existing.token
+          ? { Authorization: `Bearer ${existing.token}` }
+          : {}),
       },
       body: JSON.stringify({ init_data: body.init_data }),
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(10000),
     });
-    const data = await upstream.json() as { jwt?: string; max_age?: number; error?: string };
+    if (upstream.status >= 300 && upstream.status < 400) {
+      return Response.json({ error: "Unexpected sign-in redirect" }, {
+        status: 502,
+      });
+    }
+    const data = await upstream.json() as {
+      jwt?: string;
+      max_age?: number;
+      telegram_id?: number;
+      error?: string;
+    };
     if (!upstream.ok) {
       return Response.json({ error: data.error ?? "Sign-in failed" }, {
         status: upstream.status,
@@ -32,9 +45,20 @@ export async function onRequestPost({ request, env }: Ctx): Promise<Response> {
       });
     }
     if (
-      typeof data.jwt !== "string" || !Number.isInteger(data.max_age) || !data.max_age || data.max_age < 1 ||
+      typeof data.jwt !== "string" || !Number.isInteger(data.max_age) ||
+      !data.max_age || data.max_age < 1 ||
       data.max_age > 30 * 86400
     ) throw new Error("Invalid session response");
+    // Branch previews retain the existing owner-only access boundary.
+    if (
+      !isProdHost(new URL(request.url).hostname) &&
+      data.telegram_id !== 744230399
+    ) {
+      return Response.json(
+        { error: "This preview is open to its owner only" },
+        { status: 403 },
+      );
+    }
     return Response.json({ ok: true }, {
       headers: {
         "Cache-Control": "no-store",
@@ -42,6 +66,9 @@ export async function onRequestPost({ request, env }: Ctx): Promise<Response> {
       },
     });
   } catch {
-    return Response.json({ error: "Sign-in unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    return Response.json({ error: "Sign-in unavailable" }, {
+      status: 503,
+      headers: { "Cache-Control": "no-store" },
+    });
   }
 }
