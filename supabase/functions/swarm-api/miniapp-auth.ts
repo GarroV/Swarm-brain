@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isSessionRevoked, SESSION_TTL_SEC, signJWT, verifyJWT } from "../_shared/jwt.ts";
 import { MINIAPP_AUTH_MAX_AGE, verifyMiniAppData } from "../_shared/telegram-init-data.ts";
 import { apiErr, json } from "./http.ts";
