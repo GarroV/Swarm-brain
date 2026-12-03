@@ -10,6 +10,7 @@ import { fetchAgentMeetings, fetchConfig, fetchTasks } from "@/lib/api";
 import { countryCode, countryName } from "@/lib/countries";
 import { Menu, ToolbarButton, type MenuItem } from "@/components/tasks/table/Menu";
 import { useDt, useRoyNav } from "../nav";
+import { ReviewQueueButton } from "../ReviewQueueButton";
 import { RoyIcon } from "../icons";
 import { deriveEntryTitle } from "../entry";
 import { meetingSourceKey, meetingSourceLabel, sourceKeyLabel } from "@/lib/sourceLabels";
@@ -118,6 +119,7 @@ export function MeetingsDesk() {
       <GranolaStatus />
       {/* Заголовок экрана — в полосе оболочки над ним (RoyApp); второй h1 здесь дублировал бы его. */}
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line bg-surface-2 px-4 py-2">
+        <ReviewQueueButton />
         <label className="flex h-[30px] items-center gap-1.5 rounded-[7px] border border-line-2 bg-surface px-2.5 text-ink-mute focus-within:border-primary">
           <RoyIcon name="search" size={13} />
           <input

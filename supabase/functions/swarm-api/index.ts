@@ -1,3 +1,4 @@
+import { archiveSprintResponse } from "./sprint-archive-route.ts";
 import {
   handleManualMeetingMergeRoutes,
   manualMeetingAliasPath,
@@ -71,7 +72,7 @@ import {
   resolveRecurrence,
 } from "../_shared/tasks/recurrence.ts";
 import type { ProjectInput, SprintInput, TaskInput } from "../_shared/tasks/types.ts";
-import { createSprint, deleteSprint, listSprints, setTasksSprint, updateSprint } from "../_shared/tasks/sprints.ts";
+import { createSprint, listSprints, setTasksSprint, updateSprint } from "../_shared/tasks/sprints.ts";
 import { taskVisibleByProject } from "../_shared/tasks/project-visibility.ts";
 import { getVisibleProject, ProjectAccessError } from "../_shared/tasks/projects.ts";
 import {
@@ -135,7 +136,8 @@ import { blockModelCalls, withModelScope } from "../_shared/model-scope.ts";
 import { handleIntegrationConnectRoutes, makeIntegrationsDeps } from "./integrations.ts";
 import { handleAutojoinRoutes, makeAutojoinStore, makeCalendarCheck } from "./autojoin.ts";
 import { handleTaskLabelRoutes } from "./task-labels.ts";
-import { handlePublicShortLink, handleShortLinkRoutes, isPublicShortLinkPath } from "./short-links.ts";
+import { handlePublicShortLink, isPublicShortLinkPath } from "./short-links.ts";
+import { handleUtilityRoutes } from "./utility-routes.ts";
 import { handleStickerRoutes } from "./stickers.ts";
 import { handleQuickSearchRoutes } from "./quick-search.ts";
 import { handleTaskCommentRoutes } from "./task-comments.ts";
@@ -163,7 +165,8 @@ import { handlePresenceRoutes } from "./presence.ts";
 import { handlePublicRoadmap, isPublicRoadmapPath } from "./public-roadmap.ts";
 // Календарь на сегодня для панели главной (issue #218): доступ к Google — общий модуль
 // (его же зовёт meeting-current), отбор событий дня и границы суток — чистая логика под тестами.
-import { loadTodayMeetings } from "./today-meetings.ts";
+import { handleTodayCalendarRoute } from "./today-meetings.ts";
+import { handleMeetingContextRoutes } from "./meeting-context-routes.ts";
 import { isTaskStatus, parseStatusesParam, taskStatusError } from "../_shared/tasks/statuses.ts";
 import {
   isActive as maintenanceActive,
@@ -826,9 +829,8 @@ async function routeRequest(req: Request): Promise<Response> {
     return json(result, 200, origin);
   }
 
-  // Персональные смарт-метки задач (/task-labels*) — доступ строго свой (owner_id).
-  // Сокращатель ссылок («Полезности»): ссылки своего пространства; править — автор или админ.
-  const shortLinkResp = await handleShortLinkRoutes(
+  // Полезности: сокращатель и каталог ресурсов своего пространства.
+  const shortLinkResp = await handleUtilityRoutes(
     { supabase, telegramId: telegram_id, groupId, isDemo, isAdmin, origin, resolveNames },
     req,
     routePath,
@@ -1588,7 +1590,7 @@ async function routeRequest(req: Request): Promise<Response> {
   // `get_all_dependencies` дропаются отдельной миграцией ПОСЛЕ этого деплоя (2-шаговый снос схемы).
 
   // ── Sprints (Рой) ──────────────────────────────────────────────────────────
-  // Чтение — любой в воркспейсе; создание/изменение/удаление — только админ.
+  // Создание — участники; правка — админ. Архив вкладок доски — участники, пространств — админ.
   if (routePath === "/sprints") {
     if (req.method === "GET") {
       // ?kind=board_tab — вкладки доски «Проекты», ?kind=space — пространства раздела
@@ -1603,8 +1605,8 @@ async function routeRequest(req: Request): Promise<Response> {
     }
     if (req.method === "POST") {
       // Создание вкладки — любой участник воркспейса (владелец 2026-08-19: юзер уткнулся в
-      // голый «Forbidden», фронт кнопку «+» показывает всем). Правка/удаление ниже остаются
-      // admin-only как и были с 09.06.2026 — не даём случайно/умышленно снести общую вкладку.
+      // голый «Forbidden», фронт кнопку «+» показывает всем). Правка ниже остаётся admin-only;
+      // архивирование board_tab открыто участникам решением владельца 23.11.2026.
       let body: Record<string, unknown>;
       try {
         body = await req.json();
@@ -1667,14 +1669,7 @@ async function routeRequest(req: Request): Promise<Response> {
       return json(updated, 200, origin);
     }
     if (req.method === "DELETE") {
-      if (!isAdmin) return apiErr(403, "Forbidden", origin);
-      const ok = await deleteSprint(
-        sprintId,
-        groupId,
-        telegram_id ?? undefined,
-      );
-      if (!ok) return apiErr(404, "Not found", origin);
-      return new Response(null, { status: 204, headers: corsHeaders(origin) });
+      return await archiveSprintResponse(sprintId, groupId, telegram_id, isAdmin, origin);
     }
   }
 
@@ -2948,32 +2943,14 @@ async function routeRequest(req: Request): Promise<Response> {
     return apiErr(405, "Method not allowed", origin);
   }
 
-  // ── GET /calendar/today — встречи из календаря на сегодня (issue #218) ────────
-  // Панель «Встречи сегодня» в правой колонке главной: что предстоит и куда зайти.
-  // Календарь читается серверной OAuth-интеграцией (та же, что у рекордера) — у браузера
-  // доступа к календарю нет и не должно быть.
-  //
-  // Причины пустоты РАЗЛИЧАЮТСЯ намеренно: панель по ним рисует разное. `not_connected` →
-  // кнопка «Подключить календарь» (решение владельца 03.09.2026: «лишнее напоминание про
-  // календарь, там же можно сделать кнопку»), `token_expired` → та же кнопка как
-  // «переподключить», `calendar_error`/пустой список → обычное пустое состояние. Молча
-  // показать пустоту при отвалившейся интеграции нельзя — это урок #175.
-  if (req.method === "GET" && routePath === "/calendar/today") {
-    // Присутствие рекордера, пояс клиента и причины пустоты — в общей loadTodayMeetings
-    // (swarm-api/today-meetings.ts): её же зовёт GET /board/today. Где сидит сам человек, рекордер
-    // сообщает в heartbeat; панель по флагам рисует `ON AIR` / `REC` вместо кнопки «Подключиться»
-    // (решение владельца 04.09.2026). Код может приехать РАНЬШЕ миграции колонок присутствия —
-    // тогда панель работает без ON AIR, ошибка пишется в лог.
-    const today = await loadTodayMeetings(
-      supabase,
-      telegram_id,
-      Number(url.searchParams.get("tz_offset") ?? "0"),
-    );
-    if (!today.ok) {
-      return json({ meetings: [], reason: today.reason }, 200, origin);
-    }
-    return json({ meetings: today.meetings }, 200, origin);
-  }
+  const contextResp = await handleMeetingContextRoutes(
+    { supabase, actor: { telegramId: telegram_id, groupId, email: userEmail }, origin },
+    req,
+    routePath,
+  );
+  if (contextResp) return contextResp;
+  const todayResp = await handleTodayCalendarRoute(supabase, req, routePath, telegram_id, origin);
+  if (todayResp) return todayResp;
 
   // ── GET /integrations ─────────────────────────────────────────────────────────
   if (req.method === "GET" && routePath === "/integrations") {

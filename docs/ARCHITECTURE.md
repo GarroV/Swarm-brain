@@ -1,5 +1,12 @@
 # Swarm Brain — Architecture
 
+**Полезные ссылки (03.12.2026):** каталог рабочих ресурсов в «Полезностях», общие
+для пространства записи `entries(source=useful-link)` с категориями и изображениями
+предпросмотра. Существующие веб-поиск, RAG и MCP используют их без отдельного индекса.
+Хранение, доступ и сетевые ограничения — [решение](decisions/2026-12-03-useful-links.md).
+API: `GET/POST /useful-links`, `PATCH/DELETE /useful-links/:id`,
+`GET /useful-links/:id/preview`, `GET/POST /useful-links/categories`.
+
 ## Telegram Mini App (03.12.2026)
 
 Повторно использует мобильные экраны веба. SDK Telegram загружается до клиента;
@@ -10,6 +17,16 @@
 продолжает действовать. Обычный браузер использует Google-вход.
 В CSP разрешены официальный SDK и встраивание с `web.telegram.org`.
 Решение: [Telegram Mini App](decisions/2026-12-03-telegram-miniapp.md).
+
+## Общие задачи без исполнителя (01.12.2026)
+
+Персональная выдача включает задачи без назначенного исполнителя для каждого
+участника пространства. На сервере это `listTasksWithTotal({ telegramId })`
+(свои, соисполнение и общие), в вебе — линза `matchesLens(..., "mine", ...)`,
+включая счётчик просрочки. Границы пространства и видимость закрытых проектов
+применяются отдельно; именной фильтр MCP остаётся строго по исполнителю.
+Создание оставляет массив исполнителей пустым. Решение и проверка двух участников:
+[общие задачи](decisions/2026-12-01-unassigned-shared-tasks.md).
 
 ## Доставка заданий Scriba без опроса (28.11.2026)
 
@@ -2426,7 +2443,7 @@ _Задачи / спринты / зависимости:_
 | `POST` | `/projects/:id/dissolve` | «Распустить» группу спринта (`sprint_group`, [решение 01.10.2026](decisions/2026-10-01-sprint-dnd-groups.md)): каждая задача возвращается в проект, из которого пришла в группу (последняя запись `task_history` field=`project`, `new_value`=группа; прежний проект в архиве или записи нет — родитель группы или без проекта; подзадача — за родителем, `dissolveTargets` в `_shared/tasks/sprint-groups.ts`), группа архивируется. Обычный проект и чужой воркспейс → 404. Ответ `{ moved }` |
 | `GET` | `/projects/:id/history` | Журнал проекта (issue #426): до 200 последних строк `project_history`, новые сверху. Доступ — та же проверка, что на правку (`canMutateProject`): чужой закрытый проект → 404, а не пустая лента |
 | `PATCH` | `/projects/:id` | Обновить `{ name?, color?, emoji?, parent_id?, sprint_id?, is_private?, position?, sprint_group? }` (`sprint_group` — только `false`, «В проекты»; `true` → 400) своего воркспейса → 404, если чужой/приватный не свой/не найден (`canMutateProject`; смена `is_private` не автором и не админом → 403); `sprint_id` вне воркспейса → 400; невалидный `parent_id` → 400; `position` не конечное число и не `null` → 400 (`swarm-api/project-fields.ts`) |
-| `DELETE` | `/projects/:id` | Удалить проект своего воркспейса (404, если чужой/приватный не свой/не найден — та же `canMutateProject`). Задачи проекта: `project_id→NULL` (FK `ON DELETE SET NULL`) + явный сброс `project_linked=false` |
+| `DELETE` | `/projects/:id` | Архивировать видимый проект своего воркспейса и его видимые подпроекты (`archived_at`/`archived_by`); 404 — чужой/закрытый не свой/не найден, 403 — группа с невидимыми вызывающему подпроектами. Существующие `canViewProject`/`ProjectAccessError`. Задачи и связи сохраняются; фронт после успешного ответа скрывает проект и подпроекты, без промоушена детей и без обнуления ссылок задач. При отказе показывает ошибку. |
 | `GET` | `/task-labels` | Персональные смарт-метки (личные списки) вызывающего (`owner_id = telegram_id`) + счётчик задач в каждой. Список можно повесить на любую задачу воркспейса — задачу он не скрывает (с 09.10.2026) |
 | `POST` | `/task-labels` | Создать метку `{ name, icon?, color? }` |
 | `PATCH` | `/task-labels/:id` | Обновить `{ name?, icon?, color?, sort_order? }` — только владелец метки (иначе 404/403) |
@@ -2478,7 +2495,7 @@ _Задачи / спринты / зависимости:_
 | `GET` | `/sprints` | ⚠️ Пространства, не спринты. `?kind=board_tab` — пространства доски «Проекты», `?kind=space` — пространства раздела «Спринты»; без параметра отдаёт всё (совместимость с вебом, открытым в момент раскатки). Все участники |
 | `POST` | `/sprints` | Создать пространство (`name`, `start_date`, `end_date`, `status`, `kind` — `board_tab` по умолчанию: поверхность называет свою сущность сама) |
 | `PATCH` | `/sprints/:id` | Обновить спринт — только admin |
-| `DELETE` | `/sprints/:id` | Удалить (задачи освобождаются, FK SET NULL) — только admin |
+| `DELETE` | `/sprints/:id` | Архивировать: вкладку доски (`kind=board_tab`) — любой участник своего воркспейса; пространство спринтов (`kind=space`) — admin. `swarm-api/sprint-archive-route.ts` проверяет тип и воркспейс; запись также ограничена типом. `archived_at`/`archived_by`, без физического удаления и отвязки проектов/задач. Не найдено/чужое/уже в архиве → 404, недоступное действие → 403. [Решение 23.11.2026](decisions/2026-11-23-member-project-archive.md). |
 | `POST` | `/sprints/:id/tasks` | Привязать задачи `{ task_ids }` (только командные) |
 | `DELETE` | `/sprints/:id/tasks` | Отвязать задачи `{ task_ids }` |
 
@@ -3232,6 +3249,7 @@ header продолжает работать через offset. `X-Total-Count` 
 более ранние страницы — по существующей команде «Показать ещё».
 
 
+
 ### Future model-cost precision (#752)
 
 `model_usage.cost_usd_precise` is nullable `numeric(20,12)`: the same eight integer digits as legacy `cost_usd numeric(14,6)`, with twelve fractional digits. `recordModelUsage` writes both amounts from the unchanged price table and formula. `costUsd` independently rounds the raw amount to six digits for compatibility; `preciseCostUsd` rounds it to twelve. Deriving the legacy value by rounding the already-rounded precise value can change a boundary result and is deliberately avoided. Unknown prices remain NULL; a known zero remains zero.
@@ -3357,3 +3375,43 @@ Windows-приложение и его отдельная линия выпус�
 встречи сохранён существующий PATCH подтверждения и выбора хранилища; кнопка
 называется «Опубликовать встречу». Личные записи не помечаются общими.
 Права и серверная логика публикации не меняются.
+
+**Browser UI state (#186).** `miniapp/src/lib/browserStorage.ts` keeps the tab/push stack in session storage (`swarm_tab`, `swarm_stack`) and recent search queries in local storage (`swarm_recent_searches`). Readers prefer the new key and consult its `roy_*` predecessor only when the new key is absent; writes use only `swarm_*`. Explicit stack clearing removes both keys so reload cannot restore a legacy detail. Existing route/query parsers, URL precedence, recent-query order/limit and storage-error handling remain in their consumers.
+
+
+### Read-only контекст карточки встречи (#876)
+
+`GET /meetings/:id/context` читает опубликованную встречу существующим `getEntrySecure`;
+`GET /calendar/today/context?key=…&tz_offset=…` заново находит `calendarKeyOf` в календаре
+текущего пользователя через `todayCalendarEvents`. `TodayMeeting.context_key` — дополнительный
+ключ экземпляра; старые `id`, Join/Review и рекордер не меняются. Состав из клиентских аргументов
+не используется. Контекст не пишет в базу, не вызывает модель и никому ничего не отправляет.
+
+`meeting-context-store.ts` использует `buildEntriesQuery`, опубликованные живые встречи и
+существующую видимость пространства/записи. Из подходящих предшествующих встреч выбираются
+тезисы последней с совпадением не менее половины меньшего состава (решение 08.10): нормализация
+почты/имён, исключение самого смотрящего и переговорок; правила дедупликации min2/время/название
+здесь не применяются. При известном старте сравниваются timestamps; у старой записи только с датой
+предшествование в пределах того же дня не предполагается. Связанные `meetings.started_at` читаются пачками по100, без потери хвоста за `max_rows` API.
+Скан ограничен 20 страницами по100,
+`previousTruncated` прямо сообщает неполноту. Без надёжной почты самого смотрящего
+прошлую встречу не выбираем и отмечаем поиск неполным; восстановить почту может только
+`self` из заново прочитанного календаря этого пользователя, не metadata опубликованной записи. Текст берётся из `summary` выбранной повторно
+проверенной записи, ограничен20000символами с отдельным флагом обрезки; транскрипт не возвращается.
+
+Открытые задачи участников: точная почта → текущий `people` своего пространства → ID аккаунта/
+человека → исполнитель или соисполнитель. Сохраняются `OPEN_STATUSES`, confirmed, onlyLive и
+существующие фильтры видимости проектов; личный слой задач не возвращается (решение09.10).
+Выдаются первые100 по сроку с `tasksTotal`/`tasksTruncated`, без выдачи части за полный список.
+РС/РКО читает существующий `/quality?kind=rs|rko`; веса/пороги/формулы не меняются.
+Старый recorder endpoint `meeting-context` по стране — отдельный контракт и не менялся.
+
+### Восстановление processing после принудительного завершения (#1248)
+
+`meeting-process/termination-resume.db.test.ts` и его отдельный test-only subprocess `meeting-process/testing/termination-child.ts` проверяют существующий контракт durable-обработки на изолированной БД GitHub CI. Производственные `meeting-process`, `meeting-processor` и processing lease не меняются.
+
+Дочерний процесс вызывает настоящий `runMeetingStep`. После подтверждённого PostgREST commit контрольной точки (`process_state.stage = summarize`) ответ шага удерживается, а родитель завершает именно этот процесс через `SIGKILL`: обычный `finally` снятия лиза не выполняется. Родитель независимо читает committed-состояние и лиз из БД до SIGKILL и проверяет их сохранность после него. Настоящий cron handler (перехваченный `Deno.serve`, без HTTP-сервера) сначала исполняет существующую candidate query и исключает свежий лиз; затем после старения только собственного fixture-лиза тем же `LEASE_STALE_MS` отбирает запись и доводит настоящий шаг до `done`, используя контрольную точку.
+
+Фикстура синтетическая: уже готовая часть с пустыми сегментами, без аудио, моделей и получателей уведомлений. Вспомогательные maintenance reads и пустой список queued metadata получают точные нейтральные ответы; candidate query, чтение записи, claim и checkpoint/result writes идут в настоящий loopback PostgREST. Неизвестный и внешний IO запрещён, Storage download и модели/сообщения считаются и блокируются. Две порчи во временных копиях реальных модулей убирают stale takeover и принудительно перезапускают завершённую часть; обе должны нарушить контракт, а не упасть на синтаксисе или импорте. Исходные production-файлы и чужие данные не правятся; дочерние процессы, соединение, свой workspace/meeting и временные копии очищаются.
+
+Тест запускается только в CI, не поднимает стенд на Mac и не вызывает настоящий cron или реальные встречи. Он проверяет восстановление после принудительного завершения; причина исторических ответов 546 (память, время, конкуренция или иное) этим не установлена. #1248 остаётся открытым в этой части, лимиты и расписания не меняются. До фактического CI-прогона этот runtime-контракт не считается подтверждённым.

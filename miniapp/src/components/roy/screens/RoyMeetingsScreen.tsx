@@ -19,6 +19,7 @@ import type { Entry } from "@/types";
 import { formatDate } from "@/lib/displayFormat";
 import { meetingSourceLabel } from "@/lib/sourceLabels";
 import { GranolaStatus } from "../GranolaStatus";
+import { ReviewQueueButton } from "../ReviewQueueButton";
 
 const SEGS = [
   { id: "all", label: "Все", en: "All" },
@@ -147,6 +148,7 @@ export function RoyMeetingsScreen() {
     <div className="relative h-full overflow-y-auto">
       <RoyHeader title={dt("Встречи", "Meetings")} right={<HeaderActions />} />
       <GranolaStatus />
+      <div className="px-5 pt-3"><ReviewQueueButton /></div>
       {/* Очередь вычитки — ПОД заголовком экрана, а не над ним: блок «На вычитке» висел выше
           h1 и читался как отдельный экран без названия. */}
       <AgentReviewQueue onOpen={openReview} />

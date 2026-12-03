@@ -7,6 +7,8 @@ import { type RecorderPresence, type TodayMeeting, todayMeetings } from "../_sha
 import { joinLink } from "../meeting-current/join-link.ts";
 import { meetingOpenUrl } from "../_shared/meeting-open-url.ts";
 
+import { json } from "./http.ts";
+
 type Db = Pick<SupabaseClient, "from">;
 
 export type TodayMeetingsResult =
@@ -65,4 +67,17 @@ export async function loadTodayMeetings(
       open_url: meetingOpenUrl(meeting.join_url, email),
     })),
   };
+}
+
+/** Same calendar/today response as before extraction; board/today continues to use loadTodayMeetings. */
+export async function handleTodayCalendarRoute(
+  db: SupabaseClient,
+  req: Request,
+  path: string,
+  actorId: number,
+  origin: string,
+): Promise<Response | null> {
+  if (req.method !== "GET" || path !== "/calendar/today") return null;
+  const today = await loadTodayMeetings(db, actorId, Number(new URL(req.url).searchParams.get("tz_offset") ?? "0"));
+  return json(today.ok ? { meetings: today.meetings } : { meetings: [], reason: today.reason }, 200, origin);
 }

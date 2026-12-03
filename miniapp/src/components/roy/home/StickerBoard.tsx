@@ -1,11 +1,13 @@
 "use client";
 import { flushSync } from "react-dom";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDt, useLang, useRoyNav } from "../nav";
 import type { DashboardData } from "../dash/useDashboardData";
 import { StickerCard, stickerTransitionName } from "./StickerCard";
 import { StickerCreate } from "./StickerCreate";
-import { fmtDue, PAPER } from "./stickerUi";
+import { fmtDue } from "./stickerUi";
+import { StickerAction, StickerTile } from "./StickerTile";
+import styles from "./stickers.module.css";
 import { ackSticker, archiveSticker, fetchStickers, fetchTask } from "@/lib/api";
 import { recall, remember } from "@/lib/lastSeen";
 import { deadlineLabel, deadlineShort, STEP_DONE_EVENT, STEP_REQUEST_EVENT, stepReminder } from "@/lib/passkeyStep";
@@ -17,9 +19,6 @@ import type { BoardSticker } from "@/types";
 // Доска стикеров главной. Три живых стикера считаются на месте («Вычитай встречи», «Разбери
 // просрочку», «Привяжите вход по Touch ID» — только тому, у кого второй шаг входа не пройден; закрыть
 // его нельзя, он гаснет сам после привязки), остальные — настоящие, с сервера (GET /stickers): задание или объявление от админа.
-
-const FACE = "relative flex w-full min-w-0 flex-col gap-2 rounded-[10px] border border-line bg-surface p-3 text-left text-ink transition-colors hover:border-accent-line focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
-const GRID = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 250px), 1fr))", gap: 10 };
 
 type LiveSticker = { key: string; tone: "blue" | "green" | "pink"; kind: string; title: string; body: string; due: string; hot?: boolean; action: string; onClick: () => void };
 
@@ -39,6 +38,9 @@ export function BoardWidget({ data, compact = false }: { data: DashboardData; co
   // viewTransitionName, иначе одинаковые имена у двух элементов отменяют переход.
   const [morph, setMorph] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const pendingAcks = useRef(new Map<string, Promise<void>>());
+  const finishedSummary = useRef<HTMLElement>(null);
+  useEffect(() => { if (stickers) remember("home:stickers", stickers); }, [stickers]);
   // Палец привязан прямо сейчас: /me ещё старый, но напоминание уже не нужно.
   const [stepDone, setStepDone] = useState(false);
   useEffect(() => {
@@ -51,7 +53,7 @@ export function BoardWidget({ data, compact = false }: { data: DashboardData; co
   useEffect(() => {
     let alive = true;
     fetchStickers()
-      .then((list) => { remember("home:stickers", list); if (alive) { setStickers(list); setFailed(false); } })
+      .then((list) => { if (alive) { setStickers(list); setFailed(false); } })
       .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, [attempt, tasksVersion]);
@@ -86,7 +88,20 @@ export function BoardWidget({ data, compact = false }: { data: DashboardData; co
     withViewTransition(() => { setOpen(null); setMorph(id); });
   };
 
-  const onAck = async (id: string) => { await ackSticker(id); reload(); };
+  const onAck = (id: string): Promise<void> => {
+    const pending = pendingAcks.current.get(id);
+    if (pending) return pending;
+    const initiator = document.activeElement;
+    const request = ackSticker(id).then(() => {
+      const ackedAt = new Date().toISOString();
+      const restoreFocus = !document.querySelector('[aria-modal="true"]') && (document.activeElement === initiator || document.activeElement === document.body);
+      flushSync(() => setStickers((list) => list?.map((s) => s.id === id ? { ...s, addressees: s.addressees.map((a) => a.telegram_id === meId ? { ...a, done: true, acked_at: ackedAt } : a) } : s) ?? null));
+      if (restoreFocus) finishedSummary.current?.focus({ preventScroll: true });
+      reload();
+    }).finally(() => { pendingAcks.current.delete(id); });
+    pendingAcks.current.set(id, request);
+    return request;
+  };
   const onArchive = async (id: string) => {
     await archiveSticker(id);
     setOpen(null);
@@ -115,56 +130,32 @@ export function BoardWidget({ data, compact = false }: { data: DashboardData; co
     const { done, total } = stickerProgress(s);
     const hot = isHotDue(s.due_at, doneForMe);
     const kind = s.kind === "task" ? dt("Задание", "Assignment") : dt("Объявление", "Notice");
-    return <button key={s.id} type="button" aria-haspopup="dialog"
-      aria-label={`${kind}: ${s.title}${doneForMe ? ` (${dt("завершено", "completed")})` : ""}`}
-      onClick={() => expand(s.id)} className={`${FACE} ${doneForMe ? "opacity-65" : ""}`}
-      style={{ viewTransitionName: morph === s.id && open !== s.id ? stickerTransitionName(s.id) : undefined }}>
-      <span className="flex flex-wrap items-center gap-2 text-[10px]">
-        <span className={`rounded px-1.5 py-0.5 font-semibold ${PAPER[s.tone]}`}>{kind}</span>
-        {mine && <span className="text-ink-mute">{dt("для вас", "for you")}</span>}
-        {s.due_at && <span className={`ml-auto ${hot ? "font-semibold text-[var(--pri-high)]" : "text-ink-mute"}`}>{fmtDue(s.due_at, lang)}</span>}
-      </span>
-      <span className={`block text-[14px] font-semibold leading-snug ${doneForMe ? "line-through" : ""}`}>{s.title}</span>
-      {s.body && <span className="line-clamp-2 block text-[12px] leading-snug text-ink-soft">{s.body}</span>}
-      <span className="mt-auto flex items-center justify-between gap-2 pt-1 text-[11px]">
-        <span className="text-ink-mute">{doneForMe ? "✓ " : ""}{s.kind === "task" ? dt(`${done}/${total} выполнили`, `${done}/${total} done`) : dt(`${done}/${total} прочитали`, `${done}/${total} read`)}</span>
-        <span className="font-semibold text-primary">{s.kind === "task" ? dt("Открыть задание →", "View assignment →") : dt("Прочитать →", "Read →")}</span>
-      </span>
-    </button>;
+    return <StickerTile key={s.id} title={s.title} tone={s.tone} meta={s.due_at ? fmtDue(s.due_at, lang) : kind} hot={hot} completed={doneForMe}
+      transitionName={morph === s.id && open !== s.id ? stickerTransitionName(s.id) : undefined}>
+      {s.body && <p className={styles.body}>{s.body}</p>}
+      <p className={styles.progress}>{kind}{mine ? ` · ${dt("для вас", "for you")}` : ""} · {doneForMe ? "✓ " : ""}{s.kind === "task" ? dt(`${done}/${total} выполнили`, `${done}/${total} done`) : dt(`${done}/${total} прочитали`, `${done}/${total} read`)}</p>
+      <div className={styles.actions}>
+        {s.kind === "task" && mine?.task_id && <StickerAction onClick={() => onOpenTask(mine.task_id!)}>{dt("Открыть задачу", "Open task")}</StickerAction>}
+        {s.kind === "notice" && mine && !mine.done && <StickerAction onClick={() => onAck(s.id)}>{dt("Понятно", "Got it")}</StickerAction>}
+        <button type="button" className={styles.more} aria-haspopup="dialog" onClick={() => expand(s.id)}>{dt("Участники и детали", "People and details")}</button>
+      </div>
+    </StickerTile>;
   };
   return (
-    <div data-cockpit-compact={compact || undefined} className="space-y-3 rounded-[12px] border border-line bg-surface p-3">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[12px] text-ink-soft">{dt("Отдельные действия и сообщения команды", "Actions and team updates")}</p>
-        {isAdmin && <button type="button" onClick={() => setCreating(true)} className="shrink-0 rounded-md border border-line-2 px-2 py-1 text-[11px] font-semibold text-primary hover:border-accent-line">{dt("+ Добавить", "+ Add")}</button>}
-      </div>
-      {stickers == null && !failed && <div style={GRID}>{[0, 1].map((i) => <div key={i} className="roy-shim h-24 rounded-[10px]" />)}</div>}
-      {(live.length > 0 || assignments.length > 0) && <section aria-label={dt("Задания и напоминания", "Assignments and reminders")}>
-        <h3 className="mb-2 text-[11px] font-semibold text-ink-mute">{dt("Задания и напоминания", "Assignments and reminders")} · {live.length + assignments.length}</h3>
-        <div style={GRID}>
-        {live.map((s) => (
-          <article key={s.key} className={FACE}>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]"><span className={`rounded px-1.5 py-0.5 font-semibold ${PAPER[s.tone]}`}>{s.kind}</span><span className={s.hot ? "font-semibold text-[var(--pri-high)]" : "text-ink-mute"}>{s.due}</span></div>
-            <div className="text-[14px] font-semibold leading-snug">{s.title}</div>
-            <div className="flex-1 text-[12px] leading-snug text-ink-soft">{s.body}</div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] text-ink-mute">{dt("для вас", "for you")}</span>
-              <button type="button" onClick={s.onClick} className="rounded-[7px] bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground">{s.action} →</button>
-            </div>
-          </article>
-        ))}
+    <div data-cockpit-compact={compact || undefined} className={styles.board}>
+      {stickers == null && !failed && <div className={styles.grid}>{[0, 1].map((i) => <div key={i} className="roy-shim h-24 rounded-md" />)}</div>}
+      <div className={styles.grid}>
+        {live.map((s) => <StickerTile key={s.key} title={s.title} tone={s.tone} meta={s.due} hot={s.hot}>
+          <p className={styles.body}>{s.body}</p>
+          <div className={styles.actions}><StickerAction onClick={s.onClick}>{s.action}</StickerAction></div>
+        </StickerTile>)}
         {assignments.map(tile)}
-        </div>
-      </section>}
-      {notices.length > 0 && <section aria-label={dt("Объявления команды", "Team notices")}><h3 className="mb-2 text-[11px] font-semibold text-ink-mute">{dt("Объявления команды", "Team notices")} · {notices.length}</h3><div style={GRID}>{notices.map(tile)}</div></section>}
-      {finished.length > 0 && <details className="border-t border-line pt-2"><summary className="cursor-pointer text-[11px] text-ink-mute">{dt("Выполнено и прочитано", "Completed and read")} · {finished.length}</summary><div className="mt-2" style={GRID}>{finished.map(tile)}</div></details>}
-        {failed && stickers == null && (
-          <div className="flex shrink-0 items-center text-ink-soft" style={{ fontSize: 13 }}>
-            <span>{dt("Стикеры не загрузились", "Stickers failed to load")}&nbsp;</span>
-            <button type="button" onClick={reload} className="font-medium text-primary hover:underline">{dt("Повторить", "Retry")}</button>
-          </div>
-        )}
-        {none && <div className="flex shrink-0 items-center text-ink-mute" style={{ fontSize: 13 }}>{dt("Стикеров пока нет", "No stickers yet")}</div>}
+        {notices.map(tile)}
+        {isAdmin && <button type="button" onClick={() => setCreating(true)} className={styles.add}>{dt("+ Добавить стикер", "+ Add sticker")}</button>}
+      </div>
+      {finished.length > 0 && <details className={styles.finished}><summary ref={finishedSummary}>{dt("Выполнено и прочитано", "Completed and read")} · {finished.length}</summary><div className={styles.grid}>{finished.map(tile)}</div></details>}
+      {failed && stickers == null && <div className={styles.status} role="status">{dt("Стикеры не загрузились", "Stickers failed to load")}&nbsp;<button type="button" onClick={reload} className="font-medium text-primary hover:underline">{dt("Повторить", "Retry")}</button></div>}
+      {none && !isAdmin && <div className={styles.status}>{dt("Стикеров пока нет", "No stickers yet")}</div>}
       {current && (
         <StickerCard sticker={current} meTelegramId={meId} isAdmin={isAdmin} onClose={collapse} onAck={onAck} onArchive={onArchive} onOpenTask={onOpenTask} />
       )}

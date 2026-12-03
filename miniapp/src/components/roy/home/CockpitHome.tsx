@@ -13,6 +13,7 @@ import { latestInspections, pctText } from "@/lib/homeInspections";
 import { useQuality, type QualityState } from "./useQuality";
 import { CockpitSettings } from "./CockpitSettings";
 import { CockpitPerformance } from "./CockpitPerformance";
+import { ReviewQueueButton } from "../ReviewQueueButton";
 import styles from "./cockpit.module.css";
 
 type Props = {
@@ -44,7 +45,7 @@ export function CockpitHome({ data, editing, onEditing, onCreateTask }: Props) {
         </CockpitPerformance>}
       </div>
       <aside className={styles.workday} aria-label={dt("Мой рабочий день", "My workday")}>
-        <h2>{dt("Мой рабочий день", "My workday")}</h2>
+        <div className={styles.sectionHeading}><h2>{dt("Мой рабочий день", "My workday")}</h2><ReviewQueueButton /></div>
         {preferences.meetings && <MeetingsToday flat first drafts={data.reviewList} flatBody="rounded-[12px] border border-line bg-surface p-2" />}
         {preferences.tasks && <section><div className={styles.sectionHeading}><h2>{dt("Ближайшие задачи", "Upcoming tasks")}</h2><button type="button" onClick={() => openTasks("mine", "all")} className={styles.textButton}>{dt("Все →", "All →")}</button></div><TopTasksWidget data={data} onCreate={onCreateTask} /></section>}
         {!preferences.meetings && !preferences.tasks && <div className={styles.empty}><button type="button" className={styles.textButton} onClick={() => onEditing(true)}>{dt("Добавить блоки рабочего дня", "Add workday blocks")}</button></div>}

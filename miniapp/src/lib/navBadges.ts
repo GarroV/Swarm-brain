@@ -3,7 +3,7 @@
 import type { Task } from "@/types";
 import { isOverdue, matchesLens, type Viewer } from "@/lib/smartLists";
 
-/** Мои открытые просроченные задачи. «Сегодня» не считается: isOverdue — строго раньше сегодняшней полуночи. */
+/** Мои и общие открытые просроченные задачи. isOverdue — строго раньше сегодняшней полуночи. */
 export function countMyOverdue(
   tasks: Task[],
   me: Viewer | null,
