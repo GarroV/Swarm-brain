@@ -10,7 +10,7 @@ import { STALE_DAYS } from "@/lib/integrationStatus";
 const subscribePlatform = () => () => {};
 const isWindows = () => /Windows/i.test(navigator.userAgent);
 
-const WINDOWS_RECORDER_DOWNLOAD = "https://github.com/GarroV/Swarm-brain/releases/download/bumblebee-win-0.2.0/bumblebee-win-0.2.0-setup.exe";
+const WINDOWS_RECORDER_DOWNLOAD = "https://github.com/GarroV/Swarm-brain/releases/download/bumblebee-win-0.2.1/bumblebee-win-0.2.1-setup.exe";
 
 export function RecorderSection() {
   const confirm = useConfirm();

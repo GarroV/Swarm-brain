@@ -1,0 +1,56 @@
+﻿{
+    "verified_at":  "2026-12-03T15:50:40.0463366+00:00",
+    "source_sha256":  "c0d15f37855201399cbff7ba832b7865722ff02ad7d38cd1e80f8a321df75b46",
+    "artifact_sha256":  "e2ef6289d61905195a7e5ecdcc6f7222927052ac6621c3cb8125f0a5bad8b0a6",
+    "native":  {
+                   "passed":  true,
+                   "checks":  26,
+                   "evidence":  [
+                                    "web setup command imports only credential and never executes shell",
+                                    "DPAPI current-user credential roundtrip",
+                                    "credential not stored as plaintext",
+                                    "failed upload is not reported as accepted",
+                                    "offline audio and queue entry retained",
+                                    "retry sends existing audio successfully",
+                                    "retry keeps original meeting identity",
+                                    "system and microphone multipart manifests match ingest contract",
+                                    "accepted upload retains local audio",
+                                    "server arbitration retains audio without unauthorized upload",
+                                    "saved audio stays with its original authenticated account",
+                                    "board and JWT exchange parsed",
+                                    "task completion uses authenticated task route",
+                                    "401 cannot replace saved credential",
+                                    "interrupted WAV header repaired without deleting samples",
+                                    "signed Windows update manifest accepted",
+                                    "tampered manifest and foreign update host rejected",
+                                    "calendar reminds once without starting recording",
+                                    "calendar does not remind for already covered meeting",
+                                    "removed calendar meeting and expired credential are reflected",
+                                    "per-user diagnostics contract excludes meeting content",
+                                    "real WASAPI system and microphone capture",
+                                    "silence preserves elapsed audio duration",
+                                    "two tracks share one timeline",
+                                    "loopback contains the application\u0027s test tone",
+                                    "live meters show audio and decay during silence",
+                                    "audio_seconds=4,05; loopback_peak=0,0250"
+                                ],
+                   "error":  null,
+                   "detail":  null,
+                   "windows":  "Microsoft Windows NT 10.0.26200.0"
+               },
+    "ui":  {
+               "passed":  true,
+               "checks":  6,
+               "evidence":  [
+                                "today screen shown",
+                                "bee collapses to one compact surface",
+                                "bee expands to today",
+                                "record button starts physical audio capture",
+                                "stop button saves audio",
+                                "UI stop sends captured tracks through ingest contract"
+                            ],
+               "error":  null,
+               "detail":  null,
+               "windows":  "Microsoft Windows NT 10.0.26200.0"
+           }
+}

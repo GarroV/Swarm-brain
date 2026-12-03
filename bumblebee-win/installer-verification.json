@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "checks": [
+    "native capture, protocol and WPF recording screen passed",
+    "live upload cannot run without explicit upload flag",
+    "real installed 0.2.0 helper accepted the production-key signed 0.2.1 candidate",
+    "real executable replacement and healthy restart passed; rollback executable retained",
+    "local notes and recording directory preserved across replacement",
+    "final 0.2.1 installer installs exact verified executable and preserves notes and recordings"
+  ],
+  "error": null,
+  "stage": "apply-update",
+  "verified_at": "2026-12-03T16:09:28.6066231+00:00",
+  "version": "0.2.1",
+  "installer_sha256": "43c27a2f74ab7f17d760307c17efff5406f4d8dd4f8716d0755f38fcd04b7aec",
+  "artifact_sha256": "e2ef6289d61905195a7e5ecdcc6f7222927052ac6621c3cb8125f0a5bad8b0a6"
+}
