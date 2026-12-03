@@ -13,6 +13,9 @@ export async function onRequestPost({ request, env }: Ctx): Promise<Response> {
   if (typeof body?.init_data !== "string" || body.init_data.length > 16384) {
     return Response.json({ error: "Invalid Telegram launch" }, { status: 400 });
   }
+  let stage = "request";
+  let upstreamStatus: number | undefined;
+  let upstreamType: string | null = null;
   try {
     const existing = readSessionCookie(request.headers.get("Cookie"));
     const upstream = await fetch(`${swarmApiUrl(env)}/auth/miniapp`, {
@@ -32,6 +35,9 @@ export async function onRequestPost({ request, env }: Ctx): Promise<Response> {
         status: 502,
       });
     }
+    upstreamStatus = upstream.status;
+    upstreamType = upstream.headers.get("Content-Type");
+    stage = "response";
     const data = await upstream.json() as {
       jwt?: string;
       max_age?: number;
@@ -65,7 +71,14 @@ export async function onRequestPost({ request, env }: Ctx): Promise<Response> {
         "Set-Cookie": sessionCookie(data.jwt, data.max_age, true),
       },
     });
-  } catch {
+  } catch (error) {
+    // Never log launch proofs, cookies, tokens, or upstream response bodies.
+    console.error("miniapp_auth_unavailable", {
+      stage,
+      upstreamStatus,
+      upstreamType,
+      error: error instanceof Error ? error.name : "UnknownError",
+    });
     return Response.json({ error: "Sign-in unavailable" }, {
       status: 503,
       headers: { "Cache-Control": "no-store" },
