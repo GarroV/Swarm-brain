@@ -9,14 +9,15 @@ this as transfer into another meeting, rather than a deferred local copy.
 
 The actual interruption was separate: a brief unrelated microphone use set
 callSeenDuringRec, and three subsequent released-microphone samples stopped the
-recording even though system speech remained audible. `micReleased` now additionally
-requires three quiet samples on both tracks. Audible audio resets that counter.
-Other stop guards and calendar identity/claim decisions are unchanged.
+recording even though system speech remained audible. `micReleased` no longer ends a recording independently. A pause after unrelated
+microphone use must not end a listen-only call either. Existing room, prolonged
+silence and duration guards decide the end; calendar identity/claim decisions
+are unchanged.
 
 Verification: AutoStopRuleTests, 22 passed; localization placeholder parity passed.
 The regression covers an audible background stream, a short microphone activation,
-its release and continued audio; the immediate failure case still stops after three
-quiet samples. The signed personal build 48 preserves the installed private build
+its release and continued audio; the immediate failure case still stops through the independent prolonged-silence
+guard. The signed personal build 48 preserves the installed private build
 47 UI baseline and the same designated requirement. The build input, artifact and
 verification are kept in the internal workbench, not owner-facing reports.
 

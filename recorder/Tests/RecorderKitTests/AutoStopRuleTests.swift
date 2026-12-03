@@ -54,11 +54,10 @@ final class AutoStopRuleTests: XCTestCase {
         XCTAssertEqual(tick(&rule, mic: 0.8), .otherSideSilent)
     }
 
-    func testMicReleasedStopsAtThirdQuietTickAfterConversation() {
+    func testMicReleaseDoesNotShortenTheIndependentSilenceGuard() {
         var rule = conversation()
-        XCTAssertNil(tick(&rule, realCall: false))
-        XCTAssertNil(tick(&rule, realCall: false))
-        XCTAssertEqual(tick(&rule, realCall: false), .micReleased)
+        for _ in 0..<35 { XCTAssertNil(tick(&rule, realCall: false)) }
+        XCTAssertEqual(tick(&rule, realCall: false), .bothSidesSilent)
     }
 
     func testShortMicrophoneUseCannotEndAudibleBackgroundWebinar() {
@@ -73,12 +72,10 @@ final class AutoStopRuleTests: XCTestCase {
         for _ in 0..<12 { XCTAssertNil(tick(&rule, mic: 0.8, realCall: false)) }
     }
 
-    func testSoundResetsMicrophoneReleaseQuietPeriod() {
+    func testPauseAfterBriefMicrophoneUseDoesNotEndBackgroundWebinar() {
         var rule = conversation()
-        for _ in 0..<2 { XCTAssertNil(tick(&rule, realCall: false)) }
-        XCTAssertNil(tick(&rule, system: 0.5, realCall: false))
-        for _ in 0..<2 { XCTAssertNil(tick(&rule, realCall: false)) }
-        XCTAssertEqual(tick(&rule, realCall: false), .micReleased)
+        for _ in 0..<6 { XCTAssertNil(tick(&rule, realCall: false)) }
+        for _ in 0..<36 { XCTAssertNil(tick(&rule, system: 0.7, realCall: false)) }
     }
 
     func testMicReleasedInLobbyDoesNotStopRecording() {
