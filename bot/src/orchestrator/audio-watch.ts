@@ -8,7 +8,7 @@
  * тревога только по доказанной тишине при людях.
  */
 
-export type AudioAlert = "silent" | "back";
+export type AudioAlert = "silent" | "quiet" | "back";
 
 export interface AudioSample {
   /**
@@ -19,6 +19,8 @@ export interface AudioSample {
   Один ли бот; `null` — сигнала нет.
   */
   readonly alone: boolean | null;
+  /** Last speaker indicator; omitted by older producers. */
+  readonly lastSpokeAt?: number | null;
 }
 
 export class SilenceWatch {
@@ -47,7 +49,10 @@ export class SilenceWatch {
     this.#silentSince ??= nowMs;
     if (nowMs - this.#silentSince < this.#silentMs) return null;
     this.#alerted = true;
-    return "silent";
+    const noSpeaker =
+      sample.lastSpokeAt === null ||
+      (sample.lastSpokeAt !== undefined && nowMs - sample.lastSpokeAt >= this.#silentMs);
+    return noSpeaker ? "quiet" : "silent";
   }
 }
 

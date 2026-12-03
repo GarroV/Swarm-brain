@@ -405,12 +405,15 @@ function audioWatcher(context: RunContext): () => void {
           speakerIndicatorAtMs: lastSpokeAt,
           probe: hooks.evidence?.() ?? null,
         });
-        const alert = watch.observe({ silent, alone: context.lastAlone.value }, context.now());
+        const alert = watch.observe(
+          { silent, alone: context.lastAlone.value, lastSpokeAt },
+          context.now(),
+        );
         if (alert !== null) {
           context.log(
-            alert === "silent"
-              ? `ТИШИНА В ЗАПИСИ: в звонке люди, а звука нет ${String(context.timing.silenceAlertMs / 60_000)} мин`
-              : "звук в записи вернулся",
+            alert === "back"
+              ? "звук в записи вернулся"
+              : `${alert === "quiet" ? "ВСТРЕЧА ЗАТИХЛА" : "ТИШИНА В ЗАПИСИ"}: звука нет ${String(context.timing.silenceAlertMs / 60_000)} мин`,
           );
           hooks.report(alert);
         }
