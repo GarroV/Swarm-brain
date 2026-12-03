@@ -17,9 +17,9 @@ public partial class MainWindow
     {
         testing = isolated;
         operations.Tick += async (_, _) => await Poll();
-        Loaded += async (_, _) => await Poll();
+        if (!testing) Loaded += async (_, _) => await Poll();
         Closed += (_, _) => operations.Stop();
-        operations.Start();
+        if (!testing) operations.Start();
         Support.Header = Words.Russian ? "Поддержка и обновления" : "Support and updates";
         SupportId.Text = "ID: " + Diagnostics.DeviceId + " · " + UpdateService.Current;
         SupportId.ToolTip = Words.Russian ? "Назовите этот ID поддержке, чтобы найти журнал именно этого ПК" : "Share this ID to locate diagnostics for this PC";

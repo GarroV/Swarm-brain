@@ -1,7 +1,7 @@
 ﻿{
-    "verified_at":  "2026-12-03T14:56:31.7400266+00:00",
-    "source_sha256":  "5097a2ddc8e0041d927a9514e68f0dfc6285ff294e41541c8f1102c9c3e6579f",
-    "artifact_sha256":  "e18ee3edc8ea6b1a4a3517448098d80ffb769e1acce78a3f8840b6d4fc3f07d6",
+    "verified_at":  "2026-12-03T15:50:40.0463366+00:00",
+    "source_sha256":  "c0d15f37855201399cbff7ba832b7865722ff02ad7d38cd1e80f8a321df75b46",
+    "artifact_sha256":  "e2ef6289d61905195a7e5ecdcc6f7222927052ac6621c3cb8125f0a5bad8b0a6",
     "native":  {
                    "passed":  true,
                    "checks":  26,
@@ -32,7 +32,7 @@
                                     "two tracks share one timeline",
                                     "loopback contains the application\u0027s test tone",
                                     "live meters show audio and decay during silence",
-                                    "audio_seconds=4,14; loopback_peak=0,0250"
+                                    "audio_seconds=4,05; loopback_peak=0,0250"
                                 ],
                    "error":  null,
                    "detail":  null,

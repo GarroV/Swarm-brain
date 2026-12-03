@@ -40,3 +40,4 @@ reports/*
 bumblebee-win/bin/
 bumblebee-win/obj/
 bumblebee-win/artifacts/
+!bumblebee-win/Assets/bee.png
