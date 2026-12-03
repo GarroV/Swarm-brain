@@ -22,3 +22,11 @@ regexes = [
   # метка вывода ключа псевдонимов присутствия — не секрет (presence-pseudonyms.ts)
   '''KEY_LABEL = "presence-pseudonym-v1''',
 ]
+
+[[allowlists]]
+description = "Exact public SPKI defining the Meet extension identity"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)recorder/browser-meet/manifest\.json$''']
+regexTarget = "secret"
+regexes = ['''^MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsaiB2nbMT\+VHaxiPdDzqLPt8hgxnMCZwSLle3Cs3yY2USzlp9puCdJfnXVA8MsJ\+f/JDlZVvWor\+ZqYMvLMlH6pTPRxglniJQmWIkelWPm/u\+nmi5WibTeni6OatV6kErI3jj5BpEDlRWh\+a\+H3fWciwr9dmeEcQn9SkQjTC/vJ0iX50reU/81cNXeZgYxPn8vkTNO9Q0WTVQ61OJz7eA8JMtdeFpk7LjR6Jbm33HU0nS2t3QjCkC4H2q7Ws2Ve889DjdCTrmeKUtoNOGpp3aB1whKs\+d9thW4noHBwyBz4nthVoj4vP\+kjwht8tKgQuqc37lKPm89CoblTwKUNeWwIDAQAB$''']
