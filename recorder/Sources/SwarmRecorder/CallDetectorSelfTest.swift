@@ -46,8 +46,15 @@ func runCallDetectorSelfTest() -> Never {
         reason = rule.observe(elapsed: 60, systemPeak: 0.5, micPeak: 0,
                               realCall: idle?.active, roomPresence: nil)
     }
-    guard reason == .micReleased else {
-        print("SELFTEST_CALL_DETECTOR FAIL case=confirmed-idle-must-still-stop"); exit(1)
+    guard reason == nil else {
+        print("SELFTEST_CALL_DETECTOR FAIL case=confirmed-idle-must-not-stop-audible-recording"); exit(1)
+    }
+    for _ in 0..<36 {
+        reason = rule.observe(elapsed: 240, systemPeak: 0, micPeak: 0,
+                              realCall: idle?.active, roomPresence: nil)
+    }
+    guard reason == .bothSidesSilent else {
+        print("SELFTEST_CALL_DETECTOR FAIL case=prolonged-silence-must-still-stop"); exit(1)
     }
     print("SELFTEST_CALL_DETECTOR PASS cases=\(cases.count) hardware=unused audio=unused network=unused")
     exit(0)

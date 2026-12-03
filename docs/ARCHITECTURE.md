@@ -3357,3 +3357,8 @@ Windows-приложение и его отдельная линия выпус�
 встречи сохранён существующий PATCH подтверждения и выбора хранилища; кнопка
 называется «Опубликовать встречу». Личные записи не помечаются общими.
 Права и серверная логика публикации не меняются.
+
+
+### Consolidated desktop recorder sources (03 December 2026)
+
+`recorder/` contains Mac build48: the shared pill/navigation, bounded Today board, token recovery, background-audio stop guard and nonce-bound Meet admission observer. `recorder/browser-meet` packages the opt-in browser component; automatic admission requires it to be enabled in the user's actual browser profile. The build preserves application identity and existing data. `bumblebee-win/` is the independent Windows client and release sequence, with DPAPI, WASAPI, per-user diagnostics, calendar polling and signed update manifests. Windows evidence is bound to source hashes by `scripts/check windows`. A guarded `--verify-live` invocation isolates client state and verifies an explicitly authorized synthetic upload through the real API; it never runs during normal startup. This consolidation does not change either production update feed by itself.

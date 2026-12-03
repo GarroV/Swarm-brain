@@ -26,6 +26,7 @@ final class RecorderNotices {
 
     private var stack = NoticeStack()
     private var actions: [String: [String: Action]] = [:]
+    private var userDismissHandlers: [String: () -> Void] = [:]
     private var panel: NSPanel?
     private let column = NSStackView()
     private var timer: Timer?
@@ -59,14 +60,16 @@ final class RecorderNotices {
     /// `lifetime` nil — висит, пока не закроют: так у карточек, на которые надо отреагировать.
     func post(id: String, title: String, body: String = "",
               lifetime: TimeInterval? = NoticeStack.defaultLifetime, actions: [Action] = [],
-              isVertical: Bool = false) {
+              isVertical: Bool = false, onUserDismiss: (() -> Void)? = nil) {
         guard Thread.isMainThread else {
-            DispatchQueue.main.async { self.post(id: id, title: title, body: body, lifetime: lifetime, actions: actions, isVertical: isVertical) }
+            DispatchQueue.main.async { self.post(id: id, title: title, body: body, lifetime: lifetime, actions: actions,
+                isVertical: isVertical, onUserDismiss: onUserDismiss) }
             return
         }
         let specs = actions.enumerated().map { RecorderNotice.Action(id: String($0.offset), title: $0.element.title,
                                                                       isPrimary: $0.element.isPrimary) }
         self.actions[id] = Dictionary(uniqueKeysWithValues: actions.enumerated().map { (String($0.offset), $0.element) })
+        userDismissHandlers[id] = onUserDismiss
         stack.post(RecorderNotice(id: id, title: title, body: body, actions: specs, lifetime: lifetime,
                                 isVertical: isVertical), now: Date())
         Diagnostics.shared.log("NOTICE «\(title)»")
@@ -76,6 +79,7 @@ final class RecorderNotices {
     func dismiss(id: String) {
         stack.dismiss(id: id)
         actions[id] = nil
+        userDismissHandlers[id] = nil
         refresh()
     }
 
@@ -86,6 +90,7 @@ final class RecorderNotices {
     private func refresh() {
         let notices = stack.visible
         actions = actions.filter { entry in notices.contains { $0.id == entry.key } }
+        userDismissHandlers = userDismissHandlers.filter { entry in notices.contains { $0.id == entry.key } }
         guard !notices.isEmpty else {
             timer?.invalidate()
             timer = nil
@@ -268,7 +273,9 @@ final class RecorderNotices {
 
     @objc private func closeTapped(_ sender: NSButton) {
         guard let id = sender.identifier?.rawValue else { return }
+        let cancel = userDismissHandlers[id]
         dismiss(id: id)
+        cancel?()
     }
 
     @objc private func actionTapped(_ sender: NSButton) {
