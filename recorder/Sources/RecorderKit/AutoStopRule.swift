@@ -15,6 +15,7 @@ public struct AutoStopRule {
     public private(set) var systemOnlySilentTicks = 0
     public private(set) var roomGoneTicks = 0
     private var loudStreak = 0
+    private var releasedQuietTicks = 0
 
     // Existing production thresholds, moved unchanged from AppDelegate (#273).
     private static let systemSilenceLevel: Float = 0.02
@@ -70,16 +71,22 @@ public struct AutoStopRule {
         // The hard ceiling applies even while speech and the call detector are active.
         if elapsed >= Self.maxHardSeconds { return .hardLimit }
 
+        // A short microphone use by another app does not establish the end of a
+        // listen-only call. Audible system audio or our own speech keeps it alive.
+        if anyoneAudible { releasedQuietTicks = 0 }
+
         // An unanswered audio-service query is not evidence that the mic was released.
         // Independent audio/room/hard-ceiling rules above still apply.
         guard let realCall else { return nil }
         if realCall {
             callSeenDuringRec = true
             silentTicks = 0
+            releasedQuietTicks = 0
             return nil
         }
         silentTicks += 1
-        if callSeenDuringRec && conversation.isOpen && silentTicks >= 3 { return .micReleased }
+        if !anyoneAudible { releasedQuietTicks += 1 }
+        if callSeenDuringRec && conversation.isOpen && releasedQuietTicks >= 3 { return .micReleased }
 
         // #271: a blind detector alone must never end a loud, live call at 75 min.
         if elapsed >= Self.maxNoCallSeconds && silentTicks >= 3
