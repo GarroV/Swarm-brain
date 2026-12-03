@@ -219,7 +219,7 @@ export function HomeLabel({ children, count, action, first }: {
 }) {
   return (
     <div className={`mb-[7px] flex items-center justify-between gap-2 ${first ? "pt-4" : "mt-[18px] border-t border-line pt-3.5"}`}>
-      <span className="font-semibold uppercase text-ink-mute" style={{ fontSize: 10.5, letterSpacing: "0.1em" }}>
+      <span className="font-semibold uppercase text-ink-mute" style={{ fontSize: "calc(10.5px * var(--home-text-scale, 1))", letterSpacing: "0.1em" }}>
         {children}{count != null && ` · ${count}`}
       </span>
       {action && (
@@ -227,7 +227,7 @@ export function HomeLabel({ children, count, action, first }: {
           type="button"
           onClick={action.onClick}
           className="inline-flex min-h-6 items-center font-medium text-primary hover:underline"
-          style={{ fontSize: 12 }}
+          style={{ fontSize: "calc(12px * var(--home-text-scale, 1))" }}
         >
           {action.text}
         </button>

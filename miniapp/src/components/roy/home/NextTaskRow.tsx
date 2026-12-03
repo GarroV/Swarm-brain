@@ -36,13 +36,13 @@ export function NextTaskRow({ task, project, reason, now, onToggle }: Props) {
       </button>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className={`truncate font-medium ${done ? "text-ink-mute line-through" : "text-ink"}`} style={{ fontSize: 13.5 }} title={task.title}>{task.title}</span>
+          <span className={`truncate font-medium ${done ? "text-ink-mute line-through" : "text-ink"}`} style={{ fontSize: "calc(13.5px * var(--home-text-scale, 1))" }} title={task.title}>{task.title}</span>
           <Market code={task.country} />
         </div>
-        {project && <div className="mt-0.5 truncate text-ink-mute" style={{ fontSize: 11.5 }}>{project}</div>}
+        {project && <div className="mt-0.5 truncate text-ink-mute" style={{ fontSize: "calc(11.5px * var(--home-text-scale, 1))" }}>{project}</div>}
       </div>
       {text && (
-        <span className="shrink-0 whitespace-nowrap font-mono" style={{ fontSize: 12, color }}
+        <span className="shrink-0 whitespace-nowrap font-mono" style={{ fontSize: "calc(12px * var(--home-text-scale, 1))", color }}
           title={ping ? dt("Показана по напоминанию", "Shown because of its reminder") : undefined}>
           {ping ? dt("напом. ", "remind ") : ""}{text}
         </span>

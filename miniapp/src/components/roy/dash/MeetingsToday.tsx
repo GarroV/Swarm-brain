@@ -39,7 +39,7 @@ function Chip({ text, tone }: { text: string; tone: "air" | "rec" }) {
     <span
       className="shrink-0 font-bold uppercase"
       style={{
-        fontSize: 9, letterSpacing: "0.05em", borderRadius: 4, padding: "1px 3.5px",
+        fontSize: "calc(9px * var(--home-text-scale, 1))", letterSpacing: "0.05em", borderRadius: 4, padding: "1px 3.5px",
         // ON AIR — мягкая пара accent-soft/accent-ink: она контрастна в ОБЕИХ темах и
         // совпадает с подсветкой иконки строки. Белые буквы на accent-ink не годятся —
         // в тёмной теме он светло-оранжевый и текст на нём пропадает, а --surface там
@@ -62,6 +62,8 @@ function MeetingRow({ m, dt, locale, joined, onJoined }: {
   onJoined: (m: TodayMeeting) => void;
 }) {
   // Сигнал рекордера ГЛАВНЕЕ локального нажатия, но локальное срабатывает мгновенно.
+  const { push, setTab } = useRoyNav();
+  const openContext = () => { if (m.context_key) { setTab("cal"); push({ view: "calendarMeeting", params: { id: m.context_key } }); } };
   const onAir = m.on_call || joined;
   const join = () => {
     const url = meetingOpenLink(m);
@@ -88,13 +90,13 @@ function MeetingRow({ m, dt, locale, joined, onJoined }: {
         <RoyIcon name={m.is_now || onAir ? "mic" : "cal"} size={17} />
       </span>
       <div className="min-w-0 flex-1" style={{ opacity: dim ? 0.55 : 1 }}>
-        <div className="truncate font-semibold text-ink" style={{ fontSize: 13.5, letterSpacing: "-0.01em" }}>
-          {m.title ?? dt("Без названия", "Untitled")}
+        <div className="truncate font-semibold text-ink" style={{ fontSize: "calc(13.5px * var(--home-text-scale, 1))", letterSpacing: "-0.01em" }}>
+          {m.context_key ? <button type="button" className="max-w-full truncate text-left hover:underline" onClick={(e) => { e.stopPropagation(); openContext(); }}>{m.title ?? dt("Без названия", "Untitled")}</button> : m.title ?? dt("Без названия", "Untitled")}
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
           <span
             className="whitespace-nowrap font-semibold"
-            style={{ fontSize: 11, color: m.is_now || onAir ? "var(--accent-ink)" : "var(--meet-ink)" }}
+            style={{ fontSize: "calc(11px * var(--home-text-scale, 1))", color: m.is_now || onAir ? "var(--accent-ink)" : "var(--meet-ink)" }}
           >
             {slot(m, locale)}
           </span>
@@ -102,12 +104,12 @@ function MeetingRow({ m, dt, locale, joined, onJoined }: {
           {m.recording && <Chip text="REC" tone="rec" />}
           {/* «идёт» — только когда сам ты не в звонке: рядом с ON AIR это шум. */}
           {m.is_now && !onAir && (
-            <span className="font-semibold" style={{ fontSize: 10.5, color: "var(--accent-ink)" }}>
+            <span className="font-semibold" style={{ fontSize: "calc(10.5px * var(--home-text-scale, 1))", color: "var(--accent-ink)" }}>
               {dt("идёт", "now")}
             </span>
           )}
           {m.attendees > 0 && !onAir && (
-            <span className="whitespace-nowrap text-ink-mute" style={{ fontSize: 11 }}>
+            <span className="whitespace-nowrap text-ink-mute" style={{ fontSize: "calc(11px * var(--home-text-scale, 1))" }}>
               {m.attendees === 1 ? dt("1:1", "1:1") : `${m.attendees} ${dt("уч.", "ppl")}`}
             </span>
           )}
@@ -123,7 +125,7 @@ function MeetingRow({ m, dt, locale, joined, onJoined }: {
           onClick={(e) => { e.stopPropagation(); join(); }}
           className="shrink-0 rounded-full px-3 py-1 font-semibold transition-colors"
           style={{
-            fontSize: 11.5,
+            fontSize: "calc(11.5px * var(--home-text-scale, 1))",
             // Ты уже в звонке → звать «Подключиться» бессмысленно, но путь назад нужен:
             // вкладку легко закрыть случайно. Поэтому кнопка остаётся, но становится тихой.
             background: m.is_now && !onAir ? "var(--accent-ink)" : "var(--surface-2)",
@@ -175,6 +177,8 @@ function FlatMeetingRow({ m, dt, locale, joined, onJoined, now, primary, draft, 
   draft: AgentMeeting | null;
   onReview: (d: AgentMeeting) => void;
 }) {
+  const { push, setTab } = useRoyNav();
+  const openContext = () => { if (m.context_key) { setTab("cal"); push({ view: "calendarMeeting", params: { id: m.context_key } }); } };
   const onAir = m.on_call || joined;
   const live = m.is_now || onAir;
   const dim = m.is_past && !onAir && !draft;
@@ -191,13 +195,11 @@ function FlatMeetingRow({ m, dt, locale, joined, onJoined, now, primary, draft, 
   return (
     <div data-home-meeting-row className={`-mx-2 grid items-center gap-x-3 border-b border-line px-2 py-2.5 last:border-b-0 ${live ? "rounded-[8px] bg-accent-soft" : ""}`}
       style={{ gridTemplateColumns: "auto auto minmax(0,1fr) auto", opacity: dim ? 0.6 : 1 }}>
-      <span className="font-mono font-medium text-ink-soft" style={{ fontSize: 12.5 }}>{time}</span>
+      <span className="font-mono font-medium text-ink-soft" style={{ fontSize: "calc(12.5px * var(--home-text-scale, 1))" }}>{time}</span>
       <span aria-hidden="true" className="inline-block rounded-full" style={{ width: 7, height: 7, background: DOT(m, live) }} />
       <div className="min-w-0">
-        <b className="block truncate font-semibold text-ink" style={{ fontSize: 13.5 }} title={m.title ?? undefined}>
-          {m.title ?? dt("Без названия", "Untitled")}
-        </b>
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-ink-mute" style={{ fontSize: 11.5 }}>
+        {m.context_key ? <button type="button" onClick={openContext} className="block max-w-full truncate text-left font-semibold text-ink hover:underline" style={{ fontSize: "calc(13.5px * var(--home-text-scale, 1))" }} title={m.title ?? undefined}>{m.title ?? dt("Без названия", "Untitled")}</button> : <b className="block truncate font-semibold text-ink" style={{ fontSize: "calc(13.5px * var(--home-text-scale, 1))" }} title={m.title ?? undefined}>{m.title ?? dt("Без названия", "Untitled")}</b>}
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-ink-mute" style={{ fontSize: "calc(11.5px * var(--home-text-scale, 1))" }}>
           {draft ? <><span>{dt("записана", "recorded")}</span><span>·</span><Amber>{dt("ждёт вычитки", "awaiting review")}</Amber></>
             : m.is_past && !onAir ? <span>{dt("прошла", "finished")}</span>
             : live ? <span className="font-semibold" style={{ color: "var(--accent-ink)" }}>{dt("идёт сейчас", "happening now")}</span>
@@ -211,7 +213,7 @@ function FlatMeetingRow({ m, dt, locale, joined, onJoined, now, primary, draft, 
         {draft && (
           <button type="button" onClick={() => onReview(draft)}
             className="rounded-[8px] border bg-transparent px-2.5 py-1 font-semibold transition-colors hover:bg-surface-2"
-            style={{ fontSize: 11.5, borderColor: "var(--pri-med)", color: "var(--pri-med)" }}>
+            style={{ fontSize: "calc(11.5px * var(--home-text-scale, 1))", borderColor: "var(--pri-med)", color: "var(--pri-med)" }}>
             {dt("Вычитать", "Review")}
           </button>
         )}
@@ -221,7 +223,7 @@ function FlatMeetingRow({ m, dt, locale, joined, onJoined, now, primary, draft, 
             className={(primary || live) && !onAir
               ? "rounded-[8px] bg-primary px-3 py-1 font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
               : "rounded-[8px] border border-line-2 bg-surface px-2.5 py-1 font-medium text-ink-soft transition-colors hover:text-ink"}
-            style={{ fontSize: 11.5 }}>
+            style={{ fontSize: "calc(11.5px * var(--home-text-scale, 1))" }}>
             {onAir ? dt("Вернуться", "Back") : primary || live ? dt("Подключиться", "Join") : dt("Перейти", "Open")}
           </button>
         )}
@@ -235,7 +237,7 @@ function NowLine({ now, locale }: { now: number; locale: string }) {
   const t = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(new Date(now));
   return (
     <div role="separator" className="-mx-2 flex items-center gap-2.5 px-2 py-0.5">
-      <span className="font-mono font-semibold text-primary" style={{ fontSize: 11 }}>{t}</span>
+      <span className="font-mono font-semibold text-primary" style={{ fontSize: "calc(11px * var(--home-text-scale, 1))" }}>{t}</span>
       <span className="h-px flex-1 bg-primary" />
     </div>
   );
@@ -251,10 +253,10 @@ const connectCalendar = () => void openGoogleConnect();
 function CalNote({ title, hint, action }: { title: string; hint: string; action?: { text: string } }) {
   return (
     <div className="flex flex-col items-start gap-1 rounded-[10px] border border-dashed border-line-2 px-3 py-2.5">
-      <b className="font-semibold text-ink" style={{ fontSize: 13 }}>{title}</b>
-      <span className="text-ink-mute" style={{ fontSize: 12 }}>{hint}</span>
+      <b className="font-semibold text-ink" style={{ fontSize: "calc(13px * var(--home-text-scale, 1))" }}>{title}</b>
+      <span className="text-ink-mute" style={{ fontSize: "calc(12px * var(--home-text-scale, 1))" }}>{hint}</span>
       {action && (
-        <button type="button" onClick={connectCalendar} className="mt-1 rounded-full bg-primary px-2.5 py-1 font-semibold text-primary-foreground" style={{ fontSize: 11.5 }}>
+        <button type="button" onClick={connectCalendar} className="mt-1 rounded-full bg-primary px-2.5 py-1 font-semibold text-primary-foreground" style={{ fontSize: "calc(11.5px * var(--home-text-scale, 1))" }}>
           {action.text}
         </button>
       )}
@@ -364,7 +366,7 @@ export function MeetingsToday({ className, flat, first, flatBody, drafts = [] }:
             : <CalNote title={dt("Сегодня встреч нет", "No meetings today")} hint={dt("Календарь подключён — день свободен", "Calendar connected — the day is free")} />
         ) : (
           <>
-            <div className="pb-1 text-ink-mute" style={{ fontSize: 11.5 }}>{dt("Сегодня", "Today")}, {dayLabel}</div>
+            <div className="pb-1 text-ink-mute" style={{ fontSize: "calc(11.5px * var(--home-text-scale, 1))" }}>{dt("Сегодня", "Today")}, {dayLabel}</div>
             {meetings.map((m, i) => (
               <Fragment key={m.id}>
                 {i === lineAt && <NowLine now={now} locale={locale} />}
@@ -377,7 +379,7 @@ export function MeetingsToday({ className, flat, first, flatBody, drafts = [] }:
         )
       ) : needsCalendar ? (
         <div className="py-6 text-center">
-          <div className="text-ink-soft" style={{ fontSize: 12.5 }}>
+          <div className="text-ink-soft" style={{ fontSize: "calc(12.5px * var(--home-text-scale, 1))" }}>
             {reason === "token_expired"
               ? dt("Доступ к календарю истёк", "Calendar access expired")
               : dt("Календарь не подключён", "Calendar not connected")}
@@ -386,7 +388,7 @@ export function MeetingsToday({ className, flat, first, flatBody, drafts = [] }:
             type="button"
             onClick={connectCalendar}
             className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-semibold"
-            style={{ fontSize: 12, background: "var(--accent-ink)", color: "var(--on-solid)" }}
+            style={{ fontSize: "calc(12px * var(--home-text-scale, 1))", background: "var(--accent-ink)", color: "var(--on-solid)" }}
           >
             <RoyIcon name="cal" size={13} strokeWidth={2} />
             {reason === "token_expired"

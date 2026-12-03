@@ -191,7 +191,12 @@ export async function listTasksWithTotal(filters: {
   if (filters.dueDateTo) q = q.lte("due_date", filters.dueDateTo);
 
   if (filters.telegramId !== undefined) {
-    q = q.contains("assignee_telegram_ids", [filters.telegramId]);
+    // Персональная выдача включает общие задачи пространства. Пустой исполнитель
+    // не назначает задачу автору и не требует назначения всех участников.
+    const id = filters.telegramId;
+    q = q.or(
+      `assignee_telegram_ids.cs.{${id}},coassignee_telegram_ids.cs.{${id}},assignee_telegram_ids.eq.{}`,
+    );
   }
 
   if (filters.dueToday) {

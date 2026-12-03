@@ -16,7 +16,7 @@ function task(over: Partial<Task> & { id: string }): Task {
   } as Task;
 }
 
-Deno.test("счётчик задач: только мои, открытые и строго просроченные", () => {
+Deno.test("счётчик задач: мои и общие, открытые и строго просроченные", () => {
   const tasks = [
     task({ id: "late", due_date: "2026-10-10" }),
     task({ id: "today", due_date: "2026-10-12" }),
@@ -32,7 +32,7 @@ Deno.test("счётчик задач: только мои, открытые и �
       coassignee_telegram_ids: [1],
     }),
   ];
-  assertEquals(countMyOverdue(tasks, ME, NOW), 2); // late + co
+  assertEquals(countMyOverdue(tasks, ME, NOW), 3); // late + co + team
 });
 
 Deno.test("счётчик задач: без профиля — ноль", () => {

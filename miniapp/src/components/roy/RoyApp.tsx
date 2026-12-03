@@ -1,4 +1,5 @@
 "use client";
+import { SWARM_STORAGE, readStored, writeStored, clearStored } from "@/lib/browserStorage";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Me, Task } from "@/types";
 import { TaskModal } from "@/components/TaskModal";
@@ -33,6 +34,7 @@ import { RoyProjectsScreen } from "./screens/RoyProjectsScreen";
 import { ProjectTasksScreen } from "./screens/ProjectTasksScreen";
 import { TaskRoute } from "./screens/TaskRoute";
 import { StatsDesk } from "@/components/stats/StatsDesk";
+import { UsefulLinksPage } from "@/components/tools/UsefulLinksPage";
 import { ToolsDesk } from "@/components/tools/ToolsDesk";
 import { RoyBaseScreen } from "./screens/RoyBaseScreen";
 import { NewEntry } from "./screens/NewEntry";
@@ -47,6 +49,7 @@ import { TasksTable } from "@/components/tasks/table/TasksTable";
 import { TeamScreen } from "@/components/TeamScreen";
 import { SettingsRoute } from "@/components/settings/SettingsDesk";
 import { AdminRoute } from "@/components/admin/AdminDesk";
+import { CalendarContextCard } from "./screens/MeetingContextCard";
 import { MeetAdminScreen } from "./screens/MeetAdminScreen";
 import { type RailId, RoyRail } from "./RoyRail";
 import { useOverdueCount } from "./useOverdueCount";
@@ -120,7 +123,7 @@ export function RoyApp({ me }: { me: Me | null }) {
     setTabState(t);
     // Запоминаем вкладку, чтобы рефреш страницы не сбрасывал на «Поиск».
     try {
-      sessionStorage.setItem("roy_tab", t);
+      writeStored(sessionStorage, SWARM_STORAGE.tab, t);
     } catch { /* приватный режим */ }
   }, []);
   // Открыть доску задач с заданной линзой (из панелей «Мои»/«Команда» дашборда).
@@ -129,7 +132,7 @@ export function RoyApp({ me }: { me: Me | null }) {
     setStack([]);
     setTabState("task");
     try {
-      sessionStorage.setItem("roy_tab", "task");
+      writeStored(sessionStorage, SWARM_STORAGE.tab, "task");
     } catch { /* приватный режим */ }
   }, []);
   const push = useCallback((r: RoyRoute) => setStack((s) => [...s, r]), []);
@@ -214,7 +217,7 @@ export function RoyApp({ me }: { me: Me | null }) {
       return;
     }
     try {
-      const saved = sessionStorage.getItem("roy_tab");
+      const saved = readStored(sessionStorage, SWARM_STORAGE.tab);
       // Валидируем по ПОЛНОМУ союзу, а не по ROY_TABS: в баре мобильные табы, а `search`/`book` —
       // десктопные разделы. На мобайле сохранённые десктопные значения мигрируем, иначе человек с
       // живой сессией после деплоя попал бы на экран, которого в баре нет (подсветки таба нет).
@@ -235,7 +238,7 @@ export function RoyApp({ me }: { me: Me | null }) {
       // Восстанавливаем и push-стек (открытую деталь), чтобы рефреш не сбрасывал на корень таба.
       // Валидируем не только view, но и ОБЯЗАТЕЛЬНЫЕ params (битый/усечённый storage → роут без id
       // ушёл бы в fetch(undefined) и белый экран). Любой невалидный роут → стек не восстанавливаем.
-      const rawStack = sessionStorage.getItem("roy_stack");
+      const rawStack = readStored(sessionStorage, SWARM_STORAGE.stack);
       if (rawStack) {
         const parsed = JSON.parse(rawStack);
         const needsId = new Set([
@@ -243,6 +246,7 @@ export function RoyApp({ me }: { me: Me | null }) {
           "taskDetail",
           "meetingDetail",
           "meetingReview",
+          "calendarMeeting",
           "project",
         ]);
         const valid = (
@@ -301,8 +305,8 @@ export function RoyApp({ me }: { me: Me | null }) {
     if (!hydrated.current) return;
     try {
       if (stack.length) {
-        sessionStorage.setItem("roy_stack", JSON.stringify(stack));
-      } else sessionStorage.removeItem("roy_stack");
+        writeStored(sessionStorage, SWARM_STORAGE.stack, JSON.stringify(stack));
+      } else clearStored(sessionStorage, SWARM_STORAGE.stack);
     } catch { /* приватный режим */ }
   }, [stack]);
 
@@ -364,7 +368,7 @@ export function RoyApp({ me }: { me: Me | null }) {
     const v = RAIL_PUSH[id];
     if (v) setStack([{ view: v }]);
   };
-  const pushed = stack[0]?.view;
+  const pushed = stack[0]?.view === "usefulLinks" ? "tools" : stack[0]?.view;
   const railActive: RailId | null =
     pushed === "team" || pushed === "stats" || pushed === "tools" || pushed === "settings" || pushed === "admin"
       ? pushed
@@ -556,7 +560,7 @@ function KeptTab({ id, tab, visited, children }: { id: RoyTab; tab: RoyTab; visi
   return <div hidden={!active} className="h-full">{children}</div>;
 }
 
-const PANEL_VIEWS = new Set<RoyRoute["view"]>(["meetingDetail", "record", "meetingReview"]);
+const PANEL_VIEWS = new Set<RoyRoute["view"]>(["meetingDetail", "record", "meetingReview", "calendarMeeting"]);
 
 // Панель карточки справа (десктоп): каркас, Esc и клик мимо — общие, `SidePanelFrame`.
 function DetailPanel({ route, depth, section, onClose }: { route: RoyRoute; depth: number; section: string | null; onClose: () => void }) {
@@ -583,6 +587,7 @@ function PushScreen({ route }: { route: RoyRoute }) {
   if (route.view === "taskDetail") return <TaskRoute id={route.params.id} />;
   if (route.view === "newTask") return <TaskRoute id={route.params?.id} />;
   if (route.view === "newEntry") return <NewEntry />;
+  if (route.view === "calendarMeeting") return <CalendarContextCard id={route.params.id} />;
   if (route.view === "meetingDetail") {
     return <MeetingDetail id={route.params.id} />;
   }
@@ -607,6 +612,7 @@ function PushScreen({ route }: { route: RoyRoute }) {
       </Wrapped>
     );
   }
+  if (route.view === "usefulLinks") return <Wrapped title={dt("Полезные ссылки", "Useful links")}><UsefulLinksPage /></Wrapped>;
   if (route.view === "tools") {
     return (
       <Wrapped title={dt("Полезности", "Tools")}>

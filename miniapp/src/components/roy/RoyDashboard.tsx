@@ -24,7 +24,7 @@ export function RoyDashboard() {
   const [customLayout, setCustomLayout] = useState(false);
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
+    <div data-home-dashboard className="flex h-full flex-col overflow-hidden [--home-text-scale:1.12]">
       <HomeHeader editing={editing} onEdit={() => setEditing(true)} customLayout={customLayout} onLayout={() => { setEditing(false); setCustomLayout((value) => !value); }} />
       <div className="min-h-0 flex-1 overflow-auto">
         {customLayout ? <HomeGrid data={data} onCreateTask={() => { setDraft(null); setCreating(true); }} onCreateTaskFrom={(d) => { setDraft(d); setCreating(true); }} editing={editing} onEditing={setEditing} />
@@ -43,17 +43,17 @@ function HomeHeader({ editing, onEdit, customLayout, onLayout }: { editing: bool
   return (
     // relative z-30: окна шапки — поверх содержимого экрана (#487).
     <div className="relative z-30 flex shrink-0 items-center gap-3 border-b border-line px-6" style={{ height: SHELL_BAR_H }}>
-      <h1 className="leading-[1.1]" style={ROY_TYPE.pageTitle}>{dt("Главная", "Home")}</h1>
+      <h1 className="leading-[1.1]" style={{ ...ROY_TYPE.pageTitle, fontSize: "calc(24px * var(--home-text-scale, 1))" }}>{dt("Главная", "Home")}</h1>
       {/* Плашка берёт всё свободное место между заголовком и кнопками и держит себя по центру. */}
       <HeaderNotice />
       {/* ml-auto: без плашки (обычный день) инструменты всё равно у правого края, а не у заголовка. */}
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        <button type="button" onClick={onLayout} aria-pressed={customLayout} className="rounded-lg border border-line-2 px-2 py-1.5 text-[11px] text-ink-soft hover:border-primary hover:text-primary">{customLayout ? dt("Пульт страны", "Country cockpit") : dt("Своя раскладка", "Custom layout")}</button>
+        <button type="button" onClick={onLayout} style={{ fontSize: "calc(11px * var(--home-text-scale, 1))" }} aria-pressed={customLayout} className="rounded-lg border border-line-2 px-2 py-1.5 text-[11px] text-ink-soft hover:border-primary hover:text-primary">{customLayout ? dt("Пульт страны", "Country cockpit") : dt("Своя раскладка", "Custom layout")}</button>
         {/* Настройка главной: виджеты и «Мои страны» (решение 07.10.2026). */}
         <button type="button" onClick={onEdit} disabled={editing} aria-pressed={editing} aria-expanded={editing} aria-controls="home-customization"
           title={dt("Выбрать страны, блоки и их расположение", "Choose countries, widgets and their order")}
           className="flex h-[36px] items-center gap-1.5 rounded-[8px] border border-accent-line bg-accent-soft px-3 font-semibold text-primary hover:border-primary disabled:opacity-70"
-          style={{ fontSize: 12.5 }}>
+          style={{ fontSize: "calc(12.5px * var(--home-text-scale, 1))" }}>
           <span aria-hidden="true">⚙</span>{dt("Настроить главную", "Customize home")}
         </button>
         <NotificationsBell />
