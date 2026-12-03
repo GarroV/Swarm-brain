@@ -19,4 +19,16 @@ scenarios on the isolated remote stand with fixture API responses. Shared confir
 pending-to-published (one PATCH using the existing contract), and confirmed personal
 states passed. Screenshot `meeting-publication-status.png` and test report
 `meeting-publication-check.json` were delivered in Downloads.
-Production publication of this UI clarification is not yet authorized.
+The owner explicitly approved immediate daytime publication of this UI clarification
+in the current conversation on 03 December 2026. PR #1368 was merged; production
+main commit is `60a263a67d73667e95ced4f8986e7a6bea202f98`. Cloudflare Pages and the
+GitHub Next.js build/type job both passed.
+
+Verified at 2026-12-03 07:41 UTC through a real public demo session on
+https://swarm-team.app, without API interception. A confirmed public meeting showed
+the new status and explanation; repeated publication was absent, meeting writes
+were zero and no browser runtime errors occurred. A read-only before/after fingerprint
+of the reported production entry matched; its content, metadata, ownership and
+privacy were unchanged. Production screenshot and JSON report are in Downloads:
+`meeting-publication-production.png`, `meeting-publication-production-check.json`.
+Temporary remote test server and tunnel were removed after the pre-release checks.
