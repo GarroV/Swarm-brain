@@ -1,6 +1,10 @@
 // Native recorder menu and status copy, merged into the shared RU/EN catalog.
 enum RecorderMenuStrings {
     static let ru: [String: String] = [
+        "recorder.join.waiting": "Ожидаем входа во встречу",
+        "recorder.join.waitingBody": "Войдите в Meet. Пока вход не подтверждён, запись не начинается.",
+        "recorder.join.connected": "Запись начнётся после входа в Meet, в том числе из фоновой вкладки.",
+        "recorder.join.connectBrowser": "Для автоматического старта после входа подключите bumblebee в браузере. Кнопка «Записать» доступна вручную.",
         "recorder.permission.capture": "System Settings → Privacy & Security → %@ → включить bumblebee",
         "recorder.when.now": "идёт",
         "recorder.when.minutes": "через %d мин",
@@ -43,6 +47,10 @@ enum RecorderMenuStrings {
         "recorder.menu.quit": "Выйти",
     ]
     static let en: [String: String] = [
+        "recorder.join.waiting": "Waiting to enter the meeting",
+        "recorder.join.waitingBody": "Enter Meet. Recording stays off until entry is confirmed.",
+        "recorder.join.connected": "Recording starts after you enter Meet, including from a background tab.",
+        "recorder.join.connectBrowser": "Connect the bumblebee browser companion for automatic recording after admission. You can still use Record manually.",
         "recorder.permission.capture": "System Settings → Privacy & Security → %@ → enable bumblebee",
         "recorder.when.now": "now",
         "recorder.when.minutes": "in %d min",

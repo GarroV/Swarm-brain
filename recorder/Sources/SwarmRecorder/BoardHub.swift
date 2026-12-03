@@ -24,8 +24,15 @@ final class BoardHub: NSObject {
     /// Меню пересобирается, когда меняется то, что в нём видно (галочка «Показывать значок»).
 
     private let configProvider: () -> SwarmConfig?
+    private let joinRequested: ((URL) -> Void)?
     private let client = BoardClient()
-    private let pill = BoardPill()
+    private let pill: BoardPill
+    private var previewDirectory: URL?
+    private var recordingActive = false
+    private var closingPanel = false
+    private var closeGeneration = 0
+    var onOpenNotes: (() -> Void)?
+    var onWillOpen: (() -> Void)?
     private let hotKey = BoardHotKey()
     private let voice = VoiceCapture()
     private var panel: BoardPanel?
@@ -63,10 +70,23 @@ final class BoardHub: NSObject {
     /// Меню шмеля пересобирается, когда появляется или пропадает пункт «Отметить созвон страной…».
     var onMenuChange: (() -> Void)?
 
-    init(config: @escaping () -> SwarmConfig?) {
+    init(config: @escaping () -> SwarmConfig?, widget: RecorderWidget, onJoin: ((URL) -> Void)? = nil) {
         configProvider = config
+        pill = BoardPill(widget: widget)
+        joinRequested = onJoin
         super.init()
     }
+
+    /// Isolated native fixture; no hotkey, voice capture, credentials or network.
+    static func preview(widget: RecorderWidget, directory: URL, onJoin: ((URL) -> Void)? = nil) -> BoardHub {
+        let board = BoardHub(config: { nil }, widget: widget, onJoin: onJoin)
+        board.previewDirectory = directory
+        board.pill.onClick = { [weak board] in board?.togglePanel() }
+        board.pill.show()
+        board.pill.setCount(20)
+        return board
+    }
+    var panelForTests: BoardPanel? { panel }
 
     private var lang: String { BoardL10n.language() }
     private func text(_ key: String) -> String { BoardL10n.text(key, lang: lang) }
@@ -137,12 +157,21 @@ final class BoardHub: NSObject {
     /// Открыть доску на переднем плане (клик по значку в Dock, пункт меню).
     func open() { openPanel(makeKey: true) }
 
+    func setRecordingActive(_ active: Bool) {
+        guard recordingActive != active else { return }
+        recordingActive = active
+        panel?.setRecordingActive(active)
+    }
+    func closeForNotes() { closePanel(animated: false) }
+
     // MARK: панель
 
     private func ensurePanel() -> BoardPanel {
         if let panel { return panel }
-        let p = BoardPanel(lang: lang, config: snapshot?.config ?? .defaults)
+        let p = BoardPanel(lang: lang, config: snapshot?.config ?? .defaults,
+            notepadURL: previewDirectory?.appendingPathComponent("notepad.json") ?? BoardNotepad.defaultFileURL)
         p.anchor = { [weak self] in self?.pill.frame }
+        p.onMoveAnchor = { [weak self] in self?.pill.move(by: $0) }
         p.onClose = { [weak self] in self?.closePanel() }
         p.onVoiceToggle = { [weak self] in self?.voiceToggle() }
         p.onVoiceCancel = { [weak self] in self?.cancelVoice() }
@@ -152,6 +181,8 @@ final class BoardHub: NSObject {
         p.onToggleTask = { [weak self] id in self?.toggleTask(id) }
         p.onOpenMore = { [weak self] in self?.openWeb() }
         p.onJoin = { [weak self] url in self?.join(url) }
+        p.onOpenNotes = { [weak self] in self?.onOpenNotes?() }
+        p.setRecordingActive(recordingActive)
         p.onMeetingsToggle = { [weak self] on in self?.showMeetings = on; self?.render() }
         p.onUndo = { [weak self] in self?.undoCreated() }
         p.onEscape = { [weak self] in self?.handleEscape() ?? false }
@@ -172,6 +203,8 @@ final class BoardHub: NSObject {
     }
 
     private func openPanel(makeKey: Bool) {
+        onWillOpen?()
+        pill.setExpanded(true)
         let p = ensurePanel()
         let wasVisible = p.isVisible
         render()
@@ -185,9 +218,19 @@ final class BoardHub: NSObject {
         }
     }
 
-    private func closePanel() {
-        panel?.hide()
+    private func closePanel(animated: Bool = true) {
+        guard !animated || !closingPanel else { return }
+        closeGeneration += 1
+        let generation = closeGeneration
+        closingPanel = true
         panelTimer?.invalidate(); panelTimer = nil
+        let finish = { [weak self] in
+            guard let self, self.closeGeneration == generation else { return }
+            self.pill.setExpanded(false)
+            self.closingPanel = false
+        }
+        if animated, let panel { panel.hide(completion: finish) }
+        else { panel?.hideImmediately(); finish() }
     }
 
     /// Раз в 10 с, пока панель открыта: обновить по `refresh_seconds` и перерисовать (часы встреч).
@@ -206,6 +249,7 @@ final class BoardHub: NSObject {
     // MARK: данные
 
     private func refresh() {
+        guard previewDirectory == nil else { return }
         guard let cfg = configProvider() else {
             snapshot = nil; offline = false; authFailed = false
             pill.setCount(0)
@@ -355,7 +399,8 @@ final class BoardHub: NSObject {
 
     private func join(_ raw: String) {
         guard let url = URL(string: raw), url.scheme?.lowercased() == "https" else { return }
-        NSWorkspace.shared.open(url)
+        closePanel(animated: false)
+        if let joinRequested { joinRequested(url) } else { NSWorkspace.shared.open(url) }
     }
 
     private func openWeb() {

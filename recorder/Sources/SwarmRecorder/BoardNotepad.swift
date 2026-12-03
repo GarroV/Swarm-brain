@@ -205,7 +205,7 @@ final class BoardNotepad: NSObject, NoteLineHost, NoteTableHost {
     private func updateStamp() {
         let f = DateFormatter()
         f.locale = Locale(identifier: lang == "en" ? "en_GB" : "ru_RU")
-        f.dateStyle = .long
+        f.dateStyle = .medium
         f.timeStyle = .short
         f.doesRelativeDateFormatting = true
         stamp.stringValue = f.string(from: editedAt ?? Date())

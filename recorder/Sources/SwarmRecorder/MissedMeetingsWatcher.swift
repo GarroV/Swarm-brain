@@ -39,6 +39,7 @@ final class MissedMeetingsWatcher: NSObject {
     private(set) var notChecked = false
     /// Последний опрос не удался — текст для меню. nil — опрос прошёл.
     private(set) var pollError: String?
+    private(set) var requiresTokenRefresh = false
 
     init(config: @escaping () -> SwarmConfig?, onChange: @escaping () -> Void) {
         self.configProvider = config
@@ -97,13 +98,17 @@ final class MissedMeetingsWatcher: NSObject {
     @MainActor func poll(_ cfg: SwarmConfig) async {
         do {
             let list = try await SwarmClient(config: cfg).missedMeetings()
+            let wasFailed = pollError != nil
             pollError = nil
+            requiresTokenRefresh = false
             notChecked = list.autojoin && !list.checked
             nextPollAt = Date().addingTimeInterval(list.autojoin ? Self.pollSeconds : Self.autojoinOffPollSeconds)
             let (next, update) = list.autojoin ? tracker.applying(list.misses) : tracker.cleared()
             apply(update, next: next)
+            if wasFailed { onChange() }
         } catch {
             pollError = describe(error)
+            requiresTokenRefresh = (error as? SwarmError)?.isAuthExpired == true
             nextPollAt = Date().addingTimeInterval(Self.pollSeconds)
             NSLog("SwarmRecorder: опрос пропусков бота не удался — \(error)")
             onChange()

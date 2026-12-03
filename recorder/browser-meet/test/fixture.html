@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>Synthetic Meet admission fixture</title>
+<main id="stage"></main>
+<script>
+  window.fixtureStage = (state) => {
+    const tile = '<div style="width:120px;height:80px" data-participant-id="synthetic" data-self-name="Fixture name">Fixture</div>';
+    const scenes = {
+      lobby: '<h1>Ready to join?</h1><button aria-label="Join now">Join now</button>',
+      waiting: '<h1>Asking to be let in</h1>' + tile + '<button aria-label="Leave call">Leave</button>',
+      waiting_ru: '<h1>Вы находитесь в зале ожидания</h1>' + tile,
+      joined: tile,
+      left: '<h1>You left the meeting</h1>' + tile,
+      left_ru: '<h1>Встреча завершена</h1>' + tile,
+      present: '<button aria-label="Present now">Present now</button><button aria-label="Leave call">Leave call</button>',
+      hidden: '<div style="display:none">' + tile + '</div>',
+    };
+    document.getElementById('stage').innerHTML = scenes[state];
+  };
+  fixtureStage('lobby');
+</script>

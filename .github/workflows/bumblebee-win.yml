@@ -1,0 +1,27 @@
+name: bumblebee-win
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bumblebee-win-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: bumblebee-win/global.json
+      - name: Build portable client and check protocol
+        shell: pwsh
+        run: ./bumblebee-win/build.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bumblebee-win-0.2.1-win-x64
+          path: bumblebee-win/artifacts/bumblebee-win-0.2.1-win-x64.zip
+          retention-days: 7

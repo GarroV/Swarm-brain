@@ -1,0 +1,6 @@
+*.cs text eol=lf
+*.xaml text eol=lf
+*.csproj text eol=lf
+*.json text eol=lf
+*.png binary
+*.ico binary

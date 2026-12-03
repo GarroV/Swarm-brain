@@ -35,3 +35,8 @@ bot/coverage/
 # базы относительного порога покрытия scriba: их поднимает приёмка, и они версионируются.
 reports/*
 !reports/coverage-baseline-*.txt
+
+# Native Windows build products
+bumblebee-win/bin/
+bumblebee-win/obj/
+bumblebee-win/artifacts/
