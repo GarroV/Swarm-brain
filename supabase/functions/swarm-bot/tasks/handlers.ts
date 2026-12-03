@@ -314,9 +314,9 @@ function buildTaskDetailMessage(task: Task): { text: string; keyboard: unknown[]
   const statusRow: unknown[] = [];
   if (task.status === "open") {
     statusRow.push({ text: "▶️ В работу", callback_data: `tk_st_${task.id}_in_progress` });
-    statusRow.push({ text: "✅ Готово", callback_data: `tk_st_${task.id}_done` });
+    statusRow.push({ text: "✅ Завершить задачу", callback_data: `tk_st_${task.id}_done` });
   } else if (task.status === "in_progress") {
-    statusRow.push({ text: "✅ Готово", callback_data: `tk_st_${task.id}_done` });
+    statusRow.push({ text: "✅ Завершить задачу", callback_data: `tk_st_${task.id}_done` });
     statusRow.push({ text: "↩️ Открыть", callback_data: `tk_st_${task.id}_open` });
   } else if (task.status === "done" || task.status === "cancelled") {
     statusRow.push({ text: "↩️ Переоткрыть", callback_data: `tk_st_${task.id}_open` });
@@ -807,17 +807,16 @@ export async function handleTaskCallbacks(
       { actor: username, actorTelegramId: userId },
       scope,
     );
-    // Историю здесь БОЛЬШЕ НЕ ПИШЕМ: с issue #286 её пишет updateTask из единственной точки —
-    // и для переката, и для обычной смены статуса. Прежняя вставка давала бы вторую строку на
-    // то же событие, то есть удвоенную статистику перемещений по задачам из бота.
-    // Соврать «Готово» про незакрытую задачу нельзя: у регулярной сообщаем следующий срок.
+    // updateTask пишет историю один раз. Для регулярной задачи показываем следующий срок.
     await sendMessage(
       chatId,
       recur
         ? `🔁 <b>${escapeHtml(task.title)}</b> — цикл закрыт, следующий срок ${
           new Date(recur.recurred.to + "T12:00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "long" })
         }`
-        : `${STATUS_LABEL[newStatus] ?? newStatus} <b>${escapeHtml(task.title)}</b>`,
+        : `${newStatus === "done" ? "✅ Задача завершена:" : STATUS_LABEL[newStatus] ?? newStatus} <b>${
+          escapeHtml(task.title)
+        }</b>`,
     );
     return true;
   }

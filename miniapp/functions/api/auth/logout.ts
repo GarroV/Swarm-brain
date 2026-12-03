@@ -1,5 +1,5 @@
 import { swarmApiUrl } from "../../_lib/api-url";
-import { readCookie } from "../../_lib/oauth-state";
+import { readSessionCookie, sessionCookie } from "../../_lib/session-cookie";
 
 // Cloudflare Pages Function: POST /api/auth/logout — выход.
 // 1) Просит swarm-api отозвать сессии человека (POST /auth/revoke-sessions): выход действует
@@ -12,7 +12,8 @@ type Ctx = { request: Request; env: Env };
 
 export async function onRequestPost(ctx: Ctx): Promise<Response> {
   const { request, env } = ctx;
-  const session = readCookie(request.headers.get("Cookie"), "roj_session");
+  const { token: session, miniApp } = readSessionCookie(request.headers.get("Cookie"));
+  if (miniApp && request.headers.get("Origin") !== new URL(request.url).origin) return new Response(null, { status: 403 });
   if (session) {
     const res = await fetch(`${swarmApiUrl(env)}/auth/revoke-sessions`, {
       method: "POST",
@@ -25,7 +26,11 @@ export async function onRequestPost(ctx: Ctx): Promise<Response> {
     if (res && !res.ok && res.status !== 401) console.error("logout: отзыв сессий ответил", res.status);
   }
   const headers = new Headers();
-  headers.append("Set-Cookie", "roj_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0");
-  headers.append("Set-Cookie", "roj_session=; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=0; Partitioned");
+  if (miniApp) {
+    headers.append("Set-Cookie", sessionCookie("", 0, true));
+  } else {
+    headers.append("Set-Cookie", "roj_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0");
+    headers.append("Set-Cookie", "roj_session=; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=0; Partitioned");
+  }
   return new Response(null, { status: 204, headers });
 }

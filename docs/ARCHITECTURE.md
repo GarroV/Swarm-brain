@@ -1,5 +1,16 @@
 # Swarm Brain — Architecture
 
+## Telegram Mini App (03.12.2026)
+
+Повторно использует мобильные экраны веба. SDK Telegram загружается до клиента;
+`prepareMiniApp` обменивает подписанные `initData` через Pages `POST /api/auth/miniapp`
+на httpOnly-сессию. Серверный `POST /auth/miniapp` в `swarm-api/miniapp-auth.ts`
+проверяет HMAC, свежесть до пяти минут, существующий привязанный рабочий аккаунт,
+пространство и отзыв сессий. JWT не содержит `sf`: прежний замок ключа устройства
+продолжает действовать. Обычный браузер использует Google-вход.
+В CSP разрешены официальный SDK и встраивание с `web.telegram.org`.
+Решение: [Telegram Mini App](decisions/2026-12-03-telegram-miniapp.md).
+
 ## Доставка заданий Scriba без опроса (28.11.2026)
 
 `meeting_invites` и `meeting_calendar_jobs` транзакционно создают сигналы в

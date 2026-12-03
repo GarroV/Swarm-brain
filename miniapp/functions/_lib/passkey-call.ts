@@ -3,11 +3,12 @@
 // telegram_id функции и подписываем вызов HMAC на WEB_JWT_SECRET — как у auth-resolve.
 import { authTimeForRefresh, isRenewableSession, SESSION_TTL_SEC, type SessionClaims, signJWT, verifyJWT } from "./jwt";
 import { functionsBase, swarmApiUrl } from "./api-url";
-import { hmacSign, readCookie } from "./oauth-state";
+import { hmacSign } from "./oauth-state";
+import { readSessionCookie, sessionCookie } from "./session-cookie";
 
 export type PasskeyEnv = { WEB_JWT_SECRET?: string; SWARM_API_URL?: string };
 
-export type PasskeySession = { claims: SessionClaims; token: string };
+export type PasskeySession = { claims: SessionClaims; token: string; miniApp?: boolean };
 
 const json = (body: unknown, status: number): Response =>
   new Response(JSON.stringify(body), {
@@ -27,7 +28,7 @@ export function isSameOrigin(request: Request): boolean {
  */
 export async function requireSession(request: Request, env: PasskeyEnv): Promise<PasskeySession | Response> {
   if (!env.WEB_JWT_SECRET) return json({ error: "not configured" }, 500);
-  const token = readCookie(request.headers.get("Cookie"), "roj_session");
+  const { token, miniApp } = readSessionCookie(request.headers.get("Cookie"));
   const claims = token ? await verifyJWT(token, env.WEB_JWT_SECRET) : null;
   if (!token || !claims) return json({ error: "unauthorized" }, 401);
   if (!isRenewableSession(claims)) return json({ error: "not_applicable" }, 403);
@@ -37,7 +38,7 @@ export async function requireSession(request: Request, env: PasskeyEnv): Promise
   const body = me.ok ? (await me.json().catch(() => null)) as { second_step?: { applies?: boolean } } | null : null;
   if (!body) return json({ error: "upstream" }, 502);
   if (body.second_step?.applies !== true) return json({ error: "not_applicable" }, 403);
-  return { claims, token };
+  return { claims, token, miniApp };
 }
 
 /** Вызов auth-passkey. Ответ функции отдаётся как есть, сеть недоступна — 502. */
@@ -77,6 +78,6 @@ export async function stepPassedResponse(session: PasskeySession, env: PasskeyEn
     env.WEB_JWT_SECRET!,
   );
   const res = json(body, 200);
-  res.headers.append("Set-Cookie", `roj_session=${jwt}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${SESSION_TTL_SEC}`);
+  res.headers.append("Set-Cookie", sessionCookie(jwt, SESSION_TTL_SEC, session.miniApp));
   return res;
 }

@@ -28,6 +28,7 @@ export type {
   AggregatorInfo, AggregatorScore, AggregatorsCountry, AggregatorsData,
 } from "./marketTypes";
 import { isNetworkFailure, reportConnection, reportUnauthorized } from "./connection";
+import { prepareMiniApp } from "./telegramMiniApp";
 import type { TaskFile, TaskFileLimits } from "./taskFiles";
 
 import type { UsageCell } from "./usageCube";
@@ -50,7 +51,6 @@ import {
 // ещё НЕ создана в базе; на экране ревью встреч пользователь правит/удаляет/добавляет к себе.
 // Форма и нормализация ответа модели живут в `lib/proposedTasks.ts` (там же тесты).
 export type { ProposedTask } from "./proposedTasks";
-
 class ApiError extends Error {
   constructor(
     public status: number,
@@ -583,8 +583,8 @@ async function apiFetchNoContentTypeRaw<T>(
 // ── Tasks ─────────────────────────────────────────────────────────────────────
 
 export async function fetchMe(): Promise<Me> {
-  if (DEV_MODE) return MOCK_ME;
-  return apiFetch<Me>("/me").then((me) => (noteIdentity(me), me));
+  if (!DEV_MODE) await prepareMiniApp();
+  return DEV_MODE ? MOCK_ME : apiFetch<Me>("/me").then((me) => (noteIdentity(me), me));
 }
 
 // Гасит httpOnly-cookie roj_session (браузерная сессия). Обрабатывает CF-функция

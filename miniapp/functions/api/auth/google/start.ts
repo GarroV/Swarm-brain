@@ -1,4 +1,5 @@
-import { newNonce, nonceCookie, readCookie, signState } from "../../../_lib/oauth-state";
+import { newNonce, nonceCookie, signState } from "../../../_lib/oauth-state";
+import { readSessionCookie } from "../../../_lib/session-cookie";
 import { verifyJWT } from "../../../_lib/jwt";
 import { DEMO_USER_ID } from "../demo";
 
@@ -30,7 +31,7 @@ export async function onRequestGet(ctx: Ctx): Promise<Response> {
 
   let tid: number | null = null;
   if (flow === "calendar") {
-    const session = readCookie(request.headers.get("Cookie"), "roj_session");
+    const session = readSessionCookie(request.headers.get("Cookie")).token;
     const claims = session ? await verifyJWT(session, env.WEB_JWT_SECRET) : null;
     if (!claims) {
       return new Response("Sign in to Swarm first. / Сначала войдите в Swarm.", { status: 401 });
