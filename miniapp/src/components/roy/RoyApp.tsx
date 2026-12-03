@@ -33,6 +33,7 @@ import { RoyProjectsScreen } from "./screens/RoyProjectsScreen";
 import { ProjectTasksScreen } from "./screens/ProjectTasksScreen";
 import { TaskRoute } from "./screens/TaskRoute";
 import { StatsDesk } from "@/components/stats/StatsDesk";
+import { UsefulLinksPage } from "@/components/tools/UsefulLinksPage";
 import { ToolsDesk } from "@/components/tools/ToolsDesk";
 import { RoyBaseScreen } from "./screens/RoyBaseScreen";
 import { NewEntry } from "./screens/NewEntry";
@@ -364,7 +365,7 @@ export function RoyApp({ me }: { me: Me | null }) {
     const v = RAIL_PUSH[id];
     if (v) setStack([{ view: v }]);
   };
-  const pushed = stack[0]?.view;
+  const pushed = stack[0]?.view === "usefulLinks" ? "tools" : stack[0]?.view;
   const railActive: RailId | null =
     pushed === "team" || pushed === "stats" || pushed === "tools" || pushed === "settings" || pushed === "admin"
       ? pushed
@@ -607,6 +608,7 @@ function PushScreen({ route }: { route: RoyRoute }) {
       </Wrapped>
     );
   }
+  if (route.view === "usefulLinks") return <Wrapped title={dt("Полезные ссылки", "Useful links")}><UsefulLinksPage /></Wrapped>;
   if (route.view === "tools") {
     return (
       <Wrapped title={dt("Полезности", "Tools")}>

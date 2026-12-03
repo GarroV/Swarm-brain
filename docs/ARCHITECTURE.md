@@ -1,5 +1,12 @@
 # Swarm Brain — Architecture
 
+**Полезные ссылки (03.12.2026):** каталог рабочих ресурсов в «Полезностях», общие
+для пространства записи `entries(source=useful-link)` с категориями и изображениями
+предпросмотра. Существующие веб-поиск, RAG и MCP используют их без отдельного индекса.
+Хранение, доступ и сетевые ограничения — [решение](decisions/2026-12-03-useful-links.md).
+API: `GET/POST /useful-links`, `PATCH/DELETE /useful-links/:id`,
+`GET /useful-links/:id/preview`, `GET/POST /useful-links/categories`.
+
 ## Telegram Mini App (03.12.2026)
 
 Повторно использует мобильные экраны веба. SDK Telegram загружается до клиента;

@@ -29,6 +29,7 @@ export type RoyRoute =
   | { view: "team" }
   | { view: "stats" }
   | { view: "tools" }
+  | { view: "usefulLinks" }
   | { view: "admin" }
   | { view: "more" }
   | { view: "map" }

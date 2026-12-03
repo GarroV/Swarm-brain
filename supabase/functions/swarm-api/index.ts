@@ -135,7 +135,8 @@ import { blockModelCalls, withModelScope } from "../_shared/model-scope.ts";
 import { handleIntegrationConnectRoutes, makeIntegrationsDeps } from "./integrations.ts";
 import { handleAutojoinRoutes, makeAutojoinStore, makeCalendarCheck } from "./autojoin.ts";
 import { handleTaskLabelRoutes } from "./task-labels.ts";
-import { handlePublicShortLink, handleShortLinkRoutes, isPublicShortLinkPath } from "./short-links.ts";
+import { handlePublicShortLink, isPublicShortLinkPath } from "./short-links.ts";
+import { handleUtilityRoutes } from "./utility-routes.ts";
 import { handleStickerRoutes } from "./stickers.ts";
 import { handleQuickSearchRoutes } from "./quick-search.ts";
 import { handleTaskCommentRoutes } from "./task-comments.ts";
@@ -826,9 +827,8 @@ async function routeRequest(req: Request): Promise<Response> {
     return json(result, 200, origin);
   }
 
-  // Персональные смарт-метки задач (/task-labels*) — доступ строго свой (owner_id).
-  // Сокращатель ссылок («Полезности»): ссылки своего пространства; править — автор или админ.
-  const shortLinkResp = await handleShortLinkRoutes(
+  // Полезности: сокращатель и каталог ресурсов своего пространства.
+  const shortLinkResp = await handleUtilityRoutes(
     { supabase, telegramId: telegram_id, groupId, isDemo, isAdmin, origin, resolveNames },
     req,
     routePath,

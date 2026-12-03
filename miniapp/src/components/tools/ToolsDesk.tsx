@@ -1,6 +1,6 @@
 "use client";
 import { Fragment, useState } from "react";
-import { useDt } from "@/components/roy/nav";
+import { useDt, useRoyNav } from "@/components/roy/nav";
 import { RoyIcon } from "@/components/roy/icons";
 import type { RoyIconName } from "@/lib/royIcons";
 import { ShortLinkTool } from "./ShortLinkTool";
@@ -53,6 +53,7 @@ const TILE_CLASS =
 
 export function ToolsDesk() {
   const dt = useDt();
+  const { push } = useRoyNav();
   // expanded — что раскрыто сейчас; mounted — что хоть раз открывали. Открытый однажды сервис
   // остаётся смонтированным и при сворачивании только прячется: так PDF-инструменты не теряют
   // несохранённую правку (см. PdfToolsPanel).
@@ -72,6 +73,11 @@ export function ToolsDesk() {
   return (
     <div className="mx-auto w-full max-w-[1400px] p-4">
       <div className="flex flex-wrap content-start gap-3">
+        <button type="button" onClick={() => push({ view: "usefulLinks" })} className={TILE_CLASS}>
+          <span className="flex w-full items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-[10px] bg-surface-2 text-ink"><RoyIcon name="link" size={18} /></span><RoyIcon name="cright" size={12} className="ml-auto text-ink-soft" /></span>
+          <span className="text-base font-semibold text-ink">{dt("Полезные ссылки", "Useful links")}</span>
+          <span className="text-sm text-ink-soft">{dt("Дашборды, таблицы и сайты команды по категориям", "Team dashboards, spreadsheets and websites by category")}</span>
+        </button>
         {TOOLS.map((t) => {
           const open = expanded.has(t.id);
           const title = dt(t.title[0], t.title[1]);
