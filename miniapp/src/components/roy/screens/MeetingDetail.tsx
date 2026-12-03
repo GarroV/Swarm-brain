@@ -32,7 +32,9 @@ const MEETING_COPY = {
   shared: { ru: "Общее", en: "Shared" },
   personal: { ru: "Личное", en: "Personal" },
   savePersonal: { ru: "Сохранить в личное", en: "Save to personal" },
-  saveBase: { ru: "Сохранить в базу", en: "Save to the knowledge base" },
+  saveBase: { ru: "Опубликовать встречу", en: "Publish meeting" },
+  published: { ru: "Встреча опубликована в команду", en: "Meeting published to the team" },
+  publishedHelp: { ru: "Повторная публикация не нужна. Сохранённые правки сразу видны команде.", en: "No need to publish again. Saved changes are immediately visible to the team." },
   reprocessedByRequest: { ru: "Тезисы перестроены по запросу", en: "Summary rebuilt as requested" },
   reprocessed: { ru: "Тезисы переобработаны", en: "Summary reprocessed" },
   reprocessFailed: { ru: "Не удалось переобработать", en: "Could not reprocess" },
@@ -345,6 +347,16 @@ export function MeetingDetail({ id }: { id: string }) {
                   <button type="button" onClick={() => setEditingCountries(false)} className="rounded-full border border-line-2 px-4 py-2.5 font-semibold text-ink-soft" style={{ fontSize: 14 }}>
                     {tx("cancel")}
                   </button>
+                </div>
+              </div>
+            )}
+
+            {confirmed && !e.is_private && (
+              <div role="status" className="mb-3 flex items-start gap-2 rounded-lg border border-line bg-surface-2 px-3 py-2.5">
+                <RoyIcon name="check" size={16} className="mt-0.5 shrink-0 text-accent-ink" />
+                <div>
+                  <p className="text-sm font-semibold text-ink">{tx("published")}</p>
+                  <p className="mt-0.5 text-xs text-ink-soft">{tx("publishedHelp")}</p>
                 </div>
               </div>
             )}
