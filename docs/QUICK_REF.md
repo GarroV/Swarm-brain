@@ -1,5 +1,11 @@
 # Swarm Brain — Quick Reference
 
+**Личные уведомления Scriba (04.12.2026):** Настройки → Интеграции → Scriba →
+«Уведомления Scriba в Telegram». `GET/PUT /scriba/notifications`, флаг
+`allowed_users.scriba_notifications` (по умолчанию включён). Отключение касается
+только получателя; автозапуск, запись и таймер двери не меняются. Порядок выпуска —
+[решение](decisions/2026-12-04-scriba-notifications.md).
+
 **Scriba push (28.11.2026):** бот не опрашивает приглашения/календари.
 `scriba_signal_outbox` доставляет id внутреннему listener8091 с повтором до ACK/expiry;
 Google events.watch обновляет календарный план через `calendar-push`.

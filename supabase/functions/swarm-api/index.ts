@@ -135,6 +135,7 @@ import { handleDemoModelRoute } from "./demo-questions.ts";
 import { blockModelCalls, withModelScope } from "../_shared/model-scope.ts";
 import { handleIntegrationConnectRoutes, makeIntegrationsDeps } from "./integrations.ts";
 import { handleAutojoinRoutes, makeAutojoinStore, makeCalendarCheck } from "./autojoin.ts";
+import { handleScribaNotifications } from "./scriba-notifications.ts";
 import { handleTaskLabelRoutes } from "./task-labels.ts";
 import { handlePublicShortLink, isPublicShortLinkPath } from "./short-links.ts";
 import { handleUtilityRoutes } from "./utility-routes.ts";
@@ -853,8 +854,6 @@ async function routeRequest(req: Request): Promise<Response> {
   );
   if (inviteResp) return inviteResp;
 
-  // Запись встречи из браузера (офлайн-встречи): куски аудио → обработка встреч. Стоит до
-  // /meetings/:id, чтобы «record» не принялся за id встречи.
   const webRecordingResp = await handleWebRecordingRoutes(
     { supabase, telegramId: telegram_id, groupId, isDemo, origin },
     req,
@@ -862,7 +861,8 @@ async function routeRequest(req: Request): Promise<Response> {
   );
   if (webRecordingResp) return webRecordingResp;
 
-  // Автозапуск бота по календарю (D021): человек включает и выключает его себе, рядом с календарём.
+  const noticeResp = await handleScribaNotifications(supabase, req, routePath, { telegramId: telegram_id, isDemo, origin });
+  if (noticeResp) return noticeResp;
   const autojoinResp = await handleAutojoinRoutes(
     {
       store: makeAutojoinStore(supabase),

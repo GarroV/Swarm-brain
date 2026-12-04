@@ -177,10 +177,17 @@ async function reserve(deps: NoticeDeps, notice: ParsedNotice, recipientId: numb
   return { id: answer.id, attempt: answer.attempt };
 }
 
-async function markStatus(deps: NoticeDeps, id: number, status: "sent" | "failed"): Promise<boolean> {
+async function markStatus(deps: NoticeDeps, id: number, status: "sent" | "failed" | "suppressed"): Promise<boolean> {
   const { error } = await deps.supabase.from(JOURNAL).update({ status }).eq("id", id);
   if (error) console.error(`meeting-notice: статус ${status} для записи журнала ${id} не записан: ${error.message}`);
   return !error;
+}
+
+async function notificationsEnabled(deps: NoticeDeps, recipientId: number): Promise<boolean> {
+  const { data, error } = await deps.supabase.from("allowed_users")
+    .select("scriba_notifications").eq("telegram_id", recipientId).maybeSingle();
+  if (error || !data) throw new Error(`notification preference unavailable: ${error?.message ?? "user not found"}`);
+  return data.scriba_notifications !== false;
 }
 
 function describe(notice: ParsedNotice): string {
@@ -306,10 +313,30 @@ async function deliverToLauncher(
   title: string | null,
   recipientId: number,
 ): Promise<Response> {
+  let enabled: boolean;
+  try {
+    enabled = await notificationsEnabled(deps, recipientId);
+  } catch (e) {
+    console.error(`meeting-notice: ${String(e)}`);
+    return json({ ok: false, delivered: false, error: "notification preference unavailable — notice not sent" }, 503);
+  }
   const slot = await reserve(deps, notice, recipientId);
   if (slot instanceof Response) return slot;
   const journalId = slot.id;
   const schedule = scheduleAfter(notice.kind, slot.attempt);
+
+  if (!enabled) {
+    const saved = await markStatus(deps, journalId, "suppressed");
+    if (!saved) return json({ ok: false, delivered: false, error: "could not record suppressed notice" }, 503);
+    return json({
+      ok: true,
+      delivered: false,
+      suppressed: true,
+      attempt: slot.attempt,
+      should_leave: schedule.shouldLeave,
+      next_reminder_in_s: schedule.nextReminderInSeconds,
+    });
+  }
 
   try {
     await deps.sendTelegram(recipientId, renderNotice(notice, title, slot.attempt));
@@ -350,6 +377,7 @@ async function deliverToCoRecipient(
   recipientId: number,
 ): Promise<void> {
   try {
+    if (!await notificationsEnabled(deps, recipientId)) return;
     const slot = await reserve(deps, notice, recipientId);
     if (slot instanceof Response) {
       console.warn(`meeting-notice: «${notice.kind}» участнику ${recipientId} не отправлено: слот не выдан`);

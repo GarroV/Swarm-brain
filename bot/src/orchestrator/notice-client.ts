@@ -78,7 +78,11 @@ export class NoticeClient implements Notifier {
       );
     }
     const body = parseJson(text);
-    if (!isRecord(body) || body.ok !== true || body.delivered !== true) {
+    if (
+      !isRecord(body) ||
+      body.ok !== true ||
+      !(body.delivered === true || (body.delivered === false && body.suppressed === true))
+    ) {
       throw new Error(
         `meeting-notice ${notice.kind}: ответ не той формы ${text.slice(0, BODY_TAIL)}`,
       );
@@ -86,6 +90,6 @@ export class NoticeClient implements Notifier {
     if (typeof body.should_leave !== "boolean") {
       throw new TypeError(`meeting-notice ${notice.kind}: в ответе нет should_leave`);
     }
-    return { delivered: true, shouldLeave: body.should_leave };
+    return { delivered: body.delivered === true, shouldLeave: body.should_leave };
   }
 }
