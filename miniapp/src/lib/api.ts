@@ -1,4 +1,5 @@
 import { createTaskLifecycleApi } from "./taskLifecycleApi";
+import { createScribaNotificationsApi } from "./scribaNotificationsApi";
 import { requestMeetingsPage, mockMeetingsPage, loadPendingMeetingPages } from "./meetingsPageRequest";
 import { mockMaps, mockAggregators, mockInspections, mockInspectionDetail, mockQuality } from "./homeQualityDemo";
 import type { CreateTaskInput, UpdateTaskInput, TaskFilters, TaskLabel, TaskFilesList } from "./api-types/tasks";
@@ -3861,8 +3862,7 @@ export async function disconnectGoogle(): Promise<void> {
   return apiFetch<void>("/integrations/google", { method: "DELETE" });
 }
 
-// Автозапуск бота по календарю (D021): бот scriba сам приходит на встречи Meet — только если
-// человек включил. По умолчанию выключено; выключение гасит и уже заведённые задания (сервер).
+export const { fetchScribaNotifications, setScribaNotifications } = createScribaNotificationsApi(apiFetch, DEV_MODE);
 let mockAutojoin = false;
 
 /**

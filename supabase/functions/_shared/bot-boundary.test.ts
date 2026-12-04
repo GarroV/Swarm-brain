@@ -37,6 +37,7 @@ const BOT_MODULES = [
   // Живая проверка календаря у переключателя (решение 01.10.2026).
   "_shared/autojoin-calendar.ts",
   "swarm-api/autojoin.ts",
+  "swarm-api/bot-notifications.ts",
   "swarm-api/meeting-invites.ts",
   "meeting-calendar/",
   "meeting-calendar-snapshot/",
@@ -56,7 +57,7 @@ const CORE_MAY_IMPORT = [
  * Веб-API отдаёт переключатель автозапуска со своего адреса — ручка целиком в autojoin.ts.
  */
 const MOUNTS: Record<string, string[]> = {
-  "swarm-api/index.ts": ["swarm-api/autojoin.ts", "swarm-api/meeting-invites.ts"],
+  "swarm-api/index.ts": ["swarm-api/autojoin.ts", "swarm-api/meeting-invites.ts", "swarm-api/bot-notifications.ts"],
 };
 
 /** Имя бота. `transcribator` в названиях дизайн-доков — не оно. */

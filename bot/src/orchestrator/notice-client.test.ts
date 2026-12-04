@@ -160,3 +160,17 @@ describe("ответ", () => {
     expect(sent).toEqual(["https://swarm.example/functions/v1/meeting-notice"]);
   });
 });
+
+describe("personal notification opt-out", () => {
+  it.each([false, true])("suppressed response retains should_leave=%s", async (shouldLeave) => {
+    const body = JSON.stringify({
+      ok: true,
+      delivered: false,
+      suppressed: true,
+      should_leave: shouldLeave,
+    });
+    await expect(
+      clientAnswering(200, body).client.notify({ kind: "door_waiting", meetingId: "m" }),
+    ).resolves.toEqual({ delivered: false, shouldLeave });
+  });
+});

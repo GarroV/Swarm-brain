@@ -1,4 +1,9 @@
 {
+  "settings.scribaNotifications.title": "Scriba notifications in Telegram",
+  "settings.scribaNotifications.loading": "Loading…",
+  "settings.scribaNotifications.description": "Messages about admitting the bot, silence and recording failures. Turning them off affects only you and does not stop recording.",
+  "settings.scribaNotifications.loadFailed": "Could not load the setting — reload the page",
+  "settings.scribaNotifications.saveFailed": "Could not save — try again",
   "settings.notificationSound.title": "Notification sound",
   "settings.notificationSound.description": "A short chime when a new notification arrives",
   "common.copy.copied": "Copied",

@@ -8,6 +8,7 @@ import { useDt } from "@/components/roy/nav";
 import type { Me } from "@/types";
 import { ConnectorTile } from "./ConnectorTile";
 import { AutojoinToggle } from "./AutojoinToggle";
+import { ScribaNotificationsToggle } from "./ScribaNotificationsToggle";
 import { fetchMcpConnections } from "@/lib/mcp-oauth-api";
 import { chatGptConnectionStatus, MCP_CONNECTIONS_CHANGED } from "@/lib/mcp-oauth";
 import { mcpOAuthMessages } from "@/lib/mcp-oauth-messages";
@@ -246,6 +247,7 @@ function BotPanel({ hasCalendar, on, onChange }: { hasCalendar: boolean; on: boo
         </div>
       )}
       <AutojoinToggle bare onChange={onChange} />
+      <ScribaNotificationsToggle />
     </div>
   );
 }
