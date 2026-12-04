@@ -16,6 +16,7 @@
 | Подсказка-глоссарий Whisper для записей бота | `whisperGlossaryHint` (сервер) | нет |
 | Окно автозапуска | `autojoin.leadMs/lateMs` в `_shared/bot-profile.ts` | нет |
 | Тексты уведомлений бота | `_shared/bot-notice-texts.ts` (`{bot}`, `{door_wait}`), тексты пропусков — `_shared/calendar-missed.ts` | нет |
+| Личные Telegram-уведомления | `swarm-api/bot-notifications.ts`; имя колонки в `BOT_PROFILE.notifications.consentColumn`, проверка доставки в `meeting-notice/handle.ts` | схема и контракт доставки |
 | Лимит одновременных встреч | `SCRIBA_MAX_MEETINGS` в `bot/` | нет |
 | Правила автозапуска (кого звать) | модули бота: `_shared/calendar-dispatch.ts`, `_shared/notice-recipients.ts` (кому из принявших слать уведомления), `swarm-api/autojoin.ts` | нет |
 | Новый вид уведомления | `NOTICE_KINDS` в `_shared/notices.ts` + текст | да — это контракт с базой (`meeting_notice_reserve`) |
@@ -31,7 +32,7 @@
   контейнеру до первого запроса и без сети, раскатка идёт одним куском (D033).
 - `supabase/functions/_shared/bot-boundary.test.ts` — ядро (всё в `supabase/functions`, кроме `BOT_MODULES`)
   не содержит литерала `scriba` и импортирует у бота только `bot-profile.ts` и `bot-notice-texts.ts`;
-  единственная точка монтирования — `swarm-api/index.ts` → `swarm-api/autojoin.ts`. Порча (имя в
+  точки монтирования — `swarm-api/index.ts` → `swarm-api/autojoin.ts`, `meeting-invites.ts`, `bot-notifications.ts`. Порча (имя в
   `meeting-claim/index.ts`, импорт `calendar-dispatch.ts` из `meeting-heartbeat`) — красный с путём и причиной.
 
 ## Что осталось за границей T177

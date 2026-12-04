@@ -1,6 +1,7 @@
+import { BOT_PROFILE } from "../_shared/bot-profile.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { ON_BEHALF_OF_HEADER, sha256Hex } from "../_shared/agent-auth.ts";
-const BOT_TOKEN = "scriba-container-secret";
+const BOT_TOKEN = "bot-container-secret";
 const HUMAN_TOKEN = "recorder-token-of-a-real-person";
 const OWNER = { telegram_id: 111, group_id: "alpha" };
 const MEETING = "5f0c6b1e-8a2d-4c3f-9b7e-1d2a3c4b5e6f";
@@ -97,8 +98,8 @@ async function makeSupabase(store: Store = newStore()): Promise<SupabaseClient> 
   const botHash = await sha256Hex(BOT_TOKEN);
   const humanHash = await sha256Hex(HUMAN_TOKEN);
   const agent = {
-    id: "scriba-1",
-    name: "scriba",
+    id: `${BOT_PROFILE.name}-1`,
+    name: BOT_PROFILE.name,
     group_id: "alpha",
     token_hash: botHash,
     token_expires_at: null,
@@ -193,7 +194,7 @@ async function makeSupabase(store: Store = newStore()): Promise<SupabaseClient> 
           }
           if (table === "allowed_users" && byId !== null) {
             data = store.allowedUsers.find((u) => Number(u.telegram_id) === byId) ?? data;
-            if (store.failPreferenceRead && projection === "scriba_notifications") {
+            if (store.failPreferenceRead && projection === BOT_PROFILE.notifications.consentColumn) {
               return { data: null, error: { message: "boom" } };
             }
           }

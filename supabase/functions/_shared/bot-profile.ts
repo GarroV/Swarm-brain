@@ -52,6 +52,9 @@ export const BOT_PROFILE = {
    */
   whisperGlossaryHint: false,
   /** Автозапуск по календарю: окно «идти ли сейчас» относительно начала события. */
+  notifications: {
+    consentColumn: "scriba_notifications",
+  },
   autojoin: {
     /**
      * Раньше чем за столько до начала бот не выходит. Это запас на подъём контейнера: в комнату бот

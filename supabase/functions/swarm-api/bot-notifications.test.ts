@@ -1,6 +1,6 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { handleScribaNotifications } from "./scriba-notifications.ts";
+import { handleBotNotifications } from "./bot-notifications.ts";
 
 function fixture() {
   const flags = new Map([[1, true], [2, true]]);
@@ -27,7 +27,7 @@ function fixture() {
   };
   const db = { from: () => query } as unknown as SupabaseClient;
   const call = (method: string, body?: unknown, isDemo = false) =>
-    handleScribaNotifications(
+    handleBotNotifications(
       db,
       new Request("http://localhost/scriba/notifications", {
         method,

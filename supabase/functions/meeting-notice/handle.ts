@@ -1,3 +1,4 @@
+import { BOT_PROFILE } from "../_shared/bot-profile.ts";
 // Разбор запроса, счёт по журналу и решение — вся логика ручки. index.ts подставляет настоящие
 // Supabase и Telegram, тест — поддельные. Так проверяется ровно то, что ломается: кому ушло,
 // что ушло, сколько раз позволено и что вернулось вызывающему, когда не ушло.
@@ -185,9 +186,9 @@ async function markStatus(deps: NoticeDeps, id: number, status: "sent" | "failed
 
 async function notificationsEnabled(deps: NoticeDeps, recipientId: number): Promise<boolean> {
   const { data, error } = await deps.supabase.from("allowed_users")
-    .select("scriba_notifications").eq("telegram_id", recipientId).maybeSingle();
+    .select(BOT_PROFILE.notifications.consentColumn).eq("telegram_id", recipientId).maybeSingle();
   if (error || !data) throw new Error(`notification preference unavailable: ${error?.message ?? "user not found"}`);
-  return data.scriba_notifications !== false;
+  return data[BOT_PROFILE.notifications.consentColumn] !== false;
 }
 
 function describe(notice: ParsedNotice): string {

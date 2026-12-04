@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { json } from "./http.ts";
 
-export async function handleScribaNotifications(
+export async function handleBotNotifications(
   db: SupabaseClient,
   req: Request,
   path: string,
