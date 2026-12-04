@@ -1,4 +1,9 @@
 {
+  "settings.scribaNotifications.title": "Уведомления Scriba в Telegram",
+  "settings.scribaNotifications.loading": "Загрузка…",
+  "settings.scribaNotifications.description": "Сообщения о допуске бота, тишине и сбоях записи. Выключение действует только для вас и не останавливает запись.",
+  "settings.scribaNotifications.loadFailed": "Не удалось загрузить настройку — обновите страницу",
+  "settings.scribaNotifications.saveFailed": "Не удалось сохранить — повторите",
   "settings.notificationSound.title": "Звук уведомлений",
   "settings.notificationSound.description": "Короткий сигнал, когда приходит новое уведомление",
   "common.copy.copied": "Скопировано",

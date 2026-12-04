@@ -861,7 +861,7 @@ async function routeRequest(req: Request): Promise<Response> {
   );
   if (webRecordingResp) return webRecordingResp;
 
-  const noticeResp = await handleScribaNotifications(supabase, req, routePath, { telegramId: telegram_id, isDemo, origin });
+  const noticeResp = await handleScribaNotifications(supabase, req, routePath, telegram_id, isDemo, origin);
   if (noticeResp) return noticeResp;
   const autojoinResp = await handleAutojoinRoutes(
     {

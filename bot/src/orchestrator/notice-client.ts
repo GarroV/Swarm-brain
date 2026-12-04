@@ -90,6 +90,6 @@ export class NoticeClient implements Notifier {
     if (typeof body.should_leave !== "boolean") {
       throw new TypeError(`meeting-notice ${notice.kind}: в ответе нет should_leave`);
     }
-    return { delivered: body.delivered === true, shouldLeave: body.should_leave };
+    return { delivered: body.delivered, shouldLeave: body.should_leave };
   }
 }

@@ -34,7 +34,9 @@ function fixture() {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
       "/scriba/notifications",
-      { telegramId: 1, isDemo, origin: "http://localhost" },
+      1,
+      isDemo,
+      "http://localhost",
     );
   return { flags, call };
 }
