@@ -15,7 +15,7 @@
   "supabase/functions/swarm-bot/handlers/granola.ts": 809,
   "supabase/functions/swarm-bot/handlers/knowledge.ts": 1188,
   "supabase/functions/swarm-bot/handlers/meetings.ts": 891,
-  "supabase/functions/swarm-bot/index.ts": 982,
+  "supabase/functions/swarm-bot/index.ts": 981,
   "supabase/functions/swarm-bot/tasks/handlers.ts": 1022,
   "supabase/functions/swarm-mcp/index.ts": 1225
 }
