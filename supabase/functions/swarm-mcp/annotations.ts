@@ -46,6 +46,7 @@ export const TOOL_CLASSES: Record<string, ToolClass> = {
   get_sprint_journal: read(),
   // Чтение (служебные данные).
   whoami: read(),
+  swarm_connection_help: read(),
   get_users: read(),
   get_projects: read(),
   list_task_labels: read(),

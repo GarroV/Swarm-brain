@@ -547,9 +547,11 @@ export async function deleteTask(
   id: string,
   archivedBy?: number,
 ): Promise<void> {
-  await supabase.from("tasks")
+  const { data, error } = await supabase.from("tasks")
     .update(archivePatch(archivedBy))
-    .eq("id", id).is("archived_at", null);
+    .eq("id", id).is("archived_at", null).select("id").maybeSingle();
+  if (error) throw new Error(`task archive: ${error.message}`);
+  if (!data) throw new Error("task archive: no active task was archived");
 }
 
 /** Сколько архивных задач отдаём за раз: архив копится годами, а читают его верхушку. */
