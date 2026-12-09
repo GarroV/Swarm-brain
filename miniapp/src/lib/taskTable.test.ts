@@ -96,3 +96,16 @@ Deno.test("groupByPerson: исполнителя нет в списке поль
   const got = groupByPerson([task({ id: "a", assignee_telegram_ids: [9], assignees: ["Вера"] })], USERS, NOW, "—");
   assertEquals(got[0].label, "Вера");
 });
+
+Deno.test("groupByPerson: соисполнение входит в секцию каждого участника без дублей", () => {
+  const got = groupByPerson([
+    task({ id: "co", assignee_telegram_ids: [2], coassignee_telegram_ids: [1] }),
+    task({ id: "co-only", coassignee_telegram_ids: [1] }),
+    task({ id: "duplicate", assignee_telegram_ids: [1], coassignee_telegram_ids: [1, 1] }),
+    task({ id: "other", assignee_telegram_ids: [2] }),
+    task({ id: "none" }),
+  ], USERS, NOW, "не назначен");
+  assertEquals(got.find((s) => s.key === "1")?.tasks.map((t) => t.id), ["co", "co-only", "duplicate"]);
+  assertEquals(got.find((s) => s.key === "2")?.tasks.map((t) => t.id), ["co", "other"]);
+  assertEquals(got.find((s) => s.key === "0")?.tasks.map((t) => t.id), ["none"]);
+});

@@ -105,16 +105,18 @@ export const UNASSIGNED = "0";
 
 // «Все сотрудники» — список ПО ЛЮДЯМ (просьба владельца 22.09.2026). Порядок — по числу задач,
 // сверху заваленные: список читают ради перекоса нагрузки. «Не назначен» всегда последним.
-// Задача с двумя исполнителями — в обеих группах: она и правда работа обоих.
+// Основные исполнители и соисполнители входят в свои группы; внутри группы задача одна.
 export function groupByPerson(tasks: Task[], users: User[], now: Date, unassignedLabel: string): TaskSection[] {
   const names = new Map(users.map((u) => [String(u.telegram_id), u.name]));
   const by = new Map<string, Task[]>();
   for (const t of tasks) {
-    const ids = t.assignee_telegram_ids?.length ? t.assignee_telegram_ids.map(String) : [UNASSIGNED];
-    ids.forEach((id, i) => {
-      by.set(id, [...(by.get(id) ?? []), t]);
-      if (!names.has(id) && t.assignees?.[i]) names.set(id, t.assignees[i]);
+    const primary = t.assignee_telegram_ids ?? [];
+    primary.forEach((id, i) => {
+      if (!names.has(String(id)) && t.assignees?.[i]) names.set(String(id), t.assignees[i]);
     });
+    const assigned = [...new Set([...primary, ...(t.coassignee_telegram_ids ?? [])])].map(String);
+    const ids = assigned.length ? assigned : [UNASSIGNED];
+    for (const id of ids) by.set(id, [...(by.get(id) ?? []), t]);
   }
   const label = (id: string) => (id === UNASSIGNED ? unassignedLabel : names.get(id) ?? id);
   return [...by.keys()]
