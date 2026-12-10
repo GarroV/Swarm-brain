@@ -125,5 +125,22 @@
   "tools.links.urlPlaceholder": "https://",
   "meetings.context.countryLabel": "{{code}} · {{name}}",
   "meetings.context.taskCountLabel": "Открытые задачи участников · {{count}}",
-  "meetings.review.waitingAcceptance": "Ждут приёмки"
+  "meetings.review.waitingAcceptance": "Ждут приёмки",
+  "miniapp.auth.title": "Вход в Telegram",
+  "miniapp.auth.browserIntro": "Подтвердите вход ключом устройства в обычном браузере. После подтверждения вернитесь сюда — приложение откроется автоматически.",
+  "miniapp.auth.opening": "Открываем…",
+  "miniapp.auth.openBrowser": "Подтвердить в браузере",
+  "miniapp.auth.waiting": "Ждём подтверждения. Вернитесь сюда после входа в браузере.",
+  "miniapp.auth.expired": "Время подтверждения истекло. Откройте браузер ещё раз.",
+  "miniapp.auth.failed": "Не удалось открыть подтверждение. Попробуйте ещё раз.",
+  "miniapp.auth.approved": "Вход подтверждён",
+  "miniapp.auth.return": "Вернитесь в открытое мини-приложение Telegram. Оно разблокируется автоматически.",
+  "miniapp.auth.approveTitle": "Подтвердить вход в Telegram",
+  "miniapp.auth.approveIntro": "Подтверждайте только вход, который вы начали в Swarm Bot. Аккаунт в браузере должен совпадать с вашим аккаунтом Telegram.",
+  "miniapp.auth.approveFailed": "Подтверждение недоступно: проверьте аккаунт или начните вход заново в Telegram.",
+  "miniapp.auth.confirming": "Подтверждаем…",
+  "miniapp.auth.approveButton": "Подтвердить вход",
+  "miniapp.auth.loading": "Проверяем вход…",
+  "miniapp.auth.deviceKey": "Использовать ключ здесь",
+  "miniapp.auth.switchAccount": "Войти другим аккаунтом"
 }

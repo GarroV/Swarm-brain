@@ -125,5 +125,22 @@
   "tools.links.urlPlaceholder": "https://",
   "meetings.context.countryLabel": "{{code}} · {{name}}",
   "meetings.context.taskCountLabel": "Participants’ open tasks · {{count}}",
-  "meetings.review.waitingAcceptance": "Awaiting review"
+  "meetings.review.waitingAcceptance": "Awaiting review",
+  "miniapp.auth.title": "Sign in to Swarm",
+  "miniapp.auth.browserIntro": "Confirm with your device key in your regular browser. Then return here — the app will unlock automatically.",
+  "miniapp.auth.opening": "Opening…",
+  "miniapp.auth.openBrowser": "Confirm in browser",
+  "miniapp.auth.waiting": "Waiting for confirmation. Return here after signing in in your browser.",
+  "miniapp.auth.expired": "Confirmation expired. Open the browser again.",
+  "miniapp.auth.failed": "Could not open confirmation. Try again.",
+  "miniapp.auth.approved": "Sign-in confirmed",
+  "miniapp.auth.return": "Return to the open Telegram mini app. It will unlock automatically.",
+  "miniapp.auth.approveTitle": "Confirm Telegram sign-in",
+  "miniapp.auth.approveIntro": "Only confirm a sign-in you started in Swarm Bot. Your browser and Telegram must be linked to the same Swarm account.",
+  "miniapp.auth.approveFailed": "Confirmation unavailable: check your account or start again in Telegram.",
+  "miniapp.auth.confirming": "Confirming…",
+  "miniapp.auth.approveButton": "Confirm sign-in",
+  "miniapp.auth.loading": "Checking sign-in…",
+  "miniapp.auth.deviceKey": "Use device key here",
+  "miniapp.auth.switchAccount": "Use another account"
 }

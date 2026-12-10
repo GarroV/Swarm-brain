@@ -1,3 +1,9 @@
+> **Telegram Mini App:** профиль @swarm_brain_bot → Open App, URL `https://swarm-team.app/`.
+> Полный экран SDK 8.0+, запасной `expand`; ключ в браузере возвращает подтверждение
+> исходной Telegram-сессии через `/api/auth/miniapp-approval` (5 мин, одно использование).
+> Раскатка: `20261210130000_miniapp_approvals.sql` → `auth-passkey` → Pages.
+> Контракт и диагностика: [ARCHITECTURE](ARCHITECTURE.md#полный-экран-и-подтверждение-через-браузер-10122026).
+
 # Swarm Brain — Quick Reference
 
 **Личные уведомления Scriba (04.12.2026):** Настройки → Интеграции → Scriba →
