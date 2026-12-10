@@ -20,4 +20,5 @@ final class BoardPill {
     func show() { widget.setBoardEnabled(true) }
     func hide() { widget.setBoardEnabled(false) }
     func setExpanded(_ expanded: Bool) { widget.setExpandedSurface(expanded ? .board : .compact) }
+    func toggleRecording(recording: Bool) { widget.toggleRecordingFromPill(recording: recording) }
 }

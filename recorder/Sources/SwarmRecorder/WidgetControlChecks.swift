@@ -40,6 +40,18 @@ import RecorderKit
     check(notes == 1 && stops == 1, "recording arrow opens notes without stopping")
     check(widget.sharedPill.mark.accessibilityIdentifier() == "pill.record.start" &&
           widget.recMark.accessibilityIdentifier() == "pill.record.stop", "recording actions have distinct accessibility labels")
+    let idlePulse = widget.sharedPill.mark.layer?.animation(forKey: "bee.pulse") as? CABasicAnimation
+    let recordingPulse = widget.recMark.layer?.animation(forKey: "bee.pulse") as? CABasicAnimation
+    if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        check(idlePulse == nil && recordingPulse == nil, "reduced motion keeps steady state indicators")
+    } else {
+        check(idlePulse?.duration == 1.5 && recordingPulse?.duration == 0.7,
+              "the bee pulses gently while idle and faster while recording")
+        check((idlePulse?.toValue as? Double) == 0.72 && (recordingPulse?.toValue as? Double) == 0.5,
+              "recording pulse is visibly stronger than the idle pulse")
+    }
+    check(widget.recMark.layer?.shadowColor == NSColor.systemRed.cgColor,
+          "recording is distinguished by a red glow on the bee")
     let content = widget.panel!.contentView!
     content.subviews.forEach { $0.isHidden = true }
     widget.sharedPill.row.isHidden = false
@@ -47,10 +59,20 @@ import RecorderKit
     widget.panel!.setContentSize(widget.currentSize())
     content.layoutSubtreeIfNeeded()
     let arrow = widget.sharedPill.expandButton!
+    let insets = arrow.alignmentRectInsets
+    check(arrow.image != nil && arrow.layer?.backgroundColor == NSColor.clear.cgColor &&
+          [insets.top, insets.left, insets.bottom, insets.right].allSatisfy { $0 == 0 },
+          "disclosure uses a light arrow without a filled box")
     print("WIDGET GEOMETRY card=\(content.bounds) arrow=\(arrow.frame) bee=\(widget.sharedPill.row.frame)")
     check(arrow.frame.minX >= 0 && arrow.frame.maxX <= content.bounds.midX + 1 &&
           arrow.frame.minY >= 0 && arrow.frame.minY < 8, "expand arrow is at the bottom left")
-    check(arrow.frame.maxY <= widget.sharedPill.row.frame.minY, "arrow hit area does not overlap the bee")
+    check(arrow.hitTest(NSPoint(x: content.bounds.midX, y: content.bounds.midY)) == nil, "corner arrow does not intercept the bee center")
+    check(widget.sharedPill.row.frame.midY == content.bounds.midY, "the bee is centered vertically")
+    for point in [NSPoint(x: 5, y: 5), NSPoint(x: 13, y: 13), NSPoint(x: 14, y: 14)] {
+        check(content.hitTest(point) === arrow, "visible corner arrow receives its own clicks at \(point)")
+    }
+    check(content.hitTest(NSPoint(x: 32, y: 32)) === widget.sharedPill.mark,
+          "centered bee remains clickable outside the corner")
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent("widget-controls-\(UUID().uuidString)")
     try! FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
@@ -63,7 +85,7 @@ import RecorderKit
     board.onClose = { collapsed += 1 }
     fold.performClick(nil)
     check(collapsed == 1 && starts == 1 && stops == 1, "collapse arrow changes the surface only")
-    let liveNotes = LiveNotesPanel.preview(presentsWindow: false, onCollapse: { collapsed += 1 })
+    let liveNotes = LiveNotesPanel.preview(presentsWindow: false, onStop: { stops += 1 }, onCollapse: { collapsed += 1 })
     liveNotes.expand()
     let noteFold = descendants(liveNotes.noticeHostForTests.window!.contentView!).compactMap { $0 as? NSButton }
         .first { $0.accessibilityIdentifier() == "pill.toggle" }!
@@ -71,6 +93,26 @@ import RecorderKit
           "recording notepad collapse arrow is in its bottom row")
     noteFold.performClick(nil)
     check(collapsed == 2 && stops == 1, "notepad arrow collapses without stopping recording")
+    let boardBee = descendants(board.window.contentView!).compactMap { $0 as? TaskBadgeMarkView }.first!
+    let adapter = BoardPill(widget: widget)
+    board.onToggleRecording = { adapter.toggleRecording(recording: $0) }
+    widget.sharedPill.mode = .board
+    _ = boardBee.accessibilityPerformPress()
+    check(starts == 2, "expanded board retains a bee that starts recording")
+    board.setRecordingActive(true); widget.sharedPill.mode = .prompt
+    _ = boardBee.accessibilityPerformPress()
+    check(stops == 2 && boardBee.accessibilityIdentifier() == "pill.record.stop",
+          "expanded board bee stops recording even while the compact widget shows a prompt")
+    let notesBee = descendants(liveNotes.noticeHostForTests.window!.contentView!).compactMap { $0 as? TaskBadgeMarkView }.first!
+    _ = notesBee.accessibilityPerformPress()
+    check(stops == 3 && notesBee.layer?.shadowColor == NSColor.systemRed.cgColor,
+          "recording notepad retains its red recording bee")
+    for mode in [RecorderPillState.Mode.board, .recording, .processing] {
+        widget.sharedPill.mode = mode; widget.sharedPill.updateCompactControls()
+        check(widget.currentSize() == CGSize(width: 64, height: 64), "compact widget is square in \(mode)")
+        check(widget.sharedPill.meterControls?.isHidden == (mode != .recording), "audio levels appear only during recording")
+        check(widget.sharedPill.processingControls?.isHidden == (mode != .processing), "processing controls use their own footer")
+    }
     check(app.windows.allSatisfy { !$0.isVisible }, "checks did not show any windows")
     print("WIDGET PASS \(checks) checks")
 }

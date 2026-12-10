@@ -173,6 +173,7 @@ final class BoardHub: NSObject {
         p.anchor = { [weak self] in self?.pill.frame }
         p.onMoveAnchor = { [weak self] in self?.pill.move(by: $0) }
         p.onClose = { [weak self] in self?.closePanel() }
+        p.onToggleRecording = { [weak self] active in self?.pill.toggleRecording(recording: active) }
         p.onVoiceToggle = { [weak self] in self?.voiceToggle() }
         p.onVoiceCancel = { [weak self] in self?.cancelVoice() }
         p.onManualOpen = { [weak self] in self?.openForm() }

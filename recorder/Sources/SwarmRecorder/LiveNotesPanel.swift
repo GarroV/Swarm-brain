@@ -3,7 +3,7 @@ import RecorderKit
 
 /// Единое окно рекордера «Рой · заметки» (Granola-режим, Фаза 3).
 /// Один морф-объект: компактная пилюля-шапка (контролы) ⇄ развёрнутый блокнот (шапка + пометки).
-/// Шапка: REC+таймер · полоски уровня (я/собеседники) · ✕ стоп; стрелка сворачивания снизу слева.
+/// Шапка: шмель-стоп · REC+таймер · полоски уровня; стрелка сворачивания снизу слева.
 /// На старте записи открыт развёрнутым; стрелка возвращает пилюлю. meetingId появляется на
 /// стопе (claim) → пометки копятся в буфер, на стопе flush() меняет токен на web-JWT и POST'ит.
 @MainActor
@@ -205,13 +205,10 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         levels.spacing = 3; levels.alignment = .leading; levels.distribution = .fillEqually
         levels.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
-        let stop = NSButton(); stop.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: "стоп")
-        stop.imagePosition = .imageOnly; stop.isBordered = false; stop.bezelStyle = .regularSquare
-        stop.contentTintColor = Self.mute; stop.toolTip = "Остановить и отправить"
-        stop.target = self; stop.action = #selector(stopTapped)
-        stop.setContentHuggingPriority(.required, for: .horizontal)
+        let bee = TaskBadgeMarkView.recordingButton(recording: true) { [weak self] in self?.stopTapped() }
+        bee.onDrag = { [weak self] in self?.onMoveAnchor?($0) }
 
-        let header = NSStackView(views: [recGroup, levels, stop])
+        let header = NSStackView(views: [bee, recGroup, levels])
         header.orientation = .horizontal; header.alignment = .centerY; header.spacing = 9
         header.translatesAutoresizingMaskIntoConstraints = false
 
@@ -321,12 +318,13 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     }
 
     /// UI fixture without recording, configuration, note persistence or network access.
-    static func preview(presentsWindow: Bool = true, onCollapse: @escaping () -> Void) -> LiveNotesPanel {
+    static func preview(presentsWindow: Bool = true, onStop: @escaping () -> Void = {}, onCollapse: @escaping () -> Void) -> LiveNotesPanel {
         let preview = LiveNotesPanel()
         preview.persistsNotes = false
         preview.presentsWindow = presentsWindow
         preview.startedAt = Date()
         preview.onCollapse = onCollapse
+        preview.onStop = onStop
         return preview
     }
 

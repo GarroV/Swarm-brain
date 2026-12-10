@@ -98,6 +98,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
     var onMeetingsToggle: ((Bool) -> Void)?
     var onUndo: (() -> Void)?
     var onClose: (() -> Void)?
+    var onToggleRecording: ((Bool) -> Void)?
     var onEscape: (() -> Bool)?
     // — страна созвона —
     var onCallYes: (() -> Void)?
@@ -138,7 +139,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
     private var micButton: FlatButton!
     private var manualButton: FlatButton!
     private var gearButton: FlatButton!
-    private var collapseButton: PillToggleButton!
+    private var recordMark: TaskBadgeMarkView!
     private let messageLabel = boardLabel("", size: 12, color: BoardTheme.amber)
     private let messageRow: NSStackView
     private let voiceBar = BoxView(fill: BoardTheme.fill, radius: 10)
@@ -215,7 +216,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         for v in [messageRow, voiceWrap, toastWrap, formWrap, callWrap] { v.isHidden = true }
         let divider = boardDivider(vertical: false)
         viewport = BoardViewport(content: boardStack(.vertical, views: [messageRow, callWrap, voiceWrap, toastWrap, formWrap, body]))
-        for v in [headerBar!, recordingNav, divider, viewport!, pillCollapseFooter(collapseButton)] { root.addArrangedSubview(v) }
+        for v in [headerBar!, recordingNav, divider, viewport!, pillCollapseFooter(PillToggleButton(target: self, action: #selector(closeTapped)), board: self)] { root.addArrangedSubview(v) }
         arrange(.notesUnderTasks)
         guard let content = window.contentView else { return }
         content.addSubview(root)
@@ -255,6 +256,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
 
     func setRecordingActive(_ active: Bool) {
         recordingActive = active
+        recordMark.setRecordingAction(recording: active)
         recordingNav.isHidden = !active
     }
     func hideImmediately() { pendingCollapse = nil; notepad.flush(); window.orderOut(nil) }
@@ -405,20 +407,18 @@ final class BoardPanel: NSObject, NSWindowDelegate {
     // MARK: сборка вида
 
     private var headerBar: NSStackView!
-    private var headerRow: NSStackView!
 
     private func buildHeader() {
         gearButton = FlatButton(title: "⚙", fill: .clear, color: BoardTheme.ink2, size: 14, target: self, action: #selector(gearTapped))
-        collapseButton = PillToggleButton(target: self, action: #selector(closeTapped))
-        collapseButton.onDrag = { [weak self] in self?.onMoveAnchor?($0) }
+        recordMark = TaskBadgeMarkView.recordingButton(recording: recordingActive) { [weak self] in guard let self else { return }; self.onToggleRecording?(self.recordingActive) }
+        recordMark.onDrag = { [weak self] in self?.onMoveAnchor?($0) }
         let spacer = boardSpacer()
         let titleStack = boardStack(.horizontal, spacing: 8, views: [titleLabel, dateLabel, offlineLabel])
         callChange = FlatButton(title: "", fill: .clear, color: BoardTheme.amber, size: 12, radius: 6,
                                 target: self, action: #selector(callChangeTapped))
         callChange.isHidden = true
-        headerRow = boardStack(.horizontal, spacing: 8,
-                                   views: [titleStack, spacer, callChange, gearButton])
-        headerRow.setCustomSpacing(4, after: gearButton)
+        let headerRow = boardStack(.horizontal, spacing: 8,
+                                   views: [recordMark, titleStack, spacer, callChange, gearButton])
         headerBar = boardStack(.vertical, insets: NSEdgeInsets(top: 8, left: 8, bottom: 8, right: 8), views: [headerRow])
         titleStack.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     }

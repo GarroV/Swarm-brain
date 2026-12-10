@@ -78,6 +78,8 @@ final class RecorderWidget {
                                     accessibilityDescription: audioSystemUnavailable ? warning : "запись")
         micIndicator.contentTintColor = audioSystemUnavailable ? .systemOrange : .systemRed
         micIndicator.toolTip = audioSystemUnavailable ? warning : nil
+        micIndicator.isHidden = !audioSystemUnavailable
+        levelColumn.isHidden = audioSystemUnavailable
     }
     private let recRow = NSStackView()
     private let micRow = NSStackView()  // микрофон + уровень (горизонтально, внутри вертикального recRow)
@@ -427,7 +429,7 @@ final class RecorderWidget {
         recRow.orientation = .vertical
         recRow.spacing = 10
         recRow.alignment = .centerX
-        recRow.setViews([micRow, recMark], in: .top)
+        recRow.setViews([recMark], in: .top)
 
         buildBanner()
 
@@ -437,27 +439,28 @@ final class RecorderWidget {
         procSpinner.controlSize = .small
         procSpinner.isIndeterminate = true
         procSpinner.translatesAutoresizingMaskIntoConstraints = false
-        procSpinner.widthAnchor.constraint(equalToConstant: 18).isActive = true
-        procSpinner.heightAnchor.constraint(equalToConstant: 18).isActive = true
+        procSpinner.widthAnchor.constraint(equalToConstant: 16).isActive = true
+        procSpinner.heightAnchor.constraint(equalToConstant: 16).isActive = true
         procCheck.image = NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: "готово")
         procCheck.contentTintColor = .systemGreen
-        sizeIcon(procCheck, 22)
+        sizeIcon(procCheck, 16)
         procCheck.isHidden = true
         procRow.orientation = .vertical
         procRow.spacing = 10
         procRow.alignment = .centerX
-        procRow.setViews([procDismissBtn, procSpinner, procCheck, procMark], in: .top)
+        procRow.setViews([procMark], in: .top)
         procRow.isHidden = true
 
         for row in [recRow, procRow, sharedPill.row] {
             row.translatesAutoresizingMaskIntoConstraints = false
-            row.edgeInsets = row === sharedPill.row ? NSEdgeInsets() : NSEdgeInsets(top: 10, left: 10, bottom: 10, right: 10)
+            row.edgeInsets = NSEdgeInsets()
             card.addSubview(row)
             NSLayoutConstraint.activate([
                 row.centerXAnchor.constraint(equalTo: card.centerXAnchor),
-                row.centerYAnchor.constraint(equalTo: card.centerYAnchor, constant: -14)
+                row.centerYAnchor.constraint(equalTo: card.centerYAnchor)
             ])
         }
+        configurePillAccessories(in: card, meter: micRow, processing: [procSpinner, procCheck, procDismissBtn])
         // Баннер — текстовый блок, он читается слева направо: центрировать его нельзя,
         // иначе при коротком названии слева зияет пустота, а название «плывёт».
         bannerRow.translatesAutoresizingMaskIntoConstraints = false
@@ -645,8 +648,7 @@ final class RecorderWidget {
     func present() {
         guard let p = panel, let screen = NSScreen.main else { return }
         guard sharedPill.surface == .compact else { p.orderOut(nil); stopLevelMeter(); return }
-        sharedPill.row.isHidden = sharedPill.mode != .board
-        sharedPill.expandButton?.isHidden = sharedPill.mode == .prompt
+        sharedPill.updateCompactControls()
         if sharedPill.mode == .recording { startLevelMeter() }
         applyReminderStyle(reminderStyle && !bannerRow.isHidden)
         let size = currentSize()
@@ -686,13 +688,9 @@ final class RecorderWidget {
         }
     }
 
-    /// Размер под текущее состояние: баннер — по своему контенту, остальное — узкая капсула.
+    /// Размер под текущее состояние: баннер — по своему контенту, остальное — квадратный виджет.
     func currentSize() -> CGSize {   // не private: SelfTestProbe снимает кадр в целевом размере
-        if !sharedPill.row.isHidden { return CGSize(width: 56, height: 72) }
-        guard !bannerRow.isHidden else {
-            let fit = (sharedPill.mode == .processing ? procRow : recRow).fittingSize
-            return CGSize(width: max(Self.pillSize.width, fit.width), height: fit.height + 32)
-        }
+        guard !bannerRow.isHidden else { return CGSize(width: 64, height: 64) }
         let fit = bannerRow.fittingSize
         return CGSize(width: max(Self.bannerMinSize.width, fit.width + 20),
                       height: max(Self.bannerMinSize.height, fit.height + 20))

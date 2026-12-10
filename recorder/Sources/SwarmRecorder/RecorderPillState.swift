@@ -14,6 +14,8 @@ final class RecorderPillState {
     let mark = TaskBadgeMarkView()
     let row = NSStackView()
     var expandButton: PillToggleButton?
+    var meterControls: NSView?
+    var processingControls: NSView?
     private var marks: [TaskBadgeMarkView] = []
     private(set) var count = 0
 
@@ -33,11 +35,60 @@ final class RecorderPillState {
         count = max(0, n)
         for mark in marks { mark.count = count }
     }
+    func updateCompactControls() {
+        row.isHidden = mode != .board
+        expandButton?.isHidden = mode == .prompt
+        meterControls?.isHidden = mode != .recording
+        processingControls?.isHidden = mode != .processing
+    }
 }
 
 /// One badge renderer is used by the idle, recording and processing states of the same pill.
 final class TaskBadgeMarkView: NSImageView {
     var onClick: (() -> Void)?
+    weak var disclosureControl: PillToggleButton?
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        if let arrow = disclosureControl, let parent = superview, let card = arrow.superview,
+           arrow.hitTest(card.convert(point, from: parent)) != nil { return nil }
+        return super.hitTest(point)
+    }
+    var onDrag: ((CGSize) -> Void)?
+    static func recordingButton(recording: Bool, onClick: @escaping () -> Void) -> TaskBadgeMarkView {
+        let mark = TaskBadgeMarkView()
+        mark.image = RoyArt.markImage(size: 32)
+        mark.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([mark.widthAnchor.constraint(equalToConstant: 32),
+                                     mark.heightAnchor.constraint(equalToConstant: 32)])
+        mark.setRecordingAction(recording: recording)
+        mark.layer?.backgroundColor = NSColor(srgbRed: 0.10, green: 0.08, blue: 0.05, alpha: 1).cgColor
+        mark.layer?.cornerRadius = 9
+        mark.onClick = onClick
+        return mark
+    }
+    func setRecordingAction(recording: Bool, animate: Bool = true) {
+        let label = BoardL10n.language() == "ru" ? (recording ? "Остановить запись" : "Начать запись") : (recording ? "Stop recording" : "Start recording")
+        toolTip = label
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel(label)
+        setAccessibilityIdentifier(recording ? "pill.record.stop" : "pill.record.start")
+        if animate { setBeacon(recording: recording) }
+    }
+    func setBeacon(recording: Bool) {
+        wantsLayer = true
+        guard let layer else { return }
+        layer.shadowColor = (recording ? NSColor.systemRed : RoyArt.amber).cgColor
+        layer.shadowRadius = recording ? 5 : 3
+        layer.shadowOffset = .zero
+        layer.shadowOpacity = recording ? 0.8 : 0.45
+        layer.removeAnimation(forKey: "bee.pulse")
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        let pulse = CABasicAnimation(keyPath: "opacity")
+        pulse.fromValue = 1.0; pulse.toValue = recording ? 0.5 : 0.72
+        pulse.duration = recording ? 0.7 : 1.5
+        pulse.autoreverses = true; pulse.repeatCount = .infinity
+        layer.add(pulse, forKey: "bee.pulse")
+    }
     override func accessibilityPerformPress() -> Bool {
         guard let onClick else { return false }
         onClick(); return true
@@ -47,7 +98,7 @@ final class TaskBadgeMarkView: NSImageView {
         trackPointer(event)
     }
     func trackPointer(_ event: NSEvent, nextEvent: (() -> NSEvent?)? = nil) {
-        PillPointer.track(event, in: self, click: { self.onClick?() }, nextEvent: nextEvent)
+        PillPointer.track(event, in: self, click: { self.onClick?() }, moved: onDrag, nextEvent: nextEvent)
     }
     var count = 0 { didSet { needsDisplay = true } }
     override func draw(_ dirtyRect: NSRect) {
@@ -67,26 +118,37 @@ final class TaskBadgeMarkView: NSImageView {
 
 extension RecorderWidget {
     func configurePillActions(in card: NSView, processingMark: TaskBadgeMarkView) {
-        let ru = BoardL10n.language() == "ru"
         for (mark, stop) in [(sharedPill.mark, false), (recMark, true), (processingMark, false)] {
-            let label = ru ? (stop ? "Остановить запись" : "Начать запись") : (stop ? "Stop recording" : "Start recording")
-            mark.toolTip = label
-            mark.setAccessibilityElement(true)
-            mark.setAccessibilityRole(.button)
-            mark.setAccessibilityLabel(label)
-            mark.setAccessibilityIdentifier(stop ? "pill.record.stop" : "pill.record.start")
+            mark.setRecordingAction(recording: stop, animate: mark !== processingMark)
             mark.onClick = { [weak self] in
                 if stop { self?.onStop?() } else { self?.onRecord?() }
             }
         }
         let arrow = PillToggleButton(target: self, action: #selector(pillExpandTapped), expanded: false)
         card.addSubview(arrow)
-        NSLayoutConstraint.activate([arrow.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 4),
-                                     arrow.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -4)])
+        NSLayoutConstraint.activate([arrow.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 0),
+                                     arrow.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: 0)])
         sharedPill.expandButton = arrow
+        for mark in [sharedPill.mark, recMark, processingMark] { mark.disclosureControl = arrow }
     }
     @objc func pillExpandTapped() {
         if sharedPill.mode == .recording { onToggleNotes?() } else { openBoardAction() }
+    }
+    func toggleRecordingFromPill(recording: Bool) {
+        if recording { onStop?() } else { onRecord?() }
+    }
+    func configurePillAccessories(in card: NSView, meter: NSView, processing: [NSView]) {
+        let controls = NSStackView(views: processing)
+        controls.orientation = .horizontal; controls.spacing = 2; controls.alignment = .centerY
+        for view in [meter, controls] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            card.addSubview(view)
+            NSLayoutConstraint.activate([view.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -4),
+                                         view.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -4)])
+        }
+        sharedPill.meterControls = meter
+        sharedPill.processingControls = controls
+        if let arrow = sharedPill.expandButton { card.addSubview(arrow, positioned: .above, relativeTo: nil) }
     }
     func movePillAnchor(by offset: CGSize) {
         guard let panel else { return }
