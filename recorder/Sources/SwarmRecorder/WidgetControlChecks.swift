@@ -70,6 +70,17 @@ import RecorderKit
     }
     check(widget.recMark.layer?.shadowColor == NSColor.systemRed.cgColor,
           "recording is distinguished by a red glow on the bee")
+    func redPixels(_ image: NSImage) -> Int {
+        let bitmap = NSBitmapImageRep(data: image.tiffRepresentation!)!
+        var count = 0
+        for y in 0..<bitmap.pixelsHigh { for x in 0..<bitmap.pixelsWide {
+            guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+            if color.redComponent > color.greenComponent * 1.5 && color.redComponent > color.blueComponent * 1.5 { count += 1 }
+        } }
+        return count
+    }
+    check(redPixels(widget.recMark.image!) > redPixels(widget.sharedPill.mark.image!) + 20,
+          "recording bee glyph itself is visibly red")
     let content = widget.panel!.contentView!
     content.subviews.forEach { $0.isHidden = true }
     widget.sharedPill.row.isHidden = false

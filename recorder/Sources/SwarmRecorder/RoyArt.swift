@@ -28,9 +28,9 @@ enum RoyArt {
         return img
     }
 
-    // Полная марка: графитовый скруглённый чип + белый шмель. Для виджета и .icns.
-    static func markImage(size s: CGFloat) -> NSImage {
-        MarkRenderer.chipImage(mark, size: s)
+    // Полная марка: графитовый чип, белый шмель в ожидании и красный при записи.
+    static func markImage(size s: CGFloat, recording: Bool = false) -> NSImage {
+        MarkRenderer.chipImage(mark, size: s, glyphColor: recording ? .systemRed : .white)
     }
 
     // Та же марка прямо в текущий контекст.

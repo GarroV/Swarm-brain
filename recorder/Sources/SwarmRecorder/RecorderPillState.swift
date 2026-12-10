@@ -95,6 +95,7 @@ final class TaskBadgeMarkView: NSImageView {
     }
     func setBeacon(recording: Bool) {
         beaconRecording = recording
+        image = RoyArt.markImage(size: image?.size.width ?? max(32, bounds.width), recording: recording)
         wantsLayer = true
         guard let layer else { return }
         layer.shadowColor = (recording ? NSColor.systemRed : RoyArt.amber).cgColor
