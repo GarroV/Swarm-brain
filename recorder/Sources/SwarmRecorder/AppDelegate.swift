@@ -1048,7 +1048,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // Кнопка «Записать» в виджете — маршрутизируем по текущему контексту.
     // `source` — только для журнала: иначе клики «Подключиться», «Записать» и меню неразличимы (#506).
-    @objc private func widgetRecord() { widgetRecord(source: "баннер «Записать»") }
+    @objc private func widgetRecord() { widgetRecord(source: "кнопка записи виджета") }
     private func widgetRecord(source: String) {
         if pendingMeeting != nil || callActive { acceptPrompt(source: source) }
         else { recordManually(source: source) }
@@ -1058,13 +1058,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // Свёрнуто = вертикальная пилюля рекордера (widget.recRow); развёрнуто = блокнот (LiveNotesPanel).
     // Показываем строго одно из них. Оба рендера проверены по отдельности — без хрупкого морфа.
     private var notesExpanded = false
-    private func expandNotes() {          // клик по марке на пилюле → развернуть блокнот
+    private func expandNotes() {          // стрелка на пилюле → развернуть блокнот
         guard isRecording else { return }
         notesExpanded = true
         widget.hide()
         Task { @MainActor in LiveNotesPanel.shared.expand() }
     }
-    private func collapseNotes() {        // клик по марке в блокноте → свернуть (блокнот уже скрылся сам)
+    private func collapseNotes() {        // стрелка в блокноте → свернуть (блокнот уже скрылся сам)
         notesExpanded = false
         widget.setExpandedSurface(.compact); rebuildMenu()
     }

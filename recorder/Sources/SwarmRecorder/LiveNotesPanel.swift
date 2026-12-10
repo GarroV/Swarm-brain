@@ -3,8 +3,8 @@ import RecorderKit
 
 /// Единое окно рекордера «Рой · заметки» (Granola-режим, Фаза 3).
 /// Один морф-объект: компактная пилюля-шапка (контролы) ⇄ развёрнутый блокнот (шапка + пометки).
-/// Шапка всегда: марка(toggle) · REC+таймер · полоски уровня (я/собеседники) · ✕ стоп.
-/// На старте записи открыт развёрнутым; клик по марке — морф высоты. meetingId появляется на
+/// Шапка: REC+таймер · полоски уровня (я/собеседники) · ✕ стоп; стрелка сворачивания снизу слева.
+/// На старте записи открыт развёрнутым; стрелка возвращает пилюлю. meetingId появляется на
 /// стопе (claim) → пометки копятся в буфер, на стопе flush() меняет токен на web-JWT и POST'ит.
 @MainActor
 final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
@@ -133,7 +133,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         onDidHide?()
     }
 
-    // Свернуть блокнот в пилюлю — по клику на марке ИЛИ когда пользователь ушёл в другую программу.
+    // Свернуть блокнот стрелкой или при уходе в другую программу.
     func collapse() {
         guard expanded else { return }
         expanded = false
@@ -211,7 +211,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         stop.target = self; stop.action = #selector(stopTapped)
         stop.setContentHuggingPriority(.required, for: .horizontal)
 
-        let header = NSStackView(views: [mark, recGroup, levels, stop])
+        let header = NSStackView(views: [recGroup, levels, stop])
         header.orientation = .horizontal; header.alignment = .centerY; header.spacing = 9
         header.translatesAutoresizingMaskIntoConstraints = false
 
@@ -302,7 +302,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         notesSection = section
 
         navigation.onSelect = { [weak self] page in if page == .board { self?.onOpenBoard?() } }
-        let outer = NSStackView(views: [header, navigation, section])
+        let outer = NSStackView(views: [header, navigation, section, mark])
         outer.orientation = .vertical; outer.alignment = .leading; outer.spacing = 8
         outer.edgeInsets = NSEdgeInsets(top: 13, left: 15, bottom: 12, right: 15)
         outer.translatesAutoresizingMaskIntoConstraints = false

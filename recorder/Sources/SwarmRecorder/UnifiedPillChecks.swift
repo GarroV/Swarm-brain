@@ -41,7 +41,7 @@ func runUnifiedPillChecks(keep: Bool) {
         // A second click while expanding must finish by returning to the compact bee.
         let toggle = descendants(board.panelForTests!.window.contentView!).compactMap { $0 as? NSButton }
             .first { $0.accessibilityIdentifier() == "pill.toggle" }!
-        check(toggle.image != nil && toggle.isEnabled, "expanded board retains the bee button")
+        check(toggle.image != nil && toggle.isEnabled, "expanded board retains the collapse arrow")
         toggle.performClick(nil)
         var singleSurfaceThroughout = true
         for _ in 0..<65 {
@@ -49,13 +49,13 @@ func runUnifiedPillChecks(keep: Bool) {
             try? await Task.sleep(for: .milliseconds(10))
         }
         check(singleSurfaceThroughout, "single surface throughout rapid collapse")
-        check(compact.isVisible && board.panelForTests?.isVisible == false, "rapid second bee click collapses")
-        widget.openBoardAction(); await settle(); oneWindow("expanded via bee")
+        check(compact.isVisible && board.panelForTests?.isVisible == false, "arrow collapses during expansion")
+        widget.openBoardAction(); await settle(); oneWindow("expanded board")
         capture("expanded-toggle")
-        toggle.performClick(nil); await settle(); oneWindow("collapsed via bee")
-        check(compact.isVisible, "expanded bee restores compact bee without using a cross")
+        toggle.performClick(nil); await settle(); oneWindow("collapsed via arrow")
+        check(compact.isVisible, "collapse arrow restores the compact recording control")
         widget.openBoardAction(); await settle()
-        check(board.panelForTests?.isVisible == true, "compact bee reopens after collapse")
+        check(board.panelForTests?.isVisible == true, "board reopens after collapse")
         toggle.performClick(nil); await settle()
         var cancelledAdmission = 0
         widget.showAdmissionWaiting(id: "synthetic", title: "Waiting for admission", body: "Waiting in browser",

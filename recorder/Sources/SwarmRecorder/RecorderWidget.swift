@@ -41,7 +41,7 @@ final class RecorderWidget {
     var onMissedDismiss: ((String) -> Void)?
     // ✕ на капсуле «в обработке» — убрать индикатор с экрана (обработка продолжится в фоне).
     var onProcessingDismiss: (() -> Void)?
-    // Клик по марке «Рой» во время записи — свернуть/развернуть панель заметок (Granola-режим).
+    // Стрелка внизу пилюли раскрывает блокнот; марка управляет записью.
     var onToggleNotes: (() -> Void)?
     // Встречу пишет бот (решение владельца 07.10.2026): «Продолжить» запись рекордером или «Остановить».
     var onBotKeep: (() -> Void)?
@@ -79,7 +79,6 @@ final class RecorderWidget {
         micIndicator.contentTintColor = audioSystemUnavailable ? .systemOrange : .systemRed
         micIndicator.toolTip = audioSystemUnavailable ? warning : nil
     }
-    private let stopBtn = NSButton()
     private let recRow = NSStackView()
     private let micRow = NSStackView()  // микрофон + уровень (горизонтально, внутри вертикального recRow)
     // Живые индикаторы уровня: две тонкие полосы (трек + заполнение).
@@ -382,7 +381,7 @@ final class RecorderWidget {
     }
 
     // ── Построение ───────────────────────────────────────────────────────────────
-    private func ensurePanel() {
+    func ensurePanel() {
         if panel != nil { return }
         let p = WidgetPanel(contentRect: NSRect(origin: .zero, size: Self.pillSize),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -404,11 +403,7 @@ final class RecorderWidget {
         configMark(recMark)
         configMark(procMark)
         sharedPill.configure(rec: recMark, processing: procMark)
-        sharedPill.mark.onClick = { [weak self] in self?.openBoardAction() }
-        procMark.onClick = { [weak self] in self?.openBoardAction() }
-        // Клик по марке «Рой» во время записи → свернуть/развернуть панель заметок.
-        recMark.onClick = { [weak self] in self?.toggleNotesAction() }
-        recMark.toolTip = "Заметки встречи (свернуть/развернуть)"
+        configurePillActions(in: card, processingMark: procMark)
 
         refreshAudioHealth()
         micIndicator.wantsLayer = true
@@ -416,7 +411,6 @@ final class RecorderWidget {
 
         configLevelBar()
 
-        iconButton(stopBtn, symbol: "xmark", color: NSColor(white: 1, alpha: 0.65), action: #selector(stopAction))
 
         // Две полосы уровня стопкой: mic (я) сверху, system (собеседники) снизу.
         levelColumn.orientation = .vertical
@@ -424,7 +418,7 @@ final class RecorderWidget {
         levelColumn.alignment = .leading
         levelColumn.setViews([levelTrack, sysLevelTrack], in: .top)
 
-        // Вертикальная капсула: ✕ сверху → 🎙 микрофон + 2 полосы уровня посередине → «Рой» снизу.
+        // Уровни записи, активная марка и отдельная стрелка раскрытия снизу слева.
         micRow.orientation = .horizontal
         micRow.spacing = 6
         micRow.alignment = .centerY
@@ -433,7 +427,7 @@ final class RecorderWidget {
         recRow.orientation = .vertical
         recRow.spacing = 10
         recRow.alignment = .centerX
-        recRow.setViews([stopBtn, micRow, recMark], in: .top)
+        recRow.setViews([micRow, recMark], in: .top)
 
         buildBanner()
 
@@ -461,7 +455,7 @@ final class RecorderWidget {
             card.addSubview(row)
             NSLayoutConstraint.activate([
                 row.centerXAnchor.constraint(equalTo: card.centerXAnchor),
-                row.centerYAnchor.constraint(equalTo: card.centerYAnchor)
+                row.centerYAnchor.constraint(equalTo: card.centerYAnchor, constant: -14)
             ])
         }
         // Баннер — текстовый блок, он читается слева направо: центрировать его нельзя,
@@ -602,8 +596,8 @@ final class RecorderWidget {
     }
 
     private func configMark(_ v: NSImageView) {
-        v.image = RoyArt.markImage(size: 24)
-        sizeIcon(v, 24)
+        v.image = RoyArt.markImage(size: 40)
+        sizeIcon(v, 40)
     }
 
     // Две тонкие полосы уровня в айдентике «Роя»: mic (янтарь, «я») и system (светлый янтарь, «собеседники»).
@@ -652,6 +646,7 @@ final class RecorderWidget {
         guard let p = panel, let screen = NSScreen.main else { return }
         guard sharedPill.surface == .compact else { p.orderOut(nil); stopLevelMeter(); return }
         sharedPill.row.isHidden = sharedPill.mode != .board
+        sharedPill.expandButton?.isHidden = sharedPill.mode == .prompt
         if sharedPill.mode == .recording { startLevelMeter() }
         applyReminderStyle(reminderStyle && !bannerRow.isHidden)
         let size = currentSize()
@@ -693,8 +688,11 @@ final class RecorderWidget {
 
     /// Размер под текущее состояние: баннер — по своему контенту, остальное — узкая капсула.
     func currentSize() -> CGSize {   // не private: SelfTestProbe снимает кадр в целевом размере
-        if !sharedPill.row.isHidden { return CGSize(width: 44, height: 44) }
-        guard !bannerRow.isHidden else { return Self.pillSize }
+        if !sharedPill.row.isHidden { return CGSize(width: 56, height: 72) }
+        guard !bannerRow.isHidden else {
+            let fit = (sharedPill.mode == .processing ? procRow : recRow).fittingSize
+            return CGSize(width: max(Self.pillSize.width, fit.width), height: fit.height + 32)
+        }
         let fit = bannerRow.fittingSize
         return CGSize(width: max(Self.bannerMinSize.width, fit.width + 20),
                       height: max(Self.bannerMinSize.height, fit.height + 20))

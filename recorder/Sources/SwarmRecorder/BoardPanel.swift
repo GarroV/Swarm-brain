@@ -94,6 +94,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
     var onOpenNotes: (() -> Void)?
     let recordingNav = RecordingNavigation(selected: .board)
     private var recordingActive = false
+    private var expandsLeft = true
     var onMeetingsToggle: ((Bool) -> Void)?
     var onUndo: (() -> Void)?
     var onClose: (() -> Void)?
@@ -214,7 +215,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         for v in [messageRow, voiceWrap, toastWrap, formWrap, callWrap] { v.isHidden = true }
         let divider = boardDivider(vertical: false)
         viewport = BoardViewport(content: boardStack(.vertical, views: [messageRow, callWrap, voiceWrap, toastWrap, formWrap, body]))
-        for v in [headerBar!, recordingNav, divider, viewport!] { root.addArrangedSubview(v) }
+        for v in [headerBar!, recordingNav, divider, viewport!, pillCollapseFooter(collapseButton)] { root.addArrangedSubview(v) }
         arrange(.notesUnderTasks)
         guard let content = window.contentView else { return }
         content.addSubview(root)
@@ -264,9 +265,8 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         let appearing = !window.isVisible
         window.isMovableByWindowBackground = anchor?() == nil   // у значка доска стоит, двигают значок
         if appearing, let pill = anchor?() {
-            headerRow.removeArrangedSubview(collapseButton); collapseButton.removeFromSuperview()
             let vf = NSScreen.screens.first(where: { $0.frame.intersects(pill) })?.visibleFrame ?? pill
-            headerRow.insertArrangedSubview(collapseButton, at: growsLeft(pill, vf) ? headerRow.arrangedSubviews.count : 0)
+            expandsLeft = pill.midX > vf.midX
             morphIn(from: pill)
         }
         if makeKey {
@@ -303,7 +303,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
                        y: min(max(y, vf.minY), max(vf.minY, vf.maxY - size.height)))
     }
 
-    private func growsLeft(_ pill: NSRect, _ vf: NSRect) -> Bool { window.isVisible ? headerRow.arrangedSubviews.last === collapseButton : pill.midX > vf.midX }
+    private func growsLeft(_ pill: NSRect, _ vf: NSRect) -> Bool { window.isVisible ? expandsLeft : pill.midX > vf.midX }
 
     private func lockContent(width: CGFloat, toLeftEdge: Bool) {
         rootWidthLock?.isActive = false
@@ -417,7 +417,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
                                 target: self, action: #selector(callChangeTapped))
         callChange.isHidden = true
         headerRow = boardStack(.horizontal, spacing: 8,
-                                   views: [titleStack, spacer, callChange, gearButton, collapseButton])
+                                   views: [titleStack, spacer, callChange, gearButton])
         headerRow.setCustomSpacing(4, after: gearButton)
         headerBar = boardStack(.vertical, insets: NSEdgeInsets(top: 8, left: 8, bottom: 8, right: 8), views: [headerRow])
         titleStack.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)

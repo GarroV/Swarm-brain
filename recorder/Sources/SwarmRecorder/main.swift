@@ -385,6 +385,8 @@ if CommandLine.arguments.contains("--meet-native-host") {
     runBoardLayoutChecks()
 } else if CommandLine.arguments.contains("--selftest-pill-drag") {
     runPillDragChecks()
+} else if CommandLine.arguments.contains("--selftest-widget-controls") {
+    MainActor.assumeIsolated { runWidgetControlChecks() }
 } else if CommandLine.arguments.contains("--selftest-unified-pill") {
     runUnifiedPillChecks(keep: CommandLine.arguments.contains("--keep"))
 } else if CommandLine.arguments.contains("--selftest-token-recovery-check") {
