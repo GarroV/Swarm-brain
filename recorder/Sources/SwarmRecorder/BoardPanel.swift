@@ -99,6 +99,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
     var onUndo: (() -> Void)?
     var onClose: (() -> Void)?
     var onToggleRecording: ((Bool) -> Void)?
+    var onShowGuide: (() -> Void)?
     var onEscape: (() -> Bool)?
     // — страна созвона —
     var onCallYes: (() -> Void)?
@@ -418,7 +419,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
                                 target: self, action: #selector(callChangeTapped))
         callChange.isHidden = true
         let headerRow = boardStack(.horizontal, spacing: 8,
-                                   views: [recordMark, titleStack, spacer, callChange, gearButton])
+                                   views: [titleStack, spacer, callChange, gearButton, recordMark])
         headerBar = boardStack(.vertical, insets: NSEdgeInsets(top: 8, left: 8, bottom: 8, right: 8), views: [headerRow])
         titleStack.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     }
@@ -895,13 +896,10 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         onFormSubmit?(title, formDescription.stringValue, country, BoardDay.ymd(formDue.dateValue))
     }
 
+    var guideAnchors: [NSView] { [tasksHeader, notepad.view, meetingsCol.isHidden ? gearButton : meetingsHeader] }
     @objc private func gearTapped() {
-        let menu = NSMenu()
-        let item = NSMenuItem(title: BoardL10n.text("settings.meetings", lang: lang), action: #selector(meetingsToggled), keyEquivalent: "")
-        item.target = self
-        item.state = (state?.showMeetings ?? true) ? .on : .off
-        menu.addItem(item)
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: gearButton.bounds.height + 2), in: gearButton)
+        BoardSettingsMenu.show(in: gearButton, lang: lang, meetings: state?.showMeetings ?? true,
+            onMeetings: { [weak self] in self?.meetingsToggled() }, onGuide: { [weak self] in self?.onShowGuide?() })
     }
 
     @objc private func meetingsToggled() { onMeetingsToggle?(!(state?.showMeetings ?? true)) }

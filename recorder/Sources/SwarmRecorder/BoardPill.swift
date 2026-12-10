@@ -20,5 +20,7 @@ final class BoardPill {
     func show() { widget.setBoardEnabled(true) }
     func hide() { widget.setBoardEnabled(false) }
     func setExpanded(_ expanded: Bool) { widget.setExpandedSurface(expanded ? .board : .compact) }
+    var guideAnchors: [NSView] { [widget.sharedPill.mark, widget.sharedPill.expandButton].compactMap { $0 } }
+    var canShowGuide: Bool { widget.sharedPill.mode == .board }
     func toggleRecording(recording: Bool) { widget.toggleRecordingFromPill(recording: recording) }
 }

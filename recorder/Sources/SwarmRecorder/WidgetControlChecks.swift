@@ -5,6 +5,9 @@ import RecorderKit
 @MainActor func runWidgetControlChecks() {
     let app = NSApplication.shared
     app.setActivationPolicy(.prohibited)
+    let confirmation = RecordingStartPrompt.shared
+    confirmation.presentsPopover = false
+    defer { confirmation.cancel(); confirmation.presentsPopover = true }
     let widget = RecorderWidget()
     widget.ensurePanel()
     var starts = 0, stops = 0, boards = 0, notes = 0, checks = 0
@@ -26,6 +29,10 @@ import RecorderKit
         mark.trackPointer(down, nextEvent: { defer { next = nil }; return next })
     }
     pointer(widget.sharedPill.mark)
+    check(starts == 0 && confirmation.hasPending, "first bee click only offers recording confirmation")
+    confirmation.cancel(); confirmation.confirmStart()
+    check(starts == 0, "cancelling confirmation never starts recording")
+    pointer(widget.sharedPill.mark); confirmation.confirmStart(); confirmation.confirmStart()
     check(starts == 1 && stops == 0 && boards == 0, "idle bee starts recording without opening the board")
     pointer(widget.recMark)
     check(stops == 1 && notes == 0, "recording bee stops instead of expanding notes")
@@ -40,6 +47,17 @@ import RecorderKit
     check(notes == 1 && stops == 1, "recording arrow opens notes without stopping")
     check(widget.sharedPill.mark.accessibilityIdentifier() == "pill.record.start" &&
           widget.recMark.accessibilityIdentifier() == "pill.record.stop", "recording actions have distinct accessibility labels")
+    widget.sharedPill.mark.setHovered(true)
+    widget.recMark.setHovered(true)
+    let disclosure = widget.sharedPill.expandButton!
+    disclosure.setHovered(true)
+    check(widget.sharedPill.mark.layer?.shadowOpacity == 1 && disclosure.hovered,
+          "hover highlights both the bee and disclosure")
+    check(widget.recMark.layer?.shadowColor == NSColor.systemRed.cgColor && starts == 1 && stops == 1,
+          "hover preserves recording red and never starts or stops recording")
+    widget.sharedPill.mark.setHovered(false); widget.recMark.setHovered(false); disclosure.setHovered(false)
+    check(CATransform3DIsIdentity(widget.sharedPill.mark.layer!.transform) && CATransform3DIsIdentity(disclosure.layer!.transform),
+          "leaving the controls restores their original geometry")
     let idlePulse = widget.sharedPill.mark.layer?.animation(forKey: "bee.pulse") as? CABasicAnimation
     let recordingPulse = widget.recMark.layer?.animation(forKey: "bee.pulse") as? CABasicAnimation
     if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -94,16 +112,22 @@ import RecorderKit
     noteFold.performClick(nil)
     check(collapsed == 2 && stops == 1, "notepad arrow collapses without stopping recording")
     let boardBee = descendants(board.window.contentView!).compactMap { $0 as? TaskBadgeMarkView }.first!
+    check((boardBee.superview as? NSStackView)?.arrangedSubviews.last === boardBee,
+          "expanded board keeps the bee at the upper right")
     let adapter = BoardPill(widget: widget)
     board.onToggleRecording = { adapter.toggleRecording(recording: $0) }
     widget.sharedPill.mode = .board
     _ = boardBee.accessibilityPerformPress()
+    check(starts == 1 && confirmation.hasPending, "expanded bee also requires confirmation")
+    confirmation.confirmStart()
     check(starts == 2, "expanded board retains a bee that starts recording")
     board.setRecordingActive(true); widget.sharedPill.mode = .prompt
     _ = boardBee.accessibilityPerformPress()
     check(stops == 2 && boardBee.accessibilityIdentifier() == "pill.record.stop",
           "expanded board bee stops recording even while the compact widget shows a prompt")
     let notesBee = descendants(liveNotes.noticeHostForTests.window!.contentView!).compactMap { $0 as? TaskBadgeMarkView }.first!
+    check((notesBee.superview as? NSStackView)?.arrangedSubviews.last === notesBee,
+          "recording notepad keeps the bee at the upper right")
     _ = notesBee.accessibilityPerformPress()
     check(stops == 3 && notesBee.layer?.shadowColor == NSColor.systemRed.cgColor,
           "recording notepad retains its red recording bee")

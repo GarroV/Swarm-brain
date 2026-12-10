@@ -46,6 +46,25 @@ final class RecorderPillState {
 /// One badge renderer is used by the idle, recording and processing states of the same pill.
 final class TaskBadgeMarkView: NSImageView {
     var onClick: (() -> Void)?
+    var tutorialAction: (() -> Void)?
+    private var hoverTracking: NSTrackingArea?
+    private var hovered = false
+    private var beaconRecording = false
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let hoverTracking { removeTrackingArea(hoverTracking) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil)
+        addTrackingArea(area); hoverTracking = area
+    }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+    override func mouseEntered(with event: NSEvent) { setHovered(true) }
+    override func mouseExited(with event: NSEvent) { setHovered(false) }
+    func setHovered(_ value: Bool) {
+        hovered = value
+        WidgetHover.apply(to: self, hovered: value, scale: 1.06)
+        layer?.shadowOpacity = value ? 1 : (beaconRecording ? 0.8 : 0.45)
+        layer?.shadowRadius = value ? 7 : (beaconRecording ? 5 : 3)
+    }
     weak var disclosureControl: PillToggleButton?
     override func hitTest(_ point: NSPoint) -> NSView? {
         if let arrow = disclosureControl, let parent = superview, let card = arrow.superview,
@@ -75,12 +94,13 @@ final class TaskBadgeMarkView: NSImageView {
         if animate { setBeacon(recording: recording) }
     }
     func setBeacon(recording: Bool) {
+        beaconRecording = recording
         wantsLayer = true
         guard let layer else { return }
         layer.shadowColor = (recording ? NSColor.systemRed : RoyArt.amber).cgColor
-        layer.shadowRadius = recording ? 5 : 3
+        layer.shadowRadius = hovered ? 7 : (recording ? 5 : 3)
         layer.shadowOffset = .zero
-        layer.shadowOpacity = recording ? 0.8 : 0.45
+        layer.shadowOpacity = hovered ? 1 : (recording ? 0.8 : 0.45)
         layer.removeAnimation(forKey: "bee.pulse")
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         let pulse = CABasicAnimation(keyPath: "opacity")
@@ -90,15 +110,22 @@ final class TaskBadgeMarkView: NSImageView {
         layer.add(pulse, forKey: "bee.pulse")
     }
     override func accessibilityPerformPress() -> Bool {
-        guard let onClick else { return false }
-        onClick(); return true
+        activate()
+    }
+    @discardableResult private func activate() -> Bool {
+        if let tutorialAction { tutorialAction(); return true }
+        guard onClick != nil else { return false }
+        if accessibilityIdentifier() == "pill.record.start" {
+            RecordingStartPrompt.shared.request(from: self) { [weak self] in self?.onClick?() }
+        } else { onClick?() }
+        return true
     }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) {
         trackPointer(event)
     }
     func trackPointer(_ event: NSEvent, nextEvent: (() -> NSEvent?)? = nil) {
-        PillPointer.track(event, in: self, click: { self.onClick?() }, moved: onDrag, nextEvent: nextEvent)
+        PillPointer.track(event, in: self, click: { self.activate() }, moved: onDrag, nextEvent: nextEvent)
     }
     var count = 0 { didSet { needsDisplay = true } }
     override func draw(_ dirtyRect: NSRect) {

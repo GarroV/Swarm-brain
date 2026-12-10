@@ -208,7 +208,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         let bee = TaskBadgeMarkView.recordingButton(recording: true) { [weak self] in self?.stopTapped() }
         bee.onDrag = { [weak self] in self?.onMoveAnchor?($0) }
 
-        let header = NSStackView(views: [bee, recGroup, levels])
+        let header = NSStackView(views: [recGroup, levels, bee])
         header.orientation = .horizontal; header.alignment = .centerY; header.spacing = 9
         header.translatesAutoresizingMaskIntoConstraints = false
 

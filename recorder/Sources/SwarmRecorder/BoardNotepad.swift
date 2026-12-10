@@ -24,6 +24,7 @@ final class BoardNotepad: NSObject, NoteLineHost, NoteTableHost {
     var lang: String { didSet { guard lang != oldValue else { return }; relabel(); rebuild(focus: nil) } }
     /// «→ В задачу»: заголовок будущей задачи.
     var onToTask: ((String) -> Void)?
+    var isTutorialActive = false
 
     let view: NSView
 
@@ -465,6 +466,7 @@ final class BoardNotepad: NSObject, NoteLineHost, NoteTableHost {
     /// Раз в минуту: подпись даты правки пересчитывается; пересборка строк сняла бы курсор, поэтому, пока человек печатает в
     /// блокноте, уборка ждёт следующей минуты.
     private func sweepTick() {
+        guard !isTutorialActive else { return }
         updateStamp()   // «Сегодня в 19:27» после полуночи должно стать «вчера»
         if let editor = view.window?.firstResponder as? NSView, editor.isDescendant(of: view) { return }
         if sweepIfDue() { rebuild(focus: nil) }
