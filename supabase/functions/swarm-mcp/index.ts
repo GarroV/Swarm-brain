@@ -47,6 +47,7 @@ import { wrapUntrusted } from "./untrusted.ts";
 import { CONFIRM_SECRET_ENV, confirmationChallenge, decideConfirmation, withConfirmationArgument } from "./confirm.ts";
 import { type JournalOutcome, recordToolCall } from "./journal.ts";
 import { checkTokenRow, TOKEN_MISSING_MESSAGE, type TokenRow } from "./token-state.ts";
+import { CONNECTION_HELP_TOOL, connectionHelp, connectionHelpResult } from "./connection-help.ts";
 import { oauthConfig, resolveOAuthAccessToken } from "../_shared/mcp-oauth/index.ts";
 import { oauthUnauthorized } from "./http-auth.ts";
 import { sha256 } from "../_shared/mcp-oauth/rules.ts";
@@ -995,9 +996,8 @@ Deno.serve(async (req: Request) => {
   }
 
   if (method === "tools/list") {
-    // Токен есть, но протух или отозван: хендшейк жив, инструментов нет — отказ с причиной
-    // придёт на tools/call (рушить хендшейк нельзя, коннектор отвалился бы молча).
-    if (tokenError) return ok(id, { tools: [] });
+    // Keep the static-token handshake alive and make the recovery reason discoverable.
+    if (tokenError) return ok(id, { tools: [connectionHelp(tokenError)] });
     // Личность — из токена: схемы не должны просить агента передавать её самому (issue #502).
     const reports = verifiedTelegramId !== null && await reportCaller(verifiedTelegramId).catch(() => null);
     return ok(id, {
@@ -1009,9 +1009,9 @@ Deno.serve(async (req: Request) => {
 
   if (method === "tools/call") {
     // ── Точка контроля доступа (перенесена сюда с хендшейка) ──────────────────
-    // Неверный/протухший токен → внятная ошибка, а не молчаливый отвал коннектора.
-    // Нет токена или нет воркспейса → отказ (fail-closed, см. auth.ts).
+    // Product tools still require verified identity and workspace (auth.ts).
     const name = (params?.name as string) ?? "";
+    if (tokenError && name === CONNECTION_HELP_TOOL) return ok(id, connectionHelpResult(tokenError));
     const auth = authorizeToolCall({
       toolName: name,
       verifiedTelegramId,

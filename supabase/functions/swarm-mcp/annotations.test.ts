@@ -1,11 +1,13 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { annotationsFor, TOOL_CLASSES, withAnnotations } from "./annotations.ts";
 import { negotiateProtocolVersion, SERVER_INSTRUCTIONS } from "./protocol.ts";
+import { connectionHelp } from "./connection-help.ts";
 
 // tool-definitions.ts тянет модули с клиентом базы, которому нужны переменные окружения при импорте.
 Deno.env.set("SUPABASE_URL", Deno.env.get("SUPABASE_URL") ?? "http://localhost:54321");
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "test-key");
-const { TOOLS } = await import("./tool-definitions.ts");
+const { TOOLS: regularTools } = await import("./tool-definitions.ts");
+const TOOLS = [...regularTools, connectionHelp("Synthetic token error")];
 
 Deno.test("every tool in tools/list is classified (a new tool cannot ship unclassified)", () => {
   const missing = TOOLS.map((t) => t.name).filter((n) => !annotationsFor(n));
