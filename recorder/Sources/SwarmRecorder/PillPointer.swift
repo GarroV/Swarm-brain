@@ -11,11 +11,12 @@ enum PillPointer {
         let read = nextEvent ?? { window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) }
         while let next = read() {
             let point = window.convertPoint(toScreen: next.locationInWindow)
-            if let position = drag.windowOrigin(at: point) { window.setFrameOrigin(position) }
+            if let position = drag.windowOrigin(at: point) {
+                if let moved { moved(CGSize(width: position.x - window.frame.minX, height: position.y - window.frame.minY)) }
+                else { window.setFrameOrigin(position) }
+            }
             if next.type == .leftMouseUp { break }
         }
-        if drag.isDragging {
-            moved?(CGSize(width: window.frame.minX - origin.x, height: window.frame.minY - origin.y))
-        } else { click() }
+        if !drag.isDragging { click() }
     }
 }

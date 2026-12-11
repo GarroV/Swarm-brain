@@ -10,6 +10,8 @@ import RecorderKit
     defer { confirmation.cancel(); confirmation.presentsPopover = true }
     let widget = RecorderWidget()
     widget.ensurePanel()
+    widget.surfaceHost?.presentsWindow = false
+    widget.surfaceHost?.animationsEnabled = false
     var starts = 0, stops = 0, boards = 0, notes = 0, checks = 0
     widget.onRecord = { starts += 1 }
     widget.onStop = { stops += 1 }
@@ -43,6 +45,7 @@ import RecorderKit
     widget.sharedPill.expandButton!.performClick(nil)
     check(boards == 1 && starts == 1, "idle arrow opens the board without recording")
     widget.sharedPill.mode = .recording
+    widget.sharedPill.recordingActive = true
     widget.sharedPill.expandButton!.performClick(nil)
     check(notes == 1 && stops == 1, "recording arrow opens notes without stopping")
     check(widget.sharedPill.mark.accessibilityIdentifier() == "pill.record.start" &&
@@ -63,9 +66,9 @@ import RecorderKit
     if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
         check(idlePulse == nil && recordingPulse == nil, "reduced motion keeps steady state indicators")
     } else {
-        check(idlePulse?.duration == 1.5 && recordingPulse == nil,
-              "the bee pulses while idle and stays steadily lit while recording")
-        check((idlePulse?.toValue as? Double) == 0.58,
+        check(idlePulse?.duration == 2.1 && recordingPulse?.duration == 2.1,
+              "the bee pulses slowly while idle and recording")
+        check((idlePulse?.toValue as? Double) == 0.62,
               "the idle bee has a visible gentle pulse")
     }
     check(widget.recMark.layer?.shadowColor == NSColor.systemRed.cgColor,
@@ -91,7 +94,8 @@ import RecorderKit
     let arrowPulse = disclosure.layer?.animation(forKey: "arrow.pulse") as? CABasicAnimation
     check(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? arrowPulse == nil : arrowPulse?.duration == 1.5,
           "the corner arrow has its own idle beacon")
-    let content = widget.panel!.contentView!
+    widget.surfaceHost?.refreshBadge()
+    let content = widget.sharedPill.row.superview!
     content.subviews.forEach { $0.isHidden = true }
     widget.sharedPill.row.isHidden = false
     widget.sharedPill.expandButton!.isHidden = false
@@ -138,6 +142,7 @@ import RecorderKit
     let adapter = BoardPill(widget: widget)
     board.onToggleRecording = { adapter.toggleRecording(recording: $0) }
     widget.sharedPill.mode = .board
+    widget.sharedPill.recordingActive = false
     _ = boardBee.accessibilityPerformPress()
     check(starts == 1 && confirmation.hasPending, "expanded bee also requires confirmation")
     confirmation.confirmStart()
@@ -158,6 +163,7 @@ import RecorderKit
         check(widget.sharedPill.meterControls?.isHidden == (mode != .recording), "audio levels appear only during recording")
         check(widget.sharedPill.processingControls?.isHidden == (mode != .processing), "processing controls use their own footer")
     }
+    runRecorderSurfaceChecks(widget: widget)
     check(app.windows.allSatisfy { !$0.isVisible }, "checks did not show any windows")
     print("WIDGET PASS \(checks) checks")
 }

@@ -11,6 +11,10 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     static let shared = LiveNotesPanel()
     private override init() { super.init() }
 
+    weak var surfaceHost: RecorderSurfaceHost?
+    private var surfaceContent: NSView?
+    private var recordBee: TaskBadgeMarkView?
+    private var headerRow: NSStackView?
     private var panel: NSPanel?
     private var notesSection: NSView?          // сворачиваемая часть (divider+sub+notes+input+footer)
     private var notesStack: NSStackView?
@@ -103,6 +107,13 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         panel.setFrame(PillDrag.movedAnchor(frame, by: .zero, in: vf), display: true)
         startTimers()
         expanded = true
+        if let host = surfaceHost, let content = surfaceContent {
+            panel.contentView = nil
+            host.showRecordingContent(content, bee: recordBee, header: headerRow,
+                size: NSSize(width: Self.panelWidth, height: h), makeKey: presentsWindow, delegate: self, focus: input,
+                collapse: { [weak self] in self?.collapse() })
+            return
+        }
         guard presentsWindow else { return }
         // При уходе в другое окно блокнот сворачивается, оставляя видимый индикатор записи.
         NSApp.activate(ignoringOtherApps: true)
@@ -128,7 +139,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     func hide() {
         expanded = false
         stopTimers()
-        panel?.orderOut(nil)
+        if surfaceHost?.page == .notes { surfaceHost?.collapse() } else { panel?.orderOut(nil) }
         RecorderNotices.shared.embed(in: nil)
         onDidHide?()
     }
@@ -138,12 +149,12 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         guard expanded else { return }
         expanded = false
         stopTimers()
-        panel?.orderOut(nil)
+        if surfaceHost?.page == .notes { surfaceHost?.collapse() } else { panel?.orderOut(nil) }
         onCollapse?()
     }
     @objc private func collapseToPill() { collapse() }
 
-    func windowDidResignKey(_ notification: Notification) { collapse() }
+    func windowDidResignKey(_ notification: Notification) { if surfaceHost?.isAnimating != true { collapse() } }
 
     // MARK: - сборка
 
@@ -208,7 +219,8 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         let bee = TaskBadgeMarkView.recordingButton(recording: true) { [weak self] in self?.stopTapped() }
         bee.onDrag = { [weak self] in self?.onMoveAnchor?($0) }
 
-        let header = NSStackView(views: [recGroup, levels, bee])
+        recordBee = bee
+        let header = NSStackView(views: [recGroup, levels, bee]); headerRow = header
         header.orientation = .horizontal; header.alignment = .centerY; header.spacing = 9
         header.translatesAutoresizingMaskIntoConstraints = false
 
@@ -301,7 +313,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         navigation.onSelect = { [weak self] page in if page == .board { self?.onOpenBoard?() } }
         let outer = NSStackView(views: [header, navigation, section, mark])
         outer.orientation = .vertical; outer.alignment = .leading; outer.spacing = 8
-        outer.edgeInsets = NSEdgeInsets(top: 13, left: 15, bottom: 12, right: 15)
+        outer.edgeInsets = NSEdgeInsets(top: 8, left: 8, bottom: 12, right: 8)
         outer.translatesAutoresizingMaskIntoConstraints = false
         vfx.addSubview(outer)
         let fw: [NSView] = [header, titleRow, divider, scroll, box, section]
@@ -310,9 +322,10 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
             outer.trailingAnchor.constraint(equalTo: vfx.trailingAnchor),
             outer.topAnchor.constraint(equalTo: vfx.topAnchor),
             outer.bottomAnchor.constraint(equalTo: vfx.bottomAnchor)
-        ] + fw.map { $0.widthAnchor.constraint(equalTo: outer.widthAnchor, constant: -32) })
+        ] + fw.map { $0.widthAnchor.constraint(equalTo: outer.widthAnchor, constant: -16) })
         scroll.setContentHuggingPriority(.defaultLow, for: .vertical)
 
+        surfaceContent = vfx
         p.contentView = vfx
         panel = p
     }
@@ -609,7 +622,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         let t = titleField?.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         editedTitle = t.isEmpty ? nil : t
     }
-    @objc private func commitTitle() { captureTitle(); panel?.makeFirstResponder(nil) }
+    @objc private func commitTitle() { captureTitle(); (surfaceContent?.window ?? panel)?.makeFirstResponder(nil) }
 
     @objc private func stopTapped() { onStop?() }
 
@@ -621,7 +634,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         buffer.append(Buffered(offset: offset, text: t))
         persistBuffer()   // на диск сразу — переживёт краш/зависание процесса
         appendNoteRow(offset: offset, text: t)
-        field.stringValue = ""; panel?.makeFirstResponder(field)
+        field.stringValue = ""; (surfaceContent?.window ?? panel)?.makeFirstResponder(field)
     }
 
     private func appendNoteRow(offset: Int, text: String) {

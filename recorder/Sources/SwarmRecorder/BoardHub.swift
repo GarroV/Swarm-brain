@@ -177,6 +177,7 @@ final class BoardHub: NSObject {
         if let panel { return panel }
         let p = BoardPanel(lang: lang, config: snapshot?.config ?? .defaults,
             notepadURL: previewDirectory?.appendingPathComponent("notepad.json") ?? BoardNotepad.defaultFileURL)
+        p.surfaceHost = pill.surface
         p.anchor = { [weak self] in self?.pill.frame }
         p.onMoveAnchor = { [weak self] in self?.pill.move(by: $0) }
         p.onClose = { [weak self] in self?.closePanel() }
@@ -237,6 +238,7 @@ final class BoardHub: NSObject {
     }
 
     private func openPanel(makeKey: Bool) {
+        closeGeneration += 1; closingPanel = false
         onWillOpen?()
         pill.setExpanded(true)
         let p = ensurePanel()

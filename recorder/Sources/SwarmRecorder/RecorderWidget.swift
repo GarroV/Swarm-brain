@@ -53,9 +53,11 @@ final class RecorderWidget {
     // Рисуется второй тонкой полосой — видно, что коллег пишем живьём. Опрашивается тем же таймером.
     var systemLevelProvider: (() -> Float)?
 
+    private(set) var surfaceHost: RecorderSurfaceHost?
+    private let bannerContainer = NSView()
     private(set) var panel: NSPanel?   // чтение — SelfTestProbe (самопроверки)
     /// Фактическая рамка окна для самопроверок положения.
-    var currentFrame: CGRect? { panel?.frame }
+    var currentFrame: CGRect? { surfaceHost?.compactFrame ?? panel?.frame }
     /// Дышит ли значок — для режима самопроверки: «анимируется или нет» по скриншоту не
     /// определить, а по флагу — определить.
     var isIdlePulsing: Bool { idlePulsing }
@@ -156,6 +158,7 @@ final class RecorderWidget {
     private let procRow = NSStackView()
 
     func showRecording(startedAt: Date) {
+        sharedPill.recordingActive = true
         sharedPill.mode = .recording
         endPrompt()
         ensurePanel()
@@ -310,6 +313,7 @@ final class RecorderWidget {
 
     // Запись отправлена и обрабатывается на сервере — крутилка (без текста, как и вся капсула).
     func showProcessing() {
+        sharedPill.recordingActive = false
         sharedPill.mode = .processing
         endPrompt()
         ensurePanel()
@@ -362,6 +366,7 @@ final class RecorderWidget {
     }
 
     func showBoardIfAvailable() {
+        sharedPill.recordingActive = false
         sharedPill.mode = .board
         guard sharedPill.enabled else { hide(); return }
         endPrompt(); ensurePanel(); hideChoice(); stopPulse(); stopLevelMeter()
@@ -465,21 +470,23 @@ final class RecorderWidget {
         // иначе при коротком названии слева зияет пустота, а название «плывёт».
         bannerRow.translatesAutoresizingMaskIntoConstraints = false
         bannerRow.edgeInsets = NSEdgeInsets(top: 10, left: 14, bottom: 10, right: 12)
-        card.addSubview(bannerRow)
+        bannerContainer.addSubview(bannerRow)
         NSLayoutConstraint.activate([
-            bannerRow.leadingAnchor.constraint(equalTo: card.leadingAnchor),
-            bannerRow.centerYAnchor.constraint(equalTo: card.centerYAnchor)
+            bannerRow.leadingAnchor.constraint(equalTo: bannerContainer.leadingAnchor),
+            bannerRow.centerYAnchor.constraint(equalTo: bannerContainer.centerYAnchor)
         ])
         // ✕ живёт в правом верхнем углу карточки, а не в стеке: в стеке он ездил за длиной
         // названия и при коротком прилипал к тексту.
         bannerClose.translatesAutoresizingMaskIntoConstraints = false
-        card.addSubview(bannerClose)
+        bannerContainer.addSubview(bannerClose)
         NSLayoutConstraint.activate([
-            bannerClose.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -12),
-            bannerClose.topAnchor.constraint(equalTo: card.topAnchor, constant: 12)
+            bannerClose.trailingAnchor.constraint(equalTo: bannerContainer.trailingAnchor, constant: -12),
+            bannerClose.topAnchor.constraint(equalTo: bannerContainer.topAnchor, constant: 12)
         ])
         p.contentView = card
         panel = p
+        surfaceHost = RecorderSurfaceHost(window: p, badge: card)
+        surfaceHost?.onPresentationChange = { [weak self] in self?.updateExpandedControls() }
         // Капсула таскается за фон (isMovableByWindowBackground). Место запоминаем ТОЛЬКО когда
         // человек отпустил мышь после настоящего перетаскивания (WidgetPanel); didMove не слушаем —
         // его шлёт и macOS при смене мониторов.
@@ -600,7 +607,7 @@ final class RecorderWidget {
 
     private func configMark(_ v: NSImageView) {
         v.image = RoyArt.markImage(size: 40)
-        sizeIcon(v, 40)
+        sizeIcon(v, 48)
     }
 
     // Две тонкие полосы уровня в айдентике «Роя»: mic (янтарь, «я») и system (светлый янтарь, «собеседники»).
@@ -644,48 +651,25 @@ final class RecorderWidget {
     }
 
     // Короткий переход между режимами не задерживает действие кнопок.
-    private static let morphDuration: TimeInterval = 0.22
     func present() {
-        guard let p = panel, let screen = NSScreen.main else { return }
-        guard sharedPill.surface == .compact else { p.orderOut(nil); stopLevelMeter(); return }
+        guard let p = panel, let screen = NSScreen.main, let host = surfaceHost else { return }
         sharedPill.updateCompactControls()
-        if sharedPill.mode == .recording { startLevelMeter() }
-        applyReminderStyle(reminderStyle && !bannerRow.isHidden)
-        let size = currentSize()
-        if prompt.isActive {
-            p.setFrame(NSRect(origin: WidgetPlacement.notificationOrigin(size: size, in: screen.visibleFrame),
-                              size: size), display: true)
-        } else if !p.isVisible {
-            // Куда перетащили — там и появляется; кто не таскал — по дефолту WidgetPlacement.
-            let origin = WidgetPlacement.origin(savedInset: Self.savedInset(), size: size,
-                                                in: screen.visibleFrame)
-            p.setFrame(NSRect(origin: origin, size: size), display: true)
-        } else if p.frame.size != size {
-            // Смена режима (баннер встречи ↔ капсула записи): окно ОДНО и то же, поэтому
-            // не прыгаем на новую позицию, а плавно меняем ширину/высоту от правого-верхнего
-            // угла — уведомление буквально вытекает из капсулы (просьба владельца 03.09.2026).
-            let target = NSRect(origin: WidgetPlacement.morphOrigin(from: p.frame, to: size, in: screen.visibleFrame),
-                                size: size)
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = Self.morphDuration
-                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                p.animator().setFrame(target, display: true)
-            }
-            // Содержимое нового режима проявляем, а не подменяем мгновенно: иначе текст
-            // баннера возникает раньше, чем окно под него доехало.
-            fadeInContent()
+        recRow.isHidden = true; procRow.isHidden = true
+        if sharedPill.recordingActive { startLevelMeter() }
+        if !p.isVisible {
+            host.position(NSRect(origin: WidgetPlacement.origin(savedInset: Self.savedInset(), size: CGSize(width: 64, height: 64),
+                                                                 in: screen.visibleFrame), size: CGSize(width: 64, height: 64)))
         }
-        p.orderFrontRegardless()
+        if !bannerRow.isHidden { host.showOffer(bannerContainer, size: currentSize()) }
+        else { host.clearOffer() }
+        host.refreshBadge()
+        if host.presentsWindow { p.orderFrontRegardless() }
         if p.isVisible { prompt.didPresent() }
     }
 
-    private func fadeInContent() {
-        guard let content = panel?.contentView else { return }
-        content.alphaValue = 0.35
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = Self.morphDuration / 2
-            content.animator().alphaValue = 1
-        }
+    func prepareRecordingTransition() {
+        endPrompt(); hideChoice(); bannerRow.isHidden = true; bannerClose.isHidden = true
+        surfaceHost?.clearOffer(); surfaceHost?.refreshBadge()
     }
 
     /// Размер под текущее состояние: баннер — по своему контенту, остальное — квадратный виджет.
@@ -704,9 +688,9 @@ final class RecorderWidget {
 
     // Вызывается только после перетаскивания мышкой (WidgetPanel.onDragEnd).
     func rememberPlace(allowHidden: Bool = false) {
-        guard !prompt.isActive, let p = panel, (allowHidden || p.isVisible),
+        guard surfaceHost?.presentsWindow != false, !prompt.isActive, let p = panel, (allowHidden || p.isVisible),
               let screen = p.screen ?? NSScreen.main else { return }
-        let inset = WidgetPlacement.inset(of: p.frame, in: screen.visibleFrame)
+        let inset = WidgetPlacement.inset(of: surfaceHost?.compactFrame ?? p.frame, in: screen.visibleFrame)
         UserDefaults.standard.set(inset.stored, forKey: Self.insetKey)
         Diagnostics.shared.log("WIDGET moved by drag → right=\(Int(inset.right)) top=\(Int(inset.top)) (от правого верхнего угла экрана)")
     }

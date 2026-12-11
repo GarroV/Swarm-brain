@@ -8,6 +8,7 @@ final class RecorderPillState {
     var mode: Mode = .board
     var surface: RecorderExpandedSurface = .compact
     var enabled = false
+    var recordingActive = false
     var onOpenBoard: (() -> Void)?
     var onMoved: (() -> Void)?
     var admission: (id: String, onCancel: () -> Void)?
@@ -23,8 +24,8 @@ final class RecorderPillState {
         marks = [mark, rec, processing]
         mark.image = RoyArt.markImage(size: 40)
         mark.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([mark.widthAnchor.constraint(equalToConstant: 40),
-                                     mark.heightAnchor.constraint(equalToConstant: 40)])
+        NSLayoutConstraint.activate([mark.widthAnchor.constraint(equalToConstant: 48),
+                                     mark.heightAnchor.constraint(equalToConstant: 48)])
         mark.setAccessibilityLabel(BoardL10n.text("board.pill.tip", lang: BoardL10n.language()))
         row.orientation = .vertical
         row.setViews([mark], in: .top)
@@ -36,8 +37,9 @@ final class RecorderPillState {
         for mark in marks { mark.count = count }
     }
     func updateCompactControls() {
-        row.isHidden = mode != .board
-        expandButton?.isHidden = mode == .prompt
+        row.isHidden = false
+        mark.setRecordingAction(recording: recordingActive)
+        expandButton?.isHidden = false
         meterControls?.isHidden = mode != .recording
         processingControls?.isHidden = mode != .processing
     }
@@ -84,10 +86,10 @@ final class TaskBadgeMarkView: NSImageView {
     var onDrag: ((CGSize) -> Void)?
     static func recordingButton(recording: Bool, onClick: @escaping () -> Void) -> TaskBadgeMarkView {
         let mark = TaskBadgeMarkView()
-        mark.image = RoyArt.widgetGlyphImage(size: 32, recording: recording)
+        mark.image = RoyArt.widgetGlyphImage(size: 40, recording: recording)
         mark.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([mark.widthAnchor.constraint(equalToConstant: 32),
-                                     mark.heightAnchor.constraint(equalToConstant: 32)])
+        NSLayoutConstraint.activate([mark.widthAnchor.constraint(equalToConstant: 48),
+                                     mark.heightAnchor.constraint(equalToConstant: 48)])
         mark.setRecordingAction(recording: recording)
         mark.onClick = onClick
         return mark
@@ -99,6 +101,7 @@ final class TaskBadgeMarkView: NSImageView {
         setAccessibilityRole(.button)
         setAccessibilityLabel(label)
         setAccessibilityIdentifier(recording ? "pill.record.stop" : "pill.record.start")
+        if beaconRecording != recording { layer?.removeAnimation(forKey: "bee.pulse") }
         beaconRecording = recording
         updateGlyph(recording: recording)
         if animate { setBeacon(recording: recording) }
@@ -112,11 +115,12 @@ final class TaskBadgeMarkView: NSImageView {
         layer.shadowRadius = hovered ? 7 : (recording ? 5 : 3)
         layer.shadowOffset = .zero
         layer.shadowOpacity = hovered ? 1 : (recording ? 0.8 : 0.45)
-        layer.removeAnimation(forKey: "bee.pulse")
-        guard !recording, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { layer.removeAnimation(forKey: "bee.pulse"); return }
+        if let existing = layer.animation(forKey: "bee.pulse") as? CABasicAnimation,
+           existing.toValue as? Double == (recording ? 0.74 : 0.62) { return }
         let pulse = CABasicAnimation(keyPath: "opacity")
-        pulse.fromValue = 1.0; pulse.toValue = 0.58
-        pulse.duration = 1.5
+        pulse.fromValue = 1.0; pulse.toValue = recording ? 0.74 : 0.62
+        pulse.duration = 2.1
         pulse.autoreverses = true; pulse.repeatCount = .infinity
         layer.add(pulse, forKey: "bee.pulse")
     }
@@ -162,15 +166,21 @@ extension RecorderWidget {
                 if stop { self?.onStop?() } else { self?.onRecord?() }
             }
         }
+        sharedPill.mark.onClick = { [weak self] in
+            guard let self else { return }
+            self.toggleRecordingFromPill(recording: self.sharedPill.recordingActive)
+        }
         let arrow = PillToggleButton(target: self, action: #selector(pillExpandTapped), expanded: false)
         card.addSubview(arrow)
         NSLayoutConstraint.activate([arrow.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 0),
                                      arrow.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: 0)])
         sharedPill.expandButton = arrow
+        let move: (CGSize) -> Void = { [weak self] in self?.movePillAnchor(by: $0) }
+        sharedPill.mark.onDrag = move; arrow.onDrag = move
         for mark in [sharedPill.mark, recMark, processingMark] { mark.disclosureControl = arrow }
     }
     @objc func pillExpandTapped() {
-        if sharedPill.mode == .recording { onToggleNotes?() } else { openBoardAction() }
+        if sharedPill.recordingActive { onToggleNotes?() } else { openBoardAction() }
     }
     func toggleRecordingFromPill(recording: Bool) {
         if recording { onStop?() } else { onRecord?() }
@@ -190,10 +200,12 @@ extension RecorderWidget {
     }
     func movePillAnchor(by offset: CGSize) {
         guard let panel else { return }
-        let moved = panel.frame.offsetBy(dx: offset.width, dy: offset.height)
+        let moved = (surfaceHost?.compactFrame ?? panel.frame).offsetBy(dx: offset.width, dy: offset.height)
         let center = CGPoint(x: moved.midX, y: moved.midY)
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(center) }) ?? panel.screen ?? NSScreen.main else { return }
-        panel.setFrameOrigin(PillDrag.movedAnchor(panel.frame, by: offset, in: screen.visibleFrame).origin)
+        let frame = PillDrag.movedAnchor(surfaceHost?.compactFrame ?? panel.frame, by: offset, in: screen.visibleFrame)
+        surfaceHost?.position(frame)
+        if surfaceHost == nil { panel.setFrameOrigin(frame.origin) }
         rememberPlace(allowHidden: true)
         sharedPill.onMoved?()
     }
@@ -201,12 +213,18 @@ extension RecorderWidget {
         sharedPill.enabled = enabled
         if sharedPill.mode == .board { showBoardIfAvailable() }
     }
+    func updateExpandedControls() {
+        let expanded = surfaceHost?.page == .board || surfaceHost?.page == .notes
+        sharedPill.expandButton?.isHidden = expanded
+        if expanded { sharedPill.meterControls?.isHidden = true; sharedPill.processingControls?.isHidden = true }
+    }
     func setExpandedSurface(_ surface: RecorderExpandedSurface) {
         sharedPill.surface = surface
         if surface == .compact {
             if sharedPill.mode == .board && !sharedPill.enabled { hide() }
             else { present() }
-        } else { panel?.orderOut(nil) }
+            if surfaceHost?.page == .board || surfaceHost?.page == .notes { surfaceHost?.collapse() }
+        }
     }
     @objc func openBoardAction() { sharedPill.onOpenBoard?() }
 }

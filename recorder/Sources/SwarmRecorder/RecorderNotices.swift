@@ -5,7 +5,7 @@ import RecorderKit
 // docs/decisions/2026-11-09-reminder-instead-of-autostart.md): вместо системных баннеров macOS
 // (UNUserNotificationCenter) и модальных окон (NSAlert) — карточки в стиле капсулы: тёплый
 // графит, янтарная полоска и обводка, тёмная тема всегда. Во время записи сообщения живут
-// внутри блокнота; вне записи — на месте капсулы. Модель стопки — RecorderKit/NoticeStack.
+// в общей поверхности виджета; отдельное окно используется лишь без подключённого host. Модель стопки — RecorderKit/NoticeStack.
 // Системного разрешения не нужно: это наше окно, его нельзя отключить в настройках macOS.
 // Кнопка действия выполняет свой обработчик и закрывает карточку; ✕ просто закрывает.
 final class RecorderNotices {
@@ -22,6 +22,7 @@ final class RecorderNotices {
     private static let tick: TimeInterval = 1
 
     /// Рамка капсулы, если она на экране: карточки встают под неё. Ставит AppDelegate.
+    weak var surfaceHost: RecorderSurfaceHost?
     var widgetFrame: (() -> CGRect?)?
 
     private var stack = NoticeStack()
@@ -95,11 +96,17 @@ final class RecorderNotices {
             timer?.invalidate()
             timer = nil
             panel?.orderOut(nil)
+            surfaceHost?.showNotice(nil)
             inlineHost?.setViews([], in: .top)
             inlineHost?.isHidden = true
             return
         }
-        if let host = inlineHost {
+        if let surface = surfaceHost {
+            panel?.orderOut(nil)
+            column.orientation = .vertical; column.alignment = .leading; column.spacing = Self.gap
+            column.setViews(notices.map { card($0) }, in: .top)
+            surface.showNotice(column, size: NSSize(width: Self.cardWidth, height: column.fittingSize.height))
+        } else if let host = inlineHost {
             panel?.orderOut(nil)
             column.setViews([], in: .top)
             host.setViews(notices.map { card($0, width: inlineWidth, embedded: true) }, in: .top)

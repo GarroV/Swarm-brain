@@ -978,8 +978,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch state {
         case .recording:
             if botPromptShown { widget.showBotPrompt(inNotes: notesExpanded); return }
-            if notesExpanded { widget.hide() }
-            else { widget.showRecording(startedAt: recordStartedAt ?? Date()) }
+            widget.showRecording(startedAt: recordStartedAt ?? Date())
         case .idle:
             if pendingMeetings.count > 1 {
                 // Пересекающиеся созвоны (D027): выбор в той же капсуле, у строки — своя кнопка бота.
@@ -1061,7 +1060,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func expandNotes() {          // стрелка на пилюле → развернуть блокнот
         guard isRecording else { return }
         notesExpanded = true
-        widget.hide()
         Task { @MainActor in LiveNotesPanel.shared.expand() }
     }
     private func collapseNotes() {        // стрелка в блокноте → свернуть (блокнот уже скрылся сам)
@@ -1282,7 +1280,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if case .recording = state { return }
         reminder.noteStarted(key: id?.key)
         RecorderNotices.shared.dismiss(id: Self.nudgeNoticeId)   // «Записать» из любого места снимает карточку-напоминание
-        widget.hide()   // Remove the offer before asynchronous audio startup, from every entry point.
+        widget.prepareRecordingTransition()   // Keep the bee visible while audio starts.
         // Запоминаем контекст для «Повторить» (встреча/звонок/manual).
         lastRecordIdentity = id
         // macOS 14.4+: системный звук через Core Audio process-tap — нужно «System Audio

@@ -50,7 +50,7 @@ struct BoardViewState {
 
 /// Окно панели: может стать ключевым (поля ввода), но не делает приложение активным; Esc и
 /// стандартные ⌘-правки обрабатывает само — у агентского приложения нет меню «Правка».
-final class BoardWindow: NSPanel {
+class BoardWindow: NSPanel {
     var onEscape: (() -> Bool)?
 
     override var canBecomeKey: Bool { true }
@@ -111,6 +111,8 @@ final class BoardPanel: NSObject, NSWindowDelegate {
 
     let notepad: BoardNotepad
     private(set) var window: BoardWindow!
+    weak var surfaceHost: RecorderSurfaceHost?
+    private(set) var surfaceContent: NSView!
 
     static let minWidth: CGFloat = 680
     static let maxWidth: CGFloat = 1060
@@ -125,12 +127,9 @@ final class BoardPanel: NSObject, NSWindowDelegate {
     /// Compact frame used as the origin and destination of the expansion.
     var anchor: (() -> NSRect?)?
     var onMoveAnchor: ((CGSize) -> Void)?
-    var morphing = false
-    private var pendingCollapse: (() -> Void)?
+    var morphing: Bool { surfaceHost?.isAnimating ?? false }
     private var rootLeading: NSLayoutConstraint!
     private var rootTrailing: NSLayoutConstraint!
-    private var rootWidthLock: NSLayoutConstraint?
-    private static let morphSeconds: TimeInterval = 0.24
 
     // — вид —
     let root = boardStack(.vertical)
@@ -240,6 +239,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         w.backgroundColor = .clear
         let card = BoxView(fill: BoardTheme.panelBg, radius: 16, border: BoardTheme.line)
         card.layer?.masksToBounds = true
+        surfaceContent = card
         w.contentView = card
         w.isFloatingPanel = false
         w.level = .normal
@@ -252,51 +252,54 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         window = w
     }
 
-    var isVisible: Bool { window.isVisible }
-    var isFrontmost: Bool { window.isVisible && window.isKeyWindow }
+    var interactionWindow: NSWindow { root.window ?? window }
+    var isVisible: Bool { surfaceHost.map { $0.page == .board } ?? window.isVisible }
+    var isFrontmost: Bool { isVisible && interactionWindow.isKeyWindow }
 
     func setRecordingActive(_ active: Bool) {
         recordingActive = active
         recordMark.setRecordingAction(recording: active)
         recordingNav.isHidden = !active
     }
-    func hideImmediately() { pendingCollapse = nil; notepad.flush(); window.orderOut(nil) }
-    func windowDidResignKey(_ notification: Notification) { if recordingActive && window.isVisible && !morphing { onClose?() } }
+    func hideImmediately() { notepad.flush(); if surfaceHost?.page == .board { surfaceHost?.collapse() } else { window.orderOut(nil) } }
+    func windowDidResignKey(_ notification: Notification) { if recordingActive && isVisible && !morphing { onClose?() } }
 
     func show(makeKey: Bool) {
         recordingNav.select(.board)
-        let appearing = !window.isVisible
-        window.isMovableByWindowBackground = anchor?() == nil   // у значка доска стоит, двигают значок
-        if appearing, let pill = anchor?() {
-            let vf = NSScreen.screens.first(where: { $0.frame.intersects(pill) })?.visibleFrame ?? pill
-            expandsLeft = pill.midX > vf.midX
-            morphIn(from: pill)
+        if let host = surfaceHost {
+            _ = host.target(for: window.frame.size)
+            host.reserveBeeSlot(in: headerRow, bee: recordMark)
+            window.contentView = nil
+            host.window.styleMask.insert(.resizable)
+            host.window.contentMinSize = window.contentMinSize
+            host.window.contentMaxSize = window.contentMaxSize
+            host.onEscape = { [weak self] in self?.onEscape?() ?? false }
+            host.show(.board, content: surfaceContent, size: window.frame.size, makeKey: makeKey,
+                      delegate: self, collapse: { [weak self] in self?.onClose?() })
+            return
         }
-        if makeKey {
-            NSApp.activate(ignoringOtherApps: true)
-            window.makeKeyAndOrderFront(nil)
-        } else {
-            window.orderFrontRegardless()
-        }
+        if makeKey { NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil) }
+        else { window.orderFrontRegardless() }
     }
 
     func hide(completion: @escaping () -> Void) {
         notepad.flush()
-        if morphing { pendingCollapse = completion; return }
-        guard window.isVisible, let pill = anchor?() else { window.orderOut(nil); completion(); return }
-        morphOut(into: pill, completion: completion)
+        if let host = surfaceHost, host.page == .board { host.collapse(completion: completion) }
+        else { window.orderOut(nil); completion() }
     }
 
     func followAnchor() {
-        guard window.isVisible, !morphing, let o = anchoredOrigin(size: window.frame.size) else { return }
+        guard isVisible, !morphing, let o = anchoredOrigin(size: window.frame.size) else { return }
         programmaticFrame = true
         window.setFrameOrigin(o)
+        surfaceHost?.resize(window.frame.size, for: .board)
         programmaticFrame = false
     }
 
     // MARK: разворачивание из значка
 
     func anchoredOrigin(size: NSSize) -> NSPoint? {
+        if let host = surfaceHost { return host.frame(for: size).origin }
         guard let pill = anchor?() else { return nil }
         let vf = NSScreen.screens.first(where: { $0.frame.intersects(pill) })?.visibleFrame
             ?? NSScreen.main?.visibleFrame ?? pill
@@ -308,89 +311,12 @@ final class BoardPanel: NSObject, NSWindowDelegate {
 
     private func growsLeft(_ pill: NSRect, _ vf: NSRect) -> Bool { window.isVisible ? expandsLeft : pill.midX > vf.midX }
 
-    private func lockContent(width: CGFloat, toLeftEdge: Bool) {
-        rootWidthLock?.isActive = false
-        rootWidthLock = root.widthAnchor.constraint(equalToConstant: width)
-        rootWidthLock?.isActive = true
-        rootLeading.isActive = toLeftEdge
-        rootTrailing.isActive = !toLeftEdge
-    }
-
-    private func unlockContent() {
-        rootWidthLock?.isActive = false
-        rootWidthLock = nil
-        rootLeading.isActive = true
-        rootTrailing.isActive = true
-    }
-
-    private func seed(of final: NSRect, pill: NSRect) -> NSRect {
-        pill
-    }
-
-    private func morphIn(from pill: NSRect) {
-        let final = window.frame
-        let vf = NSScreen.screens.first(where: { $0.frame.intersects(pill) })?.visibleFrame ?? final
-        morphing = true
-        lockContent(width: final.width, toLeftEdge: !growsLeft(pill, vf))
-        let savedMin = window.minSize
-        window.minSize = NSSize(width: 1, height: 1)
-        window.contentMinSize = NSSize(width: 1, height: 1)
-        programmaticFrame = true
-        window.alphaValue = 1
-        window.setFrame(seed(of: final, pill: pill), display: false)
-        NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = Self.morphSeconds
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            window.animator().setFrame(final, display: true)
-            window.animator().alphaValue = 1
-        }, completionHandler: { [weak self] in
-            guard let self else { return }
-            self.window.setFrame(final, display: true)
-            self.window.alphaValue = 1
-            self.window.minSize = savedMin
-            self.unlockContent()
-            self.programmaticFrame = false
-            self.morphing = false
-            self.fit()
-            if let completion = self.pendingCollapse {
-                self.pendingCollapse = nil
-                self.hide(completion: completion)
-            }
-        })
-    }
-
-    private func morphOut(into pill: NSRect, completion: @escaping () -> Void) {
-        let final = window.frame
-        let vf = NSScreen.screens.first(where: { $0.frame.intersects(pill) })?.visibleFrame ?? final
-        morphing = true
-        lockContent(width: final.width, toLeftEdge: !growsLeft(pill, vf))
-        let savedMin = window.minSize
-        window.minSize = NSSize(width: 1, height: 1)
-        window.contentMinSize = NSSize(width: 1, height: 1)
-        programmaticFrame = true
-        NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = Self.morphSeconds * 0.8
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            window.animator().setFrame(seed(of: final, pill: pill), display: true)
-        }, completionHandler: { [weak self] in
-            guard let self else { return }
-            self.window.orderOut(nil)
-            self.window.setFrame(final, display: false)
-            self.window.alphaValue = 1
-            self.window.minSize = savedMin
-            self.unlockContent()
-            self.programmaticFrame = false
-            self.morphing = false
-            completion()
-        })
-    }
-
-    func focusFormTitle() { window.makeFirstResponder(formTitle); formTitle.scrollToVisible(formTitle.bounds) }
+    func focusFormTitle() { interactionWindow.makeFirstResponder(formTitle); formTitle.scrollToVisible(formTitle.bounds) }
 
     /// Форма из блокнота: название — текст строки, курсор в конце названия.
     func prefillForm(title: String) {
         formTitle.stringValue = title
-        window.makeFirstResponder(formTitle)
+        interactionWindow.makeFirstResponder(formTitle)
         formTitle.currentEditor()?.selectedRange = NSRange(location: (title as NSString).length, length: 0)
     }
 
@@ -399,15 +325,21 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         UserDefaults.standard.set(NSStringFromPoint(NSPoint(x: window.frame.minX, y: window.frame.maxY)), forKey: Self.originKey)
     }
 
+    func windowDidResize(_ notification: Notification) {
+        if surfaceHost?.window.inLiveResize == true { surfaceHost?.synchronizeLiveResize() }
+    }
+
     func windowDidEndLiveResize(_ notification: Notification) {
         guard !programmaticFrame, !morphing else { return }
-        UserDefaults.standard.set(Double(window.contentLayoutRect.width), forKey: Self.widthKey)
+        surfaceHost?.synchronizeLiveResize()
+        UserDefaults.standard.set(Double(interactionWindow.contentLayoutRect.width), forKey: Self.widthKey)
         fit()
     }
 
     // MARK: сборка вида
 
     private var headerBar: NSStackView!
+    private var headerRow: NSStackView!
 
     private func buildHeader() {
         gearButton = FlatButton(title: "⚙", fill: .clear, color: BoardTheme.ink2, size: 14, target: self, action: #selector(gearTapped))
@@ -418,7 +350,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         callChange = FlatButton(title: "", fill: .clear, color: BoardTheme.amber, size: 12, radius: 6,
                                 target: self, action: #selector(callChangeTapped))
         callChange.isHidden = true
-        let headerRow = boardStack(.horizontal, spacing: 8,
+        headerRow = boardStack(.horizontal, spacing: 8,
                                    views: [titleStack, spacer, callChange, gearButton, recordMark])
         headerBar = boardStack(.vertical, insets: NSEdgeInsets(top: 8, left: 8, bottom: 8, right: 8), views: [headerRow])
         titleStack.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -539,11 +471,11 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         arrangement = a
         // Перекладка вынимает виды из окна, и поле, где человек печатает, теряет фокус: запоминаем
         // поле и курсор, после перекладки возвращаем.
-        let editor = window.firstResponder as? NSTextView
+        let editor = interactionWindow.firstResponder as? NSTextView
         let editing = editor?.delegate as? NSTextField
         let caret = editor?.selectedRange()
         defer {
-            if let f = editing, f.window != nil, window.makeFirstResponder(f), let r = caret {
+            if let f = editing, f.window != nil, interactionWindow.makeFirstResponder(f), let r = caret {
                 f.currentEditor()?.selectedRange = r
             }
         }
@@ -889,7 +821,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         guard !title.isEmpty else {
             formError.stringValue = BoardL10n.text("form.err.title", lang: lang)
             formError.isHidden = false
-            window.makeFirstResponder(formTitle)
+            interactionWindow.makeFirstResponder(formTitle)
             return
         }
         let country = formCountry.selectedItem?.representedObject as? String

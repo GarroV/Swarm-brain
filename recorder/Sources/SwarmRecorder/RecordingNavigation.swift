@@ -27,6 +27,9 @@ final class RecordingNavigation: NSStackView {
 
 @MainActor
 func bindRecorderSurfaces(widget: RecorderWidget, board: BoardHub, notes: LiveNotesPanel, openNotes: @escaping () -> Void) {
+    widget.ensurePanel()
+    notes.surfaceHost = widget.surfaceHost
+    RecorderNotices.shared.surfaceHost = widget.surfaceHost
     notes.anchor = { [weak widget] in widget?.currentFrame }
     notes.onMoveAnchor = { [weak widget] in widget?.movePillAnchor(by: $0) }
     board.onOpenNotes = openNotes
