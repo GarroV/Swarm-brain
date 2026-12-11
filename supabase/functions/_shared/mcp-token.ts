@@ -2,8 +2,8 @@
 // и swarm-api (веб «Настройки → Claude Desktop»). Функции принимают supabase-клиент.
 //
 // MCP-токен — для подключения Claude Desktop к базе знаний через swarm-mcp. Отдельный от
-// токена рекордера (recorder-token.ts). Живёт 30 дней (MCP_TOKEN_TTL_DAYS): expires_at пишется
-// при выпуске, swarm-mcp сверяет его на каждый вызов. Хранится только sha256-хэшем в
+// токена рекордера (recorder-token.ts). Живёт 3 месяца и продлевается при использовании
+// (MCP_TOKEN_TTL_DAYS, renewMcpToken); swarm-mcp сверяет срок на каждый вызов. Хранится только sha256-хэшем в
 // allowed_users.claude_mcp_token_hash. Гасит токен и триггер БД при смене воркспейса/роли.
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -14,69 +14,69 @@ import { SETUP_SCRIPT, sha256Hex } from "./mcp-setup-script.ts";
 
 export const SETUP_URL = `${FUNCTIONS_BASE_URL}/swarm-setup`;
 
-/** Срок жизни MCP-токена (стандарт MCP-сервера: 30 дней). */
-export const MCP_TOKEN_TTL_DAYS = 30;
+/**
+ * Срок жизни личных MCP-токенов (Claude Desktop `smcp_` и мост ChatGPT `smcp_gpt_`): 3 месяца,
+ * и каждое использование сдвигает срок на 3 месяца вперёд (решение владельца 11.12.2026). Команда
+ * массово ходит в MCP раз в месяц, на отчёты, и 30-дневный токен протухал ровно к ним: молча,
+ * с пустым списком инструментов. Работающий клиент не протухает; брошенный умирает через 3 месяца.
+ */
+export const MCP_TOKEN_TTL_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Продлеваем не чаще раза в сутки: токен проверяется на каждом вызове. */
+const RENEW_STEP_MS = DAY_MS;
 
-/** Момент истечения токена, выпущенного в `nowMs`. */
+/** Момент истечения токена, выпущенного или использованного в `nowMs`. */
 export function mcpTokenExpiry(nowMs: number = Date.now()): string {
   return new Date(nowMs + MCP_TOKEN_TTL_DAYS * DAY_MS).toISOString();
 }
 
-/**
- * Ключ настольного моста ChatGPT (`smcp_gpt_`) живёт год и продлевается при использовании
- * (решение владельца 11.12.2026): 30-дневный ключ истекал молча, и ChatGPT показывал Swarm
- * без инструментов. Работающий мост не протухает; брошенный умирает через год.
- */
-export const CHATGPT_TOKEN_TTL_DAYS = 365;
-/** Продлеваем не чаще раза в сутки: токен проверяется на каждом вызове. */
-const CHATGPT_RENEW_STEP_MS = DAY_MS;
+export type McpTokenClient = "claude" | "chatgpt";
 
-/** Момент истечения ключа моста ChatGPT, выпущенного или использованного в `nowMs`. */
-export function chatgptTokenExpiry(nowMs: number = Date.now()): string {
-  return new Date(nowMs + CHATGPT_TOKEN_TTL_DAYS * DAY_MS).toISOString();
-}
+const TOKEN_COLUMNS: Record<McpTokenClient, { hash: string; expires: string }> = {
+  claude: { hash: "claude_mcp_token_hash", expires: "claude_mcp_token_expires_at" },
+  chatgpt: { hash: "chatgpt_mcp_token_hash", expires: "chatgpt_mcp_token_expires_at" },
+};
 
 /**
- * Скользящее продление ключа моста ChatGPT после успешной проверки. Привязано к хэшу,
- * поэтому перевыпущенный или отозванный ключ не продлевается. Ошибка не роняет запрос.
+ * Скользящее продление после успешной проверки токена. Привязано к хэшу, поэтому
+ * перевыпущенный или отозванный токен не продлевается. Ошибка не роняет запрос.
  */
-export async function renewChatGptToken(
+export async function renewMcpToken(
   supabase: SupabaseClient,
   tokenHash: string,
+  client: McpTokenClient,
   nowMs: number = Date.now(),
 ): Promise<void> {
-  const threshold = new Date(nowMs + CHATGPT_TOKEN_TTL_DAYS * DAY_MS - CHATGPT_RENEW_STEP_MS).toISOString();
+  const col = TOKEN_COLUMNS[client];
+  const threshold = new Date(nowMs + MCP_TOKEN_TTL_DAYS * DAY_MS - RENEW_STEP_MS).toISOString();
   try {
     const { error } = await supabase
       .from("allowed_users")
-      .update({ chatgpt_mcp_token_expires_at: chatgptTokenExpiry(nowMs) })
-      .eq("chatgpt_mcp_token_hash", tokenHash)
-      .lt("chatgpt_mcp_token_expires_at", threshold);
-    if (error) console.warn(`mcp-token: не удалось продлить ключ ChatGPT: ${error.message}`);
+      .update({ [col.expires]: mcpTokenExpiry(nowMs) })
+      .eq(col.hash, tokenHash)
+      .lt(col.expires, threshold);
+    if (error) console.warn(`mcp-token: не удалось продлить токен ${client}: ${error.message}`);
   } catch (e) {
-    console.warn(`mcp-token: не удалось продлить ключ ChatGPT: ${e instanceof Error ? e.message : e}`);
+    console.warn(`mcp-token: не удалось продлить токен ${client}: ${e instanceof Error ? e.message : e}`);
   }
 }
 
-/**
- * Успешная проверка `smcp_`-токена в swarm-mcp: отметка «клиент жив» (#921) и, для ключа
- * моста ChatGPT (передан его хэш), скользящее продление на год.
- */
+/** Успешная проверка личного MCP-токена: отметка «клиент жив» (#921) и продление на 3 месяца. */
 export async function markMcpTokenUsed(
   supabase: SupabaseClient,
   telegramId: number,
-  chatgptTokenHash: string | null,
+  tokenHash: string,
+  client: McpTokenClient,
 ): Promise<void> {
-  await markClientSeen(supabase, telegramId, chatgptTokenHash ? "chatgpt" : "mcp");
-  if (chatgptTokenHash) await renewChatGptToken(supabase, chatgptTokenHash);
+  await markClientSeen(supabase, telegramId, client === "chatgpt" ? "chatgpt" : "mcp");
+  await renewMcpToken(supabase, tokenHash, client);
 }
 
 export interface MintedToken {
   token: string;
 }
 
-// Минтит новый smcp_-токен на 30 дней, перезаписывая старый (старый сразу мёртв). null при ошибке.
+// Минтит новый smcp_-токен на 3 месяца, перезаписывая старый (старый сразу мёртв). null при ошибке.
 export async function mintMcpToken(
   supabase: SupabaseClient,
   telegramId: number,

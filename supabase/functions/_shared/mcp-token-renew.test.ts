@@ -1,5 +1,5 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { CHATGPT_TOKEN_TTL_DAYS, chatgptTokenExpiry, renewChatGptToken } from "./mcp-token.ts";
+import { MCP_TOKEN_TTL_DAYS, mcpTokenExpiry, renewMcpToken } from "./mcp-token.ts";
 
 const DAY_MS = 86_400_000;
 const NOW = Date.parse("2026-12-11T07:00:00Z");
@@ -23,22 +23,30 @@ function fakeSupabase(result: { error: { message: string } | null } | "throw") {
   return { client: client as any, calls };
 }
 
-Deno.test("ключ моста ChatGPT выпускается на год", () => {
-  assertEquals(CHATGPT_TOKEN_TTL_DAYS, 365);
-  assertEquals(Date.parse(chatgptTokenExpiry(NOW)) - NOW, 365 * DAY_MS);
+Deno.test("личный MCP-токен выпускается на 3 месяца", () => {
+  assertEquals(MCP_TOKEN_TTL_DAYS, 90);
+  assertEquals(Date.parse(mcpTokenExpiry(NOW)) - NOW, 90 * DAY_MS);
 });
 
-Deno.test("продление сдвигает срок на год вперёд только для этого ключа и не чаще раза в сутки", async () => {
+Deno.test("продление моста ChatGPT: срок +3 месяца, только этот хэш, не чаще раза в сутки", async () => {
   const { client, calls } = fakeSupabase({ error: null });
-  await renewChatGptToken(client, "hash-abc", NOW);
+  await renewMcpToken(client, "hash-abc", "chatgpt", NOW);
   assertEquals(calls.length, 1);
   assertEquals(calls[0].table, "allowed_users");
   assertEquals(calls[0].eq, ["chatgpt_mcp_token_hash", "hash-abc"]);
-  assertEquals(calls[0].patch, { chatgpt_mcp_token_expires_at: new Date(NOW + 365 * DAY_MS).toISOString() });
-  assertEquals(calls[0].lt, ["chatgpt_mcp_token_expires_at", new Date(NOW + 364 * DAY_MS).toISOString()]);
+  assertEquals(calls[0].patch, { chatgpt_mcp_token_expires_at: new Date(NOW + 90 * DAY_MS).toISOString() });
+  assertEquals(calls[0].lt, ["chatgpt_mcp_token_expires_at", new Date(NOW + 89 * DAY_MS).toISOString()]);
+});
+
+Deno.test("продление Claude Desktop пишет в колонки Claude", async () => {
+  const { client, calls } = fakeSupabase({ error: null });
+  await renewMcpToken(client, "hash-c", "claude", NOW);
+  assertEquals(calls[0].eq, ["claude_mcp_token_hash", "hash-c"]);
+  assertEquals(Object.keys(calls[0].patch), ["claude_mcp_token_expires_at"]);
+  assertEquals(calls[0].lt[0], "claude_mcp_token_expires_at");
 });
 
 Deno.test("сбой записи продления не роняет запрос", async () => {
-  await renewChatGptToken(fakeSupabase({ error: { message: "boom" } }).client, "h", NOW);
-  await renewChatGptToken(fakeSupabase("throw").client, "h", NOW);
+  await renewMcpToken(fakeSupabase({ error: { message: "boom" } }).client, "h", "chatgpt", NOW);
+  await renewMcpToken(fakeSupabase("throw").client, "h", "claude", NOW);
 });

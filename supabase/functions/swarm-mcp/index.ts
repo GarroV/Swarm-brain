@@ -974,7 +974,7 @@ Deno.serve(async (req: Request) => {
       verifiedTelegramId = check.telegramId;
       tokenHashHex = hashHex;
       // Отметка «клиент жив» (#921) и скользящий год ключа ChatGPT; сбой записи запрос не роняет.
-      await markMcpTokenUsed(supabase, check.telegramId, chatgptToken ? hashHex : null);
+      await markMcpTokenUsed(supabase, check.telegramId, hashHex, chatgptToken ? "chatgpt" : "claude");
     } else {
       tokenError = bearer.startsWith("smcp_gpt_") ? check.error.replaceAll("Claude Desktop", "ChatGPT") : check.error;
     }
