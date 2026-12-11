@@ -67,7 +67,7 @@ const messages = {
     lastRequest: (date: string) => `Last request: ${date}`,
     awaitingFirstRequest:
       "Credential issued; awaiting the first request from ChatGPT.",
-    validity: "Access lasts 30 days. Claude uses a separate credential.",
+    validity: "Access lasts 3 months and renews while the bridge is in use. Claude uses a separate credential.",
     disconnectButton: "Disconnect ChatGPT bridge",
     actionFailed: "The action failed. Refresh the page and try again.",
     replaceTitle: "Replace the ChatGPT credential?",

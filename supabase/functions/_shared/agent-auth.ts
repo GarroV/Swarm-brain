@@ -10,6 +10,7 @@ import {
   verifyUploadRecoveryToken,
 } from "./upload-recovery-token.ts";
 import { markClientSeen } from "./client-seen.ts";
+import { renewMcpToken } from "./mcp-token.ts";
 
 // Аутентификация агентов по токену. Два вида предъявителя, и разница между ними существенна:
 //
@@ -203,6 +204,8 @@ async function findHuman(
   if (kind === "mcp" || kind === "recorder" || kind === "recorder_prev") {
     await markClientSeen(supabase, row.telegram_id, kind === "mcp" ? "mcp" : "recorder");
   }
+  // Токен Claude Desktop продлевается при использовании (скользящие 3 месяца, mcp-token.ts).
+  if (kind === "mcp") await renewMcpToken(supabase, hashHex, "claude");
 
   return { telegramId: row.telegram_id, groupId: row.group_id, kind };
 }

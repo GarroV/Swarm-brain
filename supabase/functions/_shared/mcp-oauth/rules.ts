@@ -4,7 +4,7 @@ export const REFRESH_PREFIX = "smor_";
 export const CODE_PREFIX = "smoc_";
 export const MAX_BODY_BYTES = 16_384;
 export const ACCESS_SECONDS = 3600;
-export const GRANT_SECONDS = 30 * 24 * 3600;
+export const GRANT_SECONDS = 90 * 24 * 3600; // скользящий: обмен сдвигает срок (миграция 20261211080000)
 
 export class OAuthError extends Error {
   constructor(readonly code: string, message: string, readonly status = 400) {

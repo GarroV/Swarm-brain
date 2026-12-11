@@ -57,7 +57,7 @@ const GUIDE_STEPS: readonly string[] = [
   `${setupHelp("desktop")}\n` +
   "• Открыть Терминал: ⌘+Пробел → «Терминал» → Enter → вставь строку (⌘V) → Enter.\n" +
   "• Затем в Claude: Projects → New Project → в поле Instructions вставь текст из /claude (в нём уже вшит твой Telegram ID).\n\n" +
-  "⚠️ Токен в строке — личный, живёт 30 дней — никому не пересылай.\n" +
+  "⚠️ Токен в строке — личный, живёт 3 месяца и продлевается, пока им пользуются — никому не пересылай.\n" +
   "Справка: /connect_claude · /claude · /revoketoken — отозвать.",
 
   // 2️⃣ bumblebee — запись встреч (Mac)

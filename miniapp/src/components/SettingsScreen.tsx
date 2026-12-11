@@ -5,7 +5,6 @@ import {
   openGoogleConnect, disconnectGoogle,
   fetchGranolaUnprocessed, previewGranolaNote, importGranolaNote, skipGranolaNote,
   generateDigest, uploadFile, logout,
-  fetchMcpSetup, mintMcpToken, fetchClaudeInstructions,
 } from "@/lib/api";
 import { countryCode } from "@/lib/countries";
 import { marketChips, OUTSIDE_MARKET_HINT } from "@/lib/marketChips";
@@ -13,10 +12,9 @@ import type { Me, Integration, GranolaNote } from "@/types";
 import { ProfileHeader } from "@/components/profile/ProfileHeader";
 import { ConnectorsSection } from "@/components/profile/ConnectorsSection";
 import { ChatGptSection } from "@/components/ChatGptSection";
-import { IntegrationStatusLine } from "@/components/profile/IntegrationStatusLine";
-import { STALE_DAYS } from "@/lib/integrationStatus";
 import { TelegramPanel } from "@/components/profile/TelegramPanel";
 import { RecorderSection } from "./settings/RecorderSection";
+import { ClaudeDesktopSection } from "./settings/ClaudeDesktopSection";
 export { RecorderSection };
 import { NotificationSoundToggle } from "@/components/settings/NotificationSoundToggle";
 import { useGranolaSave } from "@/components/settings/useGranolaSave";
@@ -609,105 +607,8 @@ export function GoogleCalendarSection() {
 // Зеркало бот-команды /recordertoken: минт отдельного токена рекордера + однострочник
 // установки для Терминала. Токен НЕ Claude-Desktop MCP (/mytoken) — отдельный, на год.
 
-// ── Claude Desktop section ──────────────────────────────────────────────────────
-// Зеркало бот-команды /setup: минт MCP-токена (Claude Desktop) + однострочник установки.
-// Токен отдельный от рекордера, живёт 30 дней.
-
-export function ClaudeDesktopSection() {
-  const confirm = useConfirm();
-  const [active, setActive] = useState<boolean | null>(null);
-  // undefined — сервер ещё не отдаёт поле; null — клиент ни разу не обращался.
-  const [lastSeenAt, setLastSeenAt] = useState<string | null | undefined>(undefined);
-  const [oneLiner, setOneLiner] = useState<string | null>(null);
-  const [minting, setMinting] = useState(false);
-  const [copied, setCopied] = useState(false);
-  // Инструкции для проекта Claude Desktop (зеркало /claude): грузятся по клику, сразу в буфер.
-  const [instructions, setInstructions] = useState<string | null>(null);
-  const [loadingInstr, setLoadingInstr] = useState(false);
-  const [copiedInstr, setCopiedInstr] = useState(false);
-
-  useEffect(() => {
-    fetchMcpSetup().then((s) => { setActive(s.active); setLastSeenAt(s.lastSeenAt); }).catch(() => setActive(false));
-  }, []);
-
-  const getInstructions = async () => {
-    setLoadingInstr(true);
-    try {
-      const { instructions: text } = await fetchClaudeInstructions();
-      setInstructions(text);
-      try {
-        await navigator.clipboard.writeText(text);
-        setCopiedInstr(true);
-        setTimeout(() => setCopiedInstr(false), 2000);
-      } catch { /* clipboard недоступен — пользователь скопирует из блока ниже вручную */ }
-    } finally {
-      setLoadingInstr(false);
-    }
-  };
-
-  const getCommand = async (reissue: boolean) => {
-    if (reissue && !(await confirm({ title: "Перевыпустить токен Claude Desktop?", description: "Старый конфиг перестанет работать — переустанови командой ниже.", confirmText: "Перевыпустить" }))) return;
-    setMinting(true);
-    try {
-      const { oneLiner: cmd } = await mintMcpToken();
-      setOneLiner(cmd);
-      setActive(true);
-    } finally {
-      setMinting(false);
-    }
-  };
-
-  const copy = async () => {
-    if (!oneLiner) return;
-    try {
-      await navigator.clipboard.writeText(oneLiner);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch { /* clipboard недоступен */ }
-  };
-
-  return (
-    <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        Claude Desktop получает доступ к базе знаний, встречам и задачам — ищет и отвечает по делу прямо на твоём Mac. Токен отдельный от bumblebee, живёт 30 дней — потом выпусти новый здесь же.
-      </p>
-
-      {active && !oneLiner && <IntegrationStatusLine active lastSeenAt={lastSeenAt} staleDays={STALE_DAYS.claude} />}
-
-      {!oneLiner ? (
-        <Button size="sm" onClick={() => getCommand(active ?? false)} disabled={minting || active === null} className="w-full">
-          {minting ? "Готовлю…" : active ? "Перевыпустить команду установки" : "Получить команду установки"}
-        </Button>
-      ) : (
-        <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">1. Открой Терминал (⌘+Пробел → «Терминал»), вставь строку и нажми Enter:</p>
-          <div className="rounded-lg border bg-muted/50 p-2.5">
-            <code className="block break-all text-xs">{oneLiner}</code>
-          </div>
-          <Button size="sm" variant="secondary" onClick={copy} className="w-full">
-            {copied ? "✓ Скопировано" : "Скопировать команду"}
-          </Button>
-          <p className="text-xs text-muted-foreground">2. Скрипт пропишет коннектор и перезапустит Claude Desktop. Ничего скачивать не нужно — Node и npm больше не требуются.</p>
-          <p className="text-xs text-muted-foreground">3. В Claude Desktop появится сервер <b>swarm-brain</b> с инструментами. Токен личный — никому не пересылай.</p>
-        </div>
-      )}
-
-      <div className="space-y-2 border-t pt-3">
-        <p className="text-xs text-muted-foreground">
-          После установки в Claude Desktop: <b>Projects → New Project</b> → вставь эти инструкции в поле <b>Instructions</b>. Claude будет искать и сохранять по правилам команды.
-        </p>
-        <Button size="sm" variant="secondary" onClick={getInstructions} disabled={loadingInstr} className="w-full">
-          {loadingInstr ? "Готовлю…" : copiedInstr ? "✓ Скопировано" : instructions ? "Скопировать ещё раз" : "Инструкции для проекта"}
-        </Button>
-        {instructions && (
-          <div className="max-h-40 overflow-y-auto rounded-lg border bg-muted/50 p-2.5">
-            <code className="block whitespace-pre-wrap break-words text-xs">{instructions}</code>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
+// Claude Desktop section — в settings/ClaudeDesktopSection.tsx (словарь RU/EN).
+export { ClaudeDesktopSection };
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 

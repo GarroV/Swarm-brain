@@ -44,7 +44,7 @@ Deno.test("desktop credentials are independent, caller-scoped, hashed and revoca
   assertEquals("claude_mcp_token_hash" in updates[0], false);
   assertEquals(filters, [["telegram_id", 42]]);
   const days = (Date.parse(String(updates[0].chatgpt_mcp_token_expires_at)) - Date.now()) / 86400000;
-  assertEquals(days > 29.99 && days <= 30, true);
+  assertEquals(days > 89.99 && days <= 90, true);
   await handleChatGptDesktop(
     new Request("https://swarm-team.app/mcp/desktop/token", { method: "DELETE" }),
     "/mcp/desktop/token",

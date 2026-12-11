@@ -142,5 +142,20 @@
   "miniapp.auth.approveButton": "Confirm sign-in",
   "miniapp.auth.loading": "Checking sign-in…",
   "miniapp.auth.deviceKey": "Use device key here",
-  "miniapp.auth.switchAccount": "Use another account"
+  "miniapp.auth.switchAccount": "Use another account",
+  "settings.claudeDesktop.description": "Claude Desktop gets access to the knowledge base, meetings and tasks — it searches and answers right on your Mac. The token is separate from bumblebee; it lasts 3 months and renews while Claude uses it.",
+  "settings.claudeDesktop.reissueTitle": "Reissue the Claude Desktop token?",
+  "settings.claudeDesktop.reissueDescription": "The old config will stop working — reinstall with the command below.",
+  "settings.claudeDesktop.reissueConfirm": "Reissue",
+  "settings.claudeDesktop.preparing": "Preparing…",
+  "settings.claudeDesktop.reissueCommand": "Reissue the install command",
+  "settings.claudeDesktop.getCommand": "Get the install command",
+  "settings.claudeDesktop.step1": "1. Open Terminal (⌘+Space → “Terminal”), paste the line and press Enter:",
+  "settings.claudeDesktop.copied": "✓ Copied",
+  "settings.claudeDesktop.copyCommand": "Copy command",
+  "settings.claudeDesktop.step2": "2. The script adds the connector and restarts Claude Desktop. Nothing to download — Node and npm are no longer needed.",
+  "settings.claudeDesktop.step3": "3. Claude Desktop will show the swarm-brain server with its tools. The token is personal — do not share it.",
+  "settings.claudeDesktop.projectHint": "After installing, in Claude Desktop: Projects → New Project → paste these instructions into Instructions. Claude will search and save by the team rules.",
+  "settings.claudeDesktop.copyAgain": "Copy again",
+  "settings.claudeDesktop.projectInstructions": "Project instructions"
 }

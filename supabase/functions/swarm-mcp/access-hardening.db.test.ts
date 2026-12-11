@@ -1,4 +1,4 @@
-// Доступ MCP (#1083): выпуск токена пишет срок 30 дней, триггер БД гасит токен при смене
+// Доступ MCP (#1083): выпуск токена пишет срок 3 месяца, триггер БД гасит токен при смене
 // воркспейса или роли, журнал изменяющих вызовов — только дописывается и закрыт от anon.
 import { assertEquals, assertNotEquals } from "@std/assert";
 import { createClient } from "@supabase/supabase-js";
@@ -35,14 +35,14 @@ async function tokenRow() {
   return data as { claude_mcp_token_hash: string | null; claude_mcp_token_expires_at: string | null };
 }
 
-Deno.test("выпуск токена пишет срок 30 дней", async () => {
+Deno.test("выпуск токена пишет срок 3 месяца", async () => {
   await reset();
   const before = Date.now();
   assertNotEquals(await mintMcpToken(sb, USER, { via: "web" }), null);
   const row = await tokenRow();
   const expires = Date.parse(row.claude_mcp_token_expires_at!);
-  assertEquals(MCP_TOKEN_TTL_DAYS, 30);
-  assertEquals(Math.abs(expires - (before + 30 * DAY_MS)) < 60_000, true);
+  assertEquals(MCP_TOKEN_TTL_DAYS, 90);
+  assertEquals(Math.abs(expires - (before + MCP_TOKEN_TTL_DAYS * DAY_MS)) < 60_000, true);
 });
 
 Deno.test("смена воркспейса гасит токен триггером", async () => {
