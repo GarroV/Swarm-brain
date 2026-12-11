@@ -143,5 +143,19 @@
   "miniapp.auth.loading": "Проверяем вход…",
   "miniapp.auth.deviceKey": "Использовать ключ здесь",
   "miniapp.auth.switchAccount": "Войти другим аккаунтом",
-  "settings.claudeDesktop.description": "Claude Desktop получает доступ к базе знаний, встречам и задачам — ищет и отвечает по делу прямо на твоём Mac. Токен отдельный от bumblebee, живёт 3 месяца и продлевается, пока Claude им пользуется."
+  "settings.claudeDesktop.description": "Claude Desktop получает доступ к базе знаний, встречам и задачам — ищет и отвечает по делу прямо на твоём Mac. Токен отдельный от bumblebee, живёт 3 месяца и продлевается, пока Claude им пользуется.",
+  "settings.claudeDesktop.reissueTitle": "Перевыпустить токен Claude Desktop?",
+  "settings.claudeDesktop.reissueDescription": "Старый конфиг перестанет работать — переустанови командой ниже.",
+  "settings.claudeDesktop.reissueConfirm": "Перевыпустить",
+  "settings.claudeDesktop.preparing": "Готовлю…",
+  "settings.claudeDesktop.reissueCommand": "Перевыпустить команду установки",
+  "settings.claudeDesktop.getCommand": "Получить команду установки",
+  "settings.claudeDesktop.step1": "1. Открой Терминал (⌘+Пробел → «Терминал»), вставь строку и нажми Enter:",
+  "settings.claudeDesktop.copied": "✓ Скопировано",
+  "settings.claudeDesktop.copyCommand": "Скопировать команду",
+  "settings.claudeDesktop.step2": "2. Скрипт пропишет коннектор и перезапустит Claude Desktop. Ничего скачивать не нужно — Node и npm больше не требуются.",
+  "settings.claudeDesktop.step3": "3. В Claude Desktop появится сервер swarm-brain с инструментами. Токен личный — никому не пересылай.",
+  "settings.claudeDesktop.projectHint": "После установки в Claude Desktop: Projects → New Project → вставь эти инструкции в поле Instructions. Claude будет искать и сохранять по правилам команды.",
+  "settings.claudeDesktop.copyAgain": "Скопировать ещё раз",
+  "settings.claudeDesktop.projectInstructions": "Инструкции для проекта"
 }
