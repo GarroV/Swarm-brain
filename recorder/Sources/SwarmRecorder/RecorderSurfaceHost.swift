@@ -1,4 +1,5 @@
 import AppKit
+import RecorderKit
 
 /// One visible window and one persistent bee. Other controllers supply content, never windows.
 final class RecorderSurfaceHost {
@@ -15,6 +16,13 @@ final class RecorderSurfaceHost {
     private var completion: (() -> Void)?
     private var generation = 0
     private var positioned = false
+    private var transitionTarget: NSRect?
+    private var deferredPresentation: (() -> Void)?
+    private var deferredResize: (() -> Void)?
+    private var deferredNotice: (() -> Void)?
+    private var deferredCollapse: (() -> Void)?
+    private var dragMoved = false
+    private(set) var isDragging = false
     var animationsEnabled = true
     var presentsWindow = true
     var onPresentationChange: (() -> Void)?
@@ -55,19 +63,51 @@ final class RecorderSurfaceHost {
         layout()
     }
 
-    func adoptDraggedAnchor(_ frame: NSRect) {
-        compactFrame = frame; positioned = true; layout()
+    func beginDragging() {
+        guard !isDragging else { return }
+        finishTransition()
+        isDragging = true; dragMoved = false
+    }
+
+    func move(by offset: CGSize) {
+        let moved = window.frame.offsetBy(dx: offset.width, dy: offset.height)
+        let center = NSPoint(x: moved.midX, y: moved.midY)
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(center) }) ?? window.screen ?? NSScreen.main else { return }
+        let destination = PillDrag.movedAnchor(window.frame, by: offset, in: screen.visibleFrame)
+        let dx = destination.minX - window.frame.minX, dy = destination.minY - window.frame.minY
+        guard dx != 0 || dy != 0 else { return }
+        dragMoved = true
+        compactFrame = compactFrame.offsetBy(dx: dx, dy: dy)
+        window.setFrameOrigin(destination.origin); layout()
+    }
+
+    func endDragging() {
+        guard isDragging else { return }
+        isDragging = false
+        if dragMoved { window.onDragEnd?() }
+        let close = deferredCollapse, show = deferredPresentation, resize = deferredResize, notice = deferredNotice
+        deferredCollapse = nil; deferredPresentation = nil; deferredResize = nil; deferredNotice = nil
+        if let close { close(); finishTransition() }
+        show?(); resize?(); notice?()
+    }
+
+    private func finishTransition() {
+        guard let target = transitionTarget, isAnimating else { return }
+        timer?.invalidate(); timer = nil; generation += 1; isAnimating = false
+        let finished = completion; completion = nil; transitionTarget = nil
+        window.setFrame(target, display: true); layout(); finished?()
     }
 
     func frame(for size: NSSize) -> NSRect { geometry(for: size).frame }
 
-    private func geometry(for size: NSSize) -> (frame: NSRect, left: Bool, down: Bool) {
+    private func geometry(for size: NSSize, preserveDirection: Bool = true) -> (frame: NSRect, left: Bool, down: Bool) {
         let screen = NSScreen.screens.first { $0.frame.intersects(compactFrame) }?.visibleFrame
             ?? NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let left = compactFrame.maxX - screen.minX, right = screen.maxX - compactFrame.minX
         let below = compactFrame.maxY - screen.minY, above = screen.maxY - compactFrame.minY
-        let growsLeft = left >= min(size.width, right)
-        let growsDown = below >= min(size.height, above)
+        let preserve = isDragging || (preserveDirection && page != .compact)
+        let growsLeft = preserve ? self.growsLeft : left >= min(size.width, right)
+        let growsDown = preserve ? self.growsDown : below >= min(size.height, above)
         let width = max(64, min(size.width, growsLeft ? left : right))
         let height = max(64, min(size.height, growsDown ? below : above))
         return (NSRect(x: growsLeft ? compactFrame.maxX - width : compactFrame.minX,
@@ -75,15 +115,18 @@ final class RecorderSurfaceHost {
                       width: width, height: height), growsLeft, growsDown)
     }
 
-    func target(for size: NSSize) -> NSRect {
-        let result = geometry(for: size)
+    func target(for size: NSSize, preserveDirection: Bool = true) -> NSRect {
+        let result = geometry(for: size, preserveDirection: preserveDirection)
         growsLeft = result.left; growsDown = result.down
         return result.frame
     }
 
     func show(_ next: Page, content view: NSView, size: NSSize, makeKey: Bool = false,
               delegate: NSWindowDelegate? = nil, focus: NSView? = nil, collapse: (() -> Void)? = nil) {
-        let target = target(for: size)
+        if isDragging {
+            deferredPresentation = { [weak self] in self?.show(next, content: view, size: size, makeKey: makeKey, delegate: delegate, focus: focus, collapse: collapse) }; return
+        }
+        let target = target(for: size, preserveDirection: page == next)
         page = next; onCollapse = collapse
         if content !== view { content?.removeFromSuperview(); content = view; view.removeFromSuperview(); root.addSubview(view, positioned: .below, relativeTo: badge) }
         contentSize = target.size
@@ -111,7 +154,7 @@ final class RecorderSurfaceHost {
 
     func showRecordingContent(_ content: NSView, bee: TaskBadgeMarkView?, header: NSStackView?,
                               size: NSSize, makeKey: Bool, delegate: NSWindowDelegate, focus: NSView?, collapse: @escaping () -> Void) {
-        _ = target(for: size)
+        _ = target(for: size, preserveDirection: page == .notes)
         if let header, let bee { reserveBeeSlot(in: header, bee: bee) }
         show(.notes, content: content, size: size, makeKey: makeKey, delegate: delegate, focus: focus, collapse: collapse)
     }
@@ -125,12 +168,18 @@ final class RecorderSurfaceHost {
 
     func resize(_ size: NSSize, for owner: Page) {
         guard page == owner else { return }
+        if isDragging { deferredResize = { [weak self] in self?.resize(size, for: owner) }; return }
         let target = target(for: size); contentSize = target.size
         content?.setFrameSize(target.size)
         if !isAnimating { window.setFrame(target, display: true); layout() }
     }
 
     func collapse(completion: (() -> Void)? = nil) {
+        if isDragging {
+            deferredPresentation = nil
+            let previous = deferredCollapse
+            deferredCollapse = { [weak self] in previous?(); self?.finishTransition(); self?.collapse(completion: completion) }; return
+        }
         page = notice == nil ? .compact : .notice; onCollapse = nil; onEscape = nil
         confirmation?.removeFromSuperview(); confirmation = nil
         window.delegate = nil; window.level = .floating
@@ -152,21 +201,24 @@ final class RecorderSurfaceHost {
 
     func showOffer(_ view: NSView, size: NSSize) {
         if page == .board || page == .notes { return }
-        let frame = target(for: size)
+        if isDragging { deferredPresentation = { [weak self] in self?.showOffer(view, size: size) }; return }
+        let frame = target(for: size, preserveDirection: page == .offer)
         let fitted = (view as? RecorderOfferCard)?.fittedSize(width: frame.width, beeOnRight: growsLeft, beeAtTop: growsDown) ?? frame.size
         show(.offer, content: view, size: fitted)
     }
     func clearOffer() { if page == .offer { collapse() } }
 
     func showNotice(_ view: NSView?, size: NSSize = .zero) {
+        if isDragging { deferredNotice = { [weak self] in self?.showNotice(view, size: size) }; return }
         if notice !== view { notice?.removeFromSuperview(); notice = view }
         noticeSize = size
         guard let view else { if page == .notice { collapse() }; return }
         view.removeFromSuperview(); view.translatesAutoresizingMaskIntoConstraints = true
         root.addSubview(view, positioned: .below, relativeTo: badge)
         if page == .compact || page == .confirmation || page == .notice {
+            let preserve = page == .notice
             page = .notice
-            transition(to: target(for: NSSize(width: max(320, size.width + 20), height: size.height + 76)))
+            transition(to: target(for: NSSize(width: max(320, size.width + 20), height: size.height + 76), preserveDirection: preserve))
         }
         layout(); if presentsWindow { window.orderFrontRegardless() }
     }
@@ -175,7 +227,7 @@ final class RecorderSurfaceHost {
         confirmation?.removeFromSuperview(); confirmation = view
         view.translatesAutoresizingMaskIntoConstraints = true
         root.addSubview(view, positioned: .above, relativeTo: nil)
-        if page == .compact { page = .confirmation; transition(to: target(for: NSSize(width: 148, height: 64))) }
+        if page == .compact { page = .confirmation; transition(to: target(for: NSSize(width: 148, height: 64), preserveDirection: false)) }
         layout(); if presentsWindow { window.makeKeyAndOrderFront(nil) }
     }
     func dismissConfirmation(keepFrame: Bool = false) {
@@ -207,9 +259,9 @@ final class RecorderSurfaceHost {
     private func transition(to target: NSRect, completion: (() -> Void)? = nil) {
         timer?.invalidate(); generation += 1
         let token = generation, start = window.frame, began = Date.timeIntervalSinceReferenceDate
-        self.completion = completion
+        self.completion = completion; transitionTarget = target
         guard animationsEnabled, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-            isAnimating = false; self.completion = nil
+            isAnimating = false; self.completion = nil; transitionTarget = nil
             window.setFrame(target, display: true); layout(); completion?(); return
         }
         isAnimating = true
@@ -222,7 +274,7 @@ final class RecorderSurfaceHost {
                               width: start.width + (target.width - start.width) * p,
                               height: start.height + (target.height - start.height) * p)
             self.window.setFrame(rect, display: true); self.layout()
-            if t >= 1 { timer.invalidate(); self.timer = nil; self.isAnimating = false; self.completion?(); self.completion = nil }
+            if t >= 1 { timer.invalidate(); self.timer = nil; self.isAnimating = false; self.transitionTarget = nil; self.completion?(); self.completion = nil }
         }
         timer = tick; RunLoop.main.add(tick, forMode: .common)
     }

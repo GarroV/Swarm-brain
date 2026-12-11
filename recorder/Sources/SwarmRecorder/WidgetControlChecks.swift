@@ -191,6 +191,7 @@ import RecorderKit
     }
     runRecorderSurfaceChecks(widget: widget)
     runRecorderOfferChecks()
+    runWidgetDragChecks()
     check(app.windows.allSatisfy { !$0.isVisible }, "checks did not show any windows")
     print("WIDGET PASS \(checks) checks")
 }

@@ -664,7 +664,7 @@ final class RecorderWidget {
     func currentSize() -> CGSize {   // не private: SelfTestProbe снимает кадр в целевом размере
         guard !bannerRow.isHidden else { return CGSize(width: 64, height: 64) }
         let width = surfaceHost?.frame(for: NSSize(width: 360, height: 300)).width ?? 360
-        return bannerContainer.fittedSize(width: width)
+        return bannerContainer.fittedSize(width: width, beeOnRight: surfaceHost?.growsLeft ?? true, beeAtTop: surfaceHost?.growsDown ?? true)
     }
 
     // ── Память положения ─────────────────────────────────────────────────────────
@@ -675,7 +675,7 @@ final class RecorderWidget {
 
     // Вызывается только после перетаскивания мышкой (WidgetPanel.onDragEnd).
     func rememberPlace(allowHidden: Bool = false) {
-        guard surfaceHost?.presentsWindow != false, !prompt.isActive, let p = panel, (allowHidden || p.isVisible),
+        guard surfaceHost?.presentsWindow != false, let p = panel, (allowHidden || p.isVisible),
               let screen = p.screen ?? NSScreen.main else { return }
         let inset = WidgetPlacement.inset(of: surfaceHost?.compactFrame ?? p.frame, in: screen.visibleFrame)
         UserDefaults.standard.set(inset.stored, forKey: Self.insetKey)

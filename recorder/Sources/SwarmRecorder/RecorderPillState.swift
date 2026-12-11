@@ -199,13 +199,8 @@ extension RecorderWidget {
         if let arrow = sharedPill.expandButton { card.addSubview(arrow, positioned: .above, relativeTo: nil) }
     }
     func movePillAnchor(by offset: CGSize) {
-        guard let panel else { return }
-        let moved = (surfaceHost?.compactFrame ?? panel.frame).offsetBy(dx: offset.width, dy: offset.height)
-        let center = CGPoint(x: moved.midX, y: moved.midY)
-        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(center) }) ?? panel.screen ?? NSScreen.main else { return }
-        let frame = PillDrag.movedAnchor(surfaceHost?.compactFrame ?? panel.frame, by: offset, in: screen.visibleFrame)
-        surfaceHost?.position(frame)
-        if surfaceHost == nil { panel.setFrameOrigin(frame.origin) }
+        guard let host = surfaceHost else { return }
+        host.move(by: offset)
         rememberPlace(allowHidden: true)
         sharedPill.onMoved?()
     }

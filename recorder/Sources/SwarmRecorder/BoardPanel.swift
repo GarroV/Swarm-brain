@@ -267,7 +267,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
     func show(makeKey: Bool) {
         recordingNav.select(.board)
         if let host = surfaceHost {
-            _ = host.target(for: window.frame.size)
+            _ = host.target(for: window.frame.size, preserveDirection: host.page == .board)
             host.reserveBeeSlot(in: headerRow, bee: recordMark)
             window.contentView = nil
             host.window.styleMask.insert(.resizable)
