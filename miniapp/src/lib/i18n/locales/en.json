@@ -142,5 +142,6 @@
   "miniapp.auth.approveButton": "Confirm sign-in",
   "miniapp.auth.loading": "Checking sign-in…",
   "miniapp.auth.deviceKey": "Use device key here",
-  "miniapp.auth.switchAccount": "Use another account"
+  "miniapp.auth.switchAccount": "Use another account",
+  "settings.claudeDesktop.description": "Claude Desktop gets access to the knowledge base, meetings and tasks — it searches and answers right on your Mac. The token is separate from bumblebee; it lasts 3 months and renews while Claude uses it."
 }

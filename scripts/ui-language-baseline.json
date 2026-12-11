@@ -407,13 +407,6 @@
   },
   {
     "file": "miniapp/src/components/SettingsScreen.tsx",
-    "context": "jsx-text",
-    "text": "Claude Desktop получает доступ к базе знаний, встречам и задачам — ищет и отвечает по делу прямо на твоём Mac. Токен отдельный от bumblebee, живёт 30 дней — потом выпусти новый здесь же.",
-    "count": 1,
-    "reason": "Унаследованный литерал SettingsScreen.tsx на origin/main 39bac434; #735 ограничен сторожем новых строк, полный перевод отдельно (решение 2026-10-19)."
-  },
-  {
-    "file": "miniapp/src/components/SettingsScreen.tsx",
     "context": "children",
     "text": "Перевыпустить команду установки",
     "count": 1,

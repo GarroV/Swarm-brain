@@ -22,7 +22,7 @@ import { NotificationSoundToggle } from "@/components/settings/NotificationSound
 import { useGranolaSave } from "@/components/settings/useGranolaSave";
 import { AppearanceSection, BackdropSection } from "@/components/profile/BackdropSection";
 import { PasskeysSection } from "@/components/profile/PasskeysSection";
-import { useDt, useIsDemo } from "@/components/roy/nav";
+import { useDt, useIsDemo, useT } from "@/components/roy/nav";
 import { SectionLabel } from "@/components/roy/ui";
 
 import { Button } from "@/components/ui/button";
@@ -614,6 +614,7 @@ export function GoogleCalendarSection() {
 // Токен отдельный от рекордера, живёт 3 месяца и продлевается при использовании.
 
 export function ClaudeDesktopSection() {
+  const t = useT();
   const confirm = useConfirm();
   const [active, setActive] = useState<boolean | null>(null);
   // undefined — сервер ещё не отдаёт поле; null — клиент ни разу не обращался.
@@ -669,7 +670,7 @@ export function ClaudeDesktopSection() {
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        Claude Desktop получает доступ к базе знаний, встречам и задачам — ищет и отвечает по делу прямо на твоём Mac. Токен отдельный от bumblebee, живёт 3 месяца и продлевается, пока Claude им пользуется.
+        {t("settings.claudeDesktop.description")}
       </p>
 
       {active && !oneLiner && <IntegrationStatusLine active lastSeenAt={lastSeenAt} staleDays={STALE_DAYS.claude} />}

@@ -144,7 +144,8 @@ export const dictionaries = {
     "miniapp.auth.approveButton": "Confirm sign-in",
     "miniapp.auth.loading": "Checking sign-in…",
     "miniapp.auth.deviceKey": "Use device key here",
-    "miniapp.auth.switchAccount": "Use another account"
+    "miniapp.auth.switchAccount": "Use another account",
+    "settings.claudeDesktop.description": "Claude Desktop gets access to the knowledge base, meetings and tasks — it searches and answers right on your Mac. The token is separate from bumblebee; it lasts 3 months and renews while Claude uses it."
   },
   "ru": {
     "settings.scribaNotifications.title": "Уведомления Scriba в Telegram",
@@ -290,6 +291,7 @@ export const dictionaries = {
     "miniapp.auth.approveButton": "Подтвердить вход",
     "miniapp.auth.loading": "Проверяем вход…",
     "miniapp.auth.deviceKey": "Использовать ключ здесь",
-    "miniapp.auth.switchAccount": "Войти другим аккаунтом"
+    "miniapp.auth.switchAccount": "Войти другим аккаунтом",
+    "settings.claudeDesktop.description": "Claude Desktop получает доступ к базе знаний, встречам и задачам — ищет и отвечает по делу прямо на твоём Mac. Токен отдельный от bumblebee, живёт 3 месяца и продлевается, пока Claude им пользуется."
   }
 } as const;

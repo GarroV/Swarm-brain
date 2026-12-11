@@ -142,5 +142,6 @@
   "miniapp.auth.approveButton": "Подтвердить вход",
   "miniapp.auth.loading": "Проверяем вход…",
   "miniapp.auth.deviceKey": "Использовать ключ здесь",
-  "miniapp.auth.switchAccount": "Войти другим аккаунтом"
+  "miniapp.auth.switchAccount": "Войти другим аккаунтом",
+  "settings.claudeDesktop.description": "Claude Desktop получает доступ к базе знаний, встречам и задачам — ищет и отвечает по делу прямо на твоём Mac. Токен отдельный от bumblebee, живёт 3 месяца и продлевается, пока Claude им пользуется."
 }
