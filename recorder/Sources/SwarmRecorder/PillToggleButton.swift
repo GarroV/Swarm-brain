@@ -21,6 +21,7 @@ final class PillToggleButton: NSButton {
         hovered = value
         WidgetHover.apply(to: self, hovered: value, scale: 1.05, offset: CGSize(width: -0.4, height: isFlipped ? 0.4 : -0.4))
         if !cornerControl { layer?.backgroundColor = value ? LayerPaint.cg(BoardTheme.amberSoft, in: self) : NSColor.clear.cgColor }
+        updateBeacon()
         needsDisplay = true
     }
     override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsets() }
@@ -60,6 +61,16 @@ final class PillToggleButton: NSButton {
         NSLayoutConstraint.activate([widthAnchor.constraint(equalToConstant: expanded ? 22 : 28),
                                      heightAnchor.constraint(equalToConstant: expanded ? 22 : 28)])
         setContentHuggingPriority(.required, for: .horizontal)
+        updateBeacon()
+    }
+    private func updateBeacon() {
+        layer?.removeAnimation(forKey: "arrow.pulse")
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        let pulse = CABasicAnimation(keyPath: "opacity")
+        pulse.fromValue = 1; pulse.toValue = hovered ? 0.85 : 0.58
+        pulse.duration = hovered ? 0.8 : 1.5
+        pulse.autoreverses = true; pulse.repeatCount = .infinity
+        layer?.add(pulse, forKey: "arrow.pulse")
     }
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
@@ -68,7 +79,6 @@ final class PillToggleButton: NSButton {
         return super.hitTest(point)
     }
     override func draw(_ dirtyRect: NSRect) {
-        guard cornerControl else { super.draw(dirtyRect); return }
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         if isFlipped {
@@ -76,19 +86,7 @@ final class PillToggleButton: NSButton {
             var flip = transform; flip.scale(x: 1, y: -1)
             (flip as NSAffineTransform).concat()
         }
-        let corner = NSBezierPath()
-        corner.move(to: .zero); corner.line(to: NSPoint(x: bounds.width, y: 0))
-        corner.line(to: NSPoint(x: 0, y: bounds.height)); corner.close()
-        RoyArt.amber.withAlphaComponent(isHighlighted || hovered ? 0.25 : 0.10).setFill(); corner.fill()
-        let edge = NSBezierPath()
-        edge.move(to: NSPoint(x: 0, y: bounds.height)); edge.line(to: NSPoint(x: bounds.width, y: 0))
-        edge.lineWidth = 0.7; RoyArt.amber.withAlphaComponent(0.35).setStroke(); edge.stroke()
-        let arrow = NSBezierPath()
-        arrow.move(to: NSPoint(x: 13, y: 13)); arrow.line(to: NSPoint(x: 5, y: 5))
-        arrow.move(to: NSPoint(x: 5, y: 12)); arrow.line(to: NSPoint(x: 5, y: 5))
-        arrow.line(to: NSPoint(x: 12, y: 5))
-        arrow.lineWidth = 1.8; arrow.lineCapStyle = .round; arrow.lineJoinStyle = .round
-        RoyArt.amber.setStroke(); arrow.stroke()
+        PillCornerArt.draw(in: bounds, highlighted: isHighlighted || hovered)
     }
     required init?(coder: NSCoder) { nil }
 }

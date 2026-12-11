@@ -33,6 +33,10 @@ enum RoyArt {
         MarkRenderer.chipImage(mark, size: s, glyphColor: recording ? .systemRed : .white)
     }
 
+    static func widgetGlyphImage(size s: CGFloat, recording: Bool) -> NSImage {
+        MarkRenderer.glyphImage(mark, size: s, color: recording ? .systemRed : BoardTheme.ink)
+    }
+
     // Та же марка прямо в текущий контекст.
     static func drawMark(in s: CGFloat) {
         MarkRenderer.drawChip(mark, size: s)

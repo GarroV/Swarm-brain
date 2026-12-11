@@ -63,10 +63,10 @@ import RecorderKit
     if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
         check(idlePulse == nil && recordingPulse == nil, "reduced motion keeps steady state indicators")
     } else {
-        check(idlePulse?.duration == 1.5 && recordingPulse?.duration == 0.7,
-              "the bee pulses gently while idle and faster while recording")
-        check((idlePulse?.toValue as? Double) == 0.72 && (recordingPulse?.toValue as? Double) == 0.5,
-              "recording pulse is visibly stronger than the idle pulse")
+        check(idlePulse?.duration == 1.5 && recordingPulse == nil,
+              "the bee pulses while idle and stays steadily lit while recording")
+        check((idlePulse?.toValue as? Double) == 0.58,
+              "the idle bee has a visible gentle pulse")
     }
     check(widget.recMark.layer?.shadowColor == NSColor.systemRed.cgColor,
           "recording is distinguished by a red glow on the bee")
@@ -81,6 +81,16 @@ import RecorderKit
     }
     check(redPixels(widget.recMark.image!) > redPixels(widget.sharedPill.mark.image!) + 20,
           "recording bee glyph itself is visibly red")
+    let glyphBitmap = NSBitmapImageRep(data: widget.sharedPill.mark.image!.tiffRepresentation!)!
+    var transparent = 0
+    for y in 0..<glyphBitmap.pixelsHigh { for x in 0..<glyphBitmap.pixelsWide {
+        if (glyphBitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) < 0.1 { transparent += 1 }
+    } }
+    check(transparent > glyphBitmap.pixelsWide * glyphBitmap.pixelsHigh * 4 / 10,
+          "the bee has a transparent canvas instead of a square plate")
+    let arrowPulse = disclosure.layer?.animation(forKey: "arrow.pulse") as? CABasicAnimation
+    check(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? arrowPulse == nil : arrowPulse?.duration == 1.5,
+          "the corner arrow has its own idle beacon")
     let content = widget.panel!.contentView!
     content.subviews.forEach { $0.isHidden = true }
     widget.sharedPill.row.isHidden = false
@@ -91,7 +101,7 @@ import RecorderKit
     let insets = arrow.alignmentRectInsets
     check(arrow.image != nil && arrow.layer?.backgroundColor == NSColor.clear.cgColor &&
           [insets.top, insets.left, insets.bottom, insets.right].allSatisfy { $0 == 0 },
-          "disclosure uses a light arrow without a filled box")
+          "corner disclosure has no square button background")
     print("WIDGET GEOMETRY card=\(content.bounds) arrow=\(arrow.frame) bee=\(widget.sharedPill.row.frame)")
     check(arrow.frame.minX >= 0 && arrow.frame.maxX <= content.bounds.midX + 1 &&
           arrow.frame.minY >= 0 && arrow.frame.minY < 8, "expand arrow is at the bottom left")

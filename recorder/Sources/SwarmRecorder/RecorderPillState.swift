@@ -50,6 +50,16 @@ final class TaskBadgeMarkView: NSImageView {
     private var hoverTracking: NSTrackingArea?
     private var hovered = false
     private var beaconRecording = false
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateGlyph(recording: beaconRecording)
+    }
+    private func updateGlyph(recording: Bool) {
+        let size = image?.size.width ?? max(32, bounds.width)
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            image = RoyArt.widgetGlyphImage(size: size, recording: recording)
+        }
+    }
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let hoverTracking { removeTrackingArea(hoverTracking) }
@@ -74,13 +84,11 @@ final class TaskBadgeMarkView: NSImageView {
     var onDrag: ((CGSize) -> Void)?
     static func recordingButton(recording: Bool, onClick: @escaping () -> Void) -> TaskBadgeMarkView {
         let mark = TaskBadgeMarkView()
-        mark.image = RoyArt.markImage(size: 32)
+        mark.image = RoyArt.widgetGlyphImage(size: 32, recording: recording)
         mark.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([mark.widthAnchor.constraint(equalToConstant: 32),
                                      mark.heightAnchor.constraint(equalToConstant: 32)])
         mark.setRecordingAction(recording: recording)
-        mark.layer?.backgroundColor = NSColor(srgbRed: 0.10, green: 0.08, blue: 0.05, alpha: 1).cgColor
-        mark.layer?.cornerRadius = 9
         mark.onClick = onClick
         return mark
     }
@@ -91,11 +99,13 @@ final class TaskBadgeMarkView: NSImageView {
         setAccessibilityRole(.button)
         setAccessibilityLabel(label)
         setAccessibilityIdentifier(recording ? "pill.record.stop" : "pill.record.start")
+        beaconRecording = recording
+        updateGlyph(recording: recording)
         if animate { setBeacon(recording: recording) }
     }
     func setBeacon(recording: Bool) {
         beaconRecording = recording
-        image = RoyArt.markImage(size: image?.size.width ?? max(32, bounds.width), recording: recording)
+        updateGlyph(recording: recording)
         wantsLayer = true
         guard let layer else { return }
         layer.shadowColor = (recording ? NSColor.systemRed : RoyArt.amber).cgColor
@@ -103,10 +113,10 @@ final class TaskBadgeMarkView: NSImageView {
         layer.shadowOffset = .zero
         layer.shadowOpacity = hovered ? 1 : (recording ? 0.8 : 0.45)
         layer.removeAnimation(forKey: "bee.pulse")
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        guard !recording, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         let pulse = CABasicAnimation(keyPath: "opacity")
-        pulse.fromValue = 1.0; pulse.toValue = recording ? 0.5 : 0.72
-        pulse.duration = recording ? 0.7 : 1.5
+        pulse.fromValue = 1.0; pulse.toValue = 0.58
+        pulse.duration = 1.5
         pulse.autoreverses = true; pulse.repeatCount = .infinity
         layer.add(pulse, forKey: "bee.pulse")
     }
