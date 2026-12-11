@@ -38,7 +38,7 @@ import { ALL_MEETING_SOURCES } from "../_shared/sources.ts";
 import { isFeedbackStatus } from "../_shared/feedback-categories.ts";
 import { normalizeExtractedEventDate, todayIso } from "../_shared/llm-date.ts";
 import { canViewEntry, entryAccessError, type EntryAccessRow, entryVisibilityOr } from "../_shared/entries/access.ts";
-import { markClientSeen } from "../_shared/client-seen.ts";
+import { markMcpTokenUsed } from "../_shared/mcp-token.ts";
 import { withTokenIdentity } from "./identity.ts";
 import { TOOLS } from "./tool-definitions.ts";
 import { toolKind, withAnnotations } from "./annotations.ts";
@@ -973,8 +973,8 @@ Deno.serve(async (req: Request) => {
     if (check.ok) {
       verifiedTelegramId = check.telegramId;
       tokenHashHex = hashHex;
-      // Отметка «Claude Desktop жив» для карточки интеграции (#921); ошибка записи запрос не роняет.
-      await markClientSeen(supabase, check.telegramId, chatgptToken ? "chatgpt" : "mcp");
+      // Отметка «клиент жив» (#921) и скользящий год ключа ChatGPT; сбой записи запрос не роняет.
+      await markMcpTokenUsed(supabase, check.telegramId, chatgptToken ? hashHex : null);
     } else {
       tokenError = bearer.startsWith("smcp_gpt_") ? check.error.replaceAll("Claude Desktop", "ChatGPT") : check.error;
     }

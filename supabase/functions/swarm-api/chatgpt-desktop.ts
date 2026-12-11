@@ -2,7 +2,7 @@ import { logAccess } from "../_shared/access-events.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { buildChatGptSetupOneLiner } from "../_shared/chatgpt-setup-script.ts";
 import { sha256Hex } from "../_shared/mcp-setup-script.ts";
-import { mcpTokenExpiry } from "../_shared/mcp-token.ts";
+import { chatgptTokenExpiry } from "../_shared/mcp-token.ts";
 import { apiErr, json } from "./http.ts";
 
 export async function handleChatGptDesktop(
@@ -33,7 +33,7 @@ export async function handleChatGptDesktop(
     const token = "smcp_gpt_" + crypto.randomUUID().replaceAll("-", "");
     const { data, error } = await supabase.from("allowed_users").update({
       chatgpt_mcp_token_hash: await sha256Hex(token),
-      chatgpt_mcp_token_expires_at: mcpTokenExpiry(),
+      chatgpt_mcp_token_expires_at: chatgptTokenExpiry(),
       chatgpt_mcp_last_seen_at: null,
     }).eq("telegram_id", telegramId).select("telegram_id").maybeSingle();
     if (error || !data) return apiErr(500, "Could not create connection", origin);
