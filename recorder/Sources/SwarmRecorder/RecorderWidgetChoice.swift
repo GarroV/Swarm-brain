@@ -3,11 +3,11 @@ import RecorderKit
 
 extension RecorderWidget {
     func choiceRow(_ c: Choice, index: Int) -> NSView {
-        let title = NSTextField(labelWithString: c.notice.title)
+        let title = NSTextField(wrappingLabelWithString: c.notice.title)
         title.font = .systemFont(ofSize: 12, weight: .semibold)
         title.textColor = NSColor(white: 1, alpha: 0.95)
-        title.lineBreakMode = .byTruncatingTail
-        title.maximumNumberOfLines = 1
+        title.lineBreakMode = .byWordWrapping
+        title.maximumNumberOfLines = 2
         title.toolTip = c.notice.title
         let when = NSTextField(labelWithString: c.notice.subtitle)
         when.font = .systemFont(ofSize: 11, weight: .regular)
@@ -16,7 +16,7 @@ extension RecorderWidget {
         when.isHidden = c.notice.subtitle.isEmpty
         for label in [title, when] {
             label.translatesAutoresizingMaskIntoConstraints = false
-            label.widthAnchor.constraint(lessThanOrEqualToConstant: 232).isActive = true
+            label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         }
         let join = NSButton()
         textButton(join, title: "Подключиться", filled: true, action: #selector(joinChoiceAction(_:)))
@@ -45,7 +45,10 @@ extension RecorderWidget {
         let row = NSStackView(views: [title, when, buttons, failure])
         row.orientation = .vertical
         row.alignment = .leading
-        row.spacing = 3
+        row.spacing = 6
+        title.widthAnchor.constraint(equalTo: row.widthAnchor).isActive = true
+        when.widthAnchor.constraint(equalTo: row.widthAnchor).isActive = true
+        row.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 8, right: 0)
         return row
     }
 

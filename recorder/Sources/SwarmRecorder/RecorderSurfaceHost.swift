@@ -152,7 +152,9 @@ final class RecorderSurfaceHost {
 
     func showOffer(_ view: NSView, size: NSSize) {
         if page == .board || page == .notes { return }
-        show(.offer, content: view, size: NSSize(width: max(320, size.width), height: size.height + 64))
+        let frame = target(for: size)
+        let fitted = (view as? RecorderOfferCard)?.fittedSize(width: frame.width, beeOnRight: growsLeft, beeAtTop: growsDown) ?? frame.size
+        show(.offer, content: view, size: fitted)
     }
     func clearOffer() { if page == .offer { collapse() } }
 
@@ -190,11 +192,9 @@ final class RecorderSurfaceHost {
         let bee = NSRect(x: compactFrame.minX - window.frame.minX, y: compactFrame.minY - window.frame.minY, width: 64, height: 64)
         badge.frame = bee
         if let content {
-            let inset: CGFloat = page == .offer ? 10 : 0
-            let size = page == .offer ? NSSize(width: contentSize.width - 20, height: contentSize.height - 74) : contentSize
-            content.frame = NSRect(x: growsLeft ? bee.maxX - size.width + inset : bee.minX + inset,
-                                   y: growsDown ? bee.maxY - size.height - (page == .offer ? 64 : 0) : bee.minY + (page == .offer ? 64 : 0),
-                                   width: size.width, height: size.height)
+            content.frame = NSRect(x: growsLeft ? bee.maxX - contentSize.width : bee.minX,
+                                   y: growsDown ? bee.maxY - contentSize.height : bee.minY,
+                                   width: contentSize.width, height: contentSize.height)
         }
         notice?.frame = NSRect(x: growsLeft ? bee.maxX - noticeSize.width - 10 : bee.minX + 10,
                                y: growsDown ? bee.maxY - noticeSize.height - 66 : bee.minY + 66,

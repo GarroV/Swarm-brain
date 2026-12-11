@@ -54,7 +54,7 @@ final class RecorderWidget {
     var systemLevelProvider: (() -> Float)?
 
     private(set) var surfaceHost: RecorderSurfaceHost?
-    private let bannerContainer = NSView()
+    private let bannerContainer = RecorderOfferCard()
     private(set) var panel: NSPanel?   // чтение — SelfTestProbe (самопроверки)
     /// Фактическая рамка окна для самопроверок положения.
     var currentFrame: CGRect? { surfaceHost?.compactFrame ?? panel?.frame }
@@ -189,7 +189,7 @@ final class RecorderWidget {
         hideChoice()
         bannerTitle.stringValue = notice.title
         bannerTitle.toolTip = notice.title          // название целиком, если обрезалось
-        setSubtitle(reminder ? BoardL10n.text("reminder.subtitle", lang: BoardL10n.language()) : notice.subtitle, lines: 1)
+        setSubtitle(reminder ? "Идёт звонок — запись выключена" : notice.subtitle, lines: 1)
         bannerSubtitle.toolTip = nil
         bannerJoin.isHidden = !canJoin || reminder
         bannerRecord.isHidden = false
@@ -217,10 +217,12 @@ final class RecorderWidget {
         shownChoiceMissed = choices.map(\.missed)
         bannerTitle.stringValue = "Встречи в одно время"
         bannerTitle.toolTip = nil
-        setSubtitle(reminder ? BoardL10n.text("reminder.subtitle", lang: BoardL10n.language()) : "Выбери, куда подключиться", lines: 1)
+        setSubtitle("Выберите встречу", lines: 1)
         reminderStyle = reminder
         bannerSubtitle.toolTip = nil
-        choiceStack.setViews(choices.enumerated().map { choiceRow($0.element, index: $0.offset) }, in: .top)
+        let rows = choices.enumerated().map { choiceRow($0.element, index: $0.offset) }
+        choiceStack.setViews(rows, in: .top)
+        for row in rows { row.widthAnchor.constraint(equalTo: choiceStack.widthAnchor).isActive = true }
         shownChoiceKeys = choices.map(\.key)
         choiceStack.isHidden = false
         bannerButtons.isHidden = true
@@ -466,23 +468,10 @@ final class RecorderWidget {
             ])
         }
         configurePillAccessories(in: card, meter: micRow, processing: [procSpinner, procCheck, procDismissBtn])
-        // Баннер — текстовый блок, он читается слева направо: центрировать его нельзя,
-        // иначе при коротком названии слева зияет пустота, а название «плывёт».
         bannerRow.translatesAutoresizingMaskIntoConstraints = false
-        bannerRow.edgeInsets = NSEdgeInsets(top: 10, left: 14, bottom: 10, right: 12)
-        bannerContainer.addSubview(bannerRow)
-        NSLayoutConstraint.activate([
-            bannerRow.leadingAnchor.constraint(equalTo: bannerContainer.leadingAnchor),
-            bannerRow.centerYAnchor.constraint(equalTo: bannerContainer.centerYAnchor)
-        ])
-        // ✕ живёт в правом верхнем углу карточки, а не в стеке: в стеке он ездил за длиной
-        // названия и при коротком прилипал к тексту.
         bannerClose.translatesAutoresizingMaskIntoConstraints = false
-        bannerContainer.addSubview(bannerClose)
-        NSLayoutConstraint.activate([
-            bannerClose.trailingAnchor.constraint(equalTo: bannerContainer.trailingAnchor, constant: -12),
-            bannerClose.topAnchor.constraint(equalTo: bannerContainer.topAnchor, constant: 12)
-        ])
+        bannerContainer.configure(title: bannerTitle, subtitle: bannerSubtitle, body: bannerRow,
+                                  close: bannerClose, accent: bannerAccent)
         p.contentView = card
         panel = p
         surfaceHost = RecorderSurfaceHost(window: p, badge: card)
@@ -501,8 +490,8 @@ final class RecorderWidget {
         bannerAccent.layer?.backgroundColor = RoyArt.amber.cgColor
         bannerAccent.layer?.cornerRadius = 2
         bannerAccent.translatesAutoresizingMaskIntoConstraints = false
-        bannerAccent.widthAnchor.constraint(equalToConstant: 4).isActive = true
-        bannerAccent.heightAnchor.constraint(equalToConstant: 62).isActive = true
+        bannerAccent.widthAnchor.constraint(equalToConstant: 2).isActive = true
+        bannerAccent.heightAnchor.constraint(equalToConstant: 28).isActive = true
 
         bannerTitle.font = .systemFont(ofSize: 13, weight: .semibold)
         bannerTitle.textColor = NSColor(white: 1, alpha: 0.95)
@@ -512,23 +501,20 @@ final class RecorderWidget {
         bannerSubtitle.textColor = NSColor(white: 1, alpha: 0.55)
         bannerSubtitle.lineBreakMode = .byTruncatingTail
         bannerSubtitle.maximumNumberOfLines = 1
-        for label in [bannerTitle, bannerSubtitle] {
-            label.translatesAutoresizingMaskIntoConstraints = false
-            label.widthAnchor.constraint(lessThanOrEqualToConstant: 232).isActive = true
-        }
+        for label in [bannerTitle, bannerSubtitle] { label.translatesAutoresizingMaskIntoConstraints = false }
 
         // Главное действие — «Подключиться»: один клик заходит в звонок И включает запись,
         // чтобы не бежать в календарь. Поэтому она залита янтарём, а «Записать» — вторичная.
         textButton(bannerJoin, title: "Подключиться", filled: true, action: #selector(joinAction))
         bannerJoin.toolTip = "Откроет звонок и включит запись"
-        textButton(bannerRecord, title: BoardL10n.text("nudge.record", lang: BoardL10n.language()), filled: false,
+        textButton(bannerRecord, title: "Записать", filled: false,
                    action: #selector(recordAction))
-        textButton(bannerNotNow, title: BoardL10n.text("reminder.notNow", lang: BoardL10n.language()),
+        textButton(bannerNotNow, title: "Не сейчас",
                    filled: false, action: #selector(dismissAction))
         bannerNotNow.setAccessibilityIdentifier("reminder.notNow")
         bannerNotNow.isHidden = true
         iconButton(bannerClose, symbol: "xmark", color: NSColor(white: 1, alpha: 0.5), action: #selector(dismissAction))
-        sizeIcon(bannerClose, 11)
+        sizeIcon(bannerClose, 16)
         bannerClose.toolTip = "Не записывать эту встречу"
         bannerClose.setAccessibilityIdentifier("banner.close")
         bannerClose.setAccessibilityLabel("Закрыть")
@@ -556,16 +542,18 @@ final class RecorderWidget {
         bannerColumn.alignment = .leading
         choiceStack.orientation = .vertical
         choiceStack.alignment = .leading
-        choiceStack.spacing = 16
-        choiceStack.edgeInsets = NSEdgeInsets(top: 4, left: 0, bottom: 2, right: 0)
+        choiceStack.spacing = 10
+        choiceStack.edgeInsets = NSEdgeInsets()
         choiceStack.isHidden = true
 
-        bannerColumn.setViews([bannerTitle, bannerSubtitle, choiceStack, bannerButtons, missedFailure], in: .top)
+        bannerColumn.setViews([choiceStack, bannerButtons, missedFailure], in: .top)
+        choiceStack.widthAnchor.constraint(equalTo: bannerColumn.widthAnchor).isActive = true
 
         bannerRow.orientation = .horizontal
         bannerRow.spacing = 10
         bannerRow.alignment = .top
-        bannerRow.setViews([bannerAccent, bannerColumn], in: .leading)
+        bannerRow.setViews([bannerColumn], in: .leading)
+        bannerColumn.widthAnchor.constraint(equalTo: bannerRow.widthAnchor).isActive = true
         bannerRow.isHidden = true
     }
 
@@ -675,9 +663,8 @@ final class RecorderWidget {
     /// Размер под текущее состояние: баннер — по своему контенту, остальное — квадратный виджет.
     func currentSize() -> CGSize {   // не private: SelfTestProbe снимает кадр в целевом размере
         guard !bannerRow.isHidden else { return CGSize(width: 64, height: 64) }
-        let fit = bannerRow.fittingSize
-        return CGSize(width: max(Self.bannerMinSize.width, fit.width + 20),
-                      height: max(Self.bannerMinSize.height, fit.height + 20))
+        let width = surfaceHost?.frame(for: NSSize(width: 360, height: 300)).width ?? 360
+        return bannerContainer.fittedSize(width: width)
     }
 
     // ── Память положения ─────────────────────────────────────────────────────────

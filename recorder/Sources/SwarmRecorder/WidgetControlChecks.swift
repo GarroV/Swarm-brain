@@ -190,6 +190,7 @@ import RecorderKit
         check(widget.sharedPill.processingControls?.isHidden == (mode != .processing), "processing controls use their own footer")
     }
     runRecorderSurfaceChecks(widget: widget)
+    runRecorderOfferChecks()
     check(app.windows.allSatisfy { !$0.isVisible }, "checks did not show any windows")
     print("WIDGET PASS \(checks) checks")
 }
