@@ -5,6 +5,7 @@
 // она только говорит, прошёл ли шаг. Куку с отметкой «шаг пройден» ставит Pages.
 // Операции: start/finish — второй шаг; enroll_start/enroll_finish — ключ нового устройства по
 // ссылке «Добавить устройство» (ссылку выдаёт swarm-api, POST /me/passkeys/device-link).
+import { type ApprovalBody, type ApprovalStore, handleApproval } from "./miniapp-approval.ts";
 import { timingSafeEq } from "../_shared/timing-safe.ts";
 import { finishStep, startStep, type StepDeps } from "../_shared/passkeys/flow.ts";
 import { finishEnrollment, startEnrollment } from "../_shared/passkeys/device-link.ts";
@@ -24,6 +25,7 @@ export async function hmacHex(secret: string, data: string): Promise<string> {
 
 export type HandlerDeps = StepDeps & {
   secret: string;
+  approvals?: ApprovalStore;
   /** Имя для окна ключа; null — человека нет в allowed_users (удалён): шаг ему не нужен. */
   userNameOf: (telegramId: number) => Promise<string | null>;
 };
@@ -34,7 +36,7 @@ const json = (payload: unknown, status = 200) =>
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 
-type Body = {
+type Body = ApprovalBody & {
   op?: unknown;
   ts?: unknown;
   telegram_id?: unknown;
@@ -67,6 +69,11 @@ export async function handlePasskeyRequest(req: Request, deps: HandlerDeps): Pro
 
   const userName = await deps.userNameOf(telegramId);
   if (userName === null) return json({ ok: false, reason: "unknown_user" }, 403);
+
+  if (typeof body.op === "string" && body.op.startsWith("miniapp_")) {
+    if (!deps.approvals) return json({ error: "not configured" }, 503);
+    return handleApproval(body, telegramId, deps.approvals);
+  }
 
   if (body.op === "start") {
     const r = await startStep(deps, { telegramId, origin: body.origin, userName, here: body.here === true });

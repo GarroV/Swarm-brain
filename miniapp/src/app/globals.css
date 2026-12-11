@@ -454,3 +454,14 @@ html[data-backdrop="custom"] :is(.bg-popover, [data-slot="popover-content"], [da
 }
 .rec-dot { animation: rec-breathe 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .rec-dot { animation: none; } }
+
+/* Full-screen Telegram: reserve device insets plus the native close/menu controls. */
+html[data-telegram="true"] body {
+  padding: var(--swarm-tg-top, 0px) var(--swarm-tg-right, 0px) var(--swarm-tg-bottom, 0px) var(--swarm-tg-left, 0px);
+  min-height: 100dvh;
+}
+html[data-telegram="true"] {
+  --swarm-app-height: calc(100dvh - var(--swarm-tg-top, 0px) - var(--swarm-tg-bottom, 0px));
+}
+html[data-telegram="true"] .roy-shell { height: var(--swarm-app-height); }
+.auth-step-screen { min-height: var(--swarm-app-height, 100dvh); }

@@ -8,14 +8,17 @@ import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import type { Me } from "@/types";
 import { logout } from "@/lib/api";
 import { runStep } from "./PasskeyStep";
-import { miniAppKeyBlocked, telegramApp } from "@/lib/telegramMiniApp";
+import { miniAppSupportsKey, telegramApp } from "@/lib/telegramMiniApp";
+
+import { getDictionaryTranslator } from "@/lib/i18n";
+import { MiniAppBrowserApproval } from "./MiniAppBrowserApproval";
 
 type Stage = "idle" | "busy" | "failed" | "unsupported";
 
 export function SecondStepGate({ me }: { me: Me }) {
   const en = me.language === "en";
   const t = (ru: string, enText: string) => (en ? enText : ru);
-  const dt = t;
+  const copy = getDictionaryTranslator(me.language ?? "ru");
   const [stage, setStage] = useState<Stage>("idle");
   const [inTelegram, setInTelegram] = useState(false);
   const started = useRef(false);
@@ -42,33 +45,39 @@ export function SecondStepGate({ me }: { me: Me }) {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    setInTelegram(!!telegramApp());
-    if (!browserSupportsWebAuthn() || miniAppKeyBlocked()) setStage("unsupported");
+    const tg = !!telegramApp();
+    setInTelegram(tg);
+    if (tg) {
+      setStage("unsupported");
+      void miniAppSupportsKey().then((supported) => {
+        if (supported) void attempt(true);
+        else setStage("unsupported");
+      });
+    } else if (!browserSupportsWebAuthn()) setStage("unsupported");
     else void attempt(true);
   }, []);
 
   const signOut = async () => { await logout(); window.location.href = "/login"; };
 
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 text-foreground">
-      <div className="flex w-full max-w-[400px] flex-col gap-4 rounded-[14px] border border-line bg-surface p-6">
-        <h1 className="font-semibold text-ink" style={{ fontSize: 20 }}>{t("Подтвердите вход по Touch ID", "Confirm sign-in with Touch ID")}</h1>
-        {inTelegram && <a className="text-primary underline" href="https://swarm-team.app/" target="_blank" rel="noopener noreferrer"
-          onClick={(event) => { const app = telegramApp(); if (app?.openLink) { event.preventDefault(); app.openLink("https://swarm-team.app/"); } }}>
-          {dt("Если ключ не открывается — продолжить в браузере", "If the device key doesn't open, continue in your browser")}
-        </a>}
+    <div className="auth-step-screen flex items-start justify-center bg-background px-4 py-10 text-foreground sm:items-center">
+      <div className="flex w-full max-w-[400px] flex-col gap-4 rounded-[14px] border border-line bg-surface p-5">
+        <h1 className="font-semibold text-ink" style={{ fontSize: 20 }}>{inTelegram ? copy("miniapp.auth.title") : t("Подтвердите вход по Touch ID", "Confirm sign-in with Touch ID")}</h1>
+        {inTelegram && (stage === "unsupported" || stage === "failed") && <MiniAppBrowserApproval language={me.language ?? "ru"} />}
+        {(!inTelegram || stage === "busy" || stage === "idle") && <>
         <p className="text-ink-soft" style={{ fontSize: 14, lineHeight: 1.5 }}>
           {stage === "unsupported"
             ? t("Этот браузер не умеет Touch ID. Откройте SWARM в Chrome или Safari.", "This browser doesn't support Touch ID. Open SWARM in Chrome or Safari.")
             : t("Приложите палец — окно Touch ID откроется само. Не открылось — нажмите кнопку.", "Use your fingerprint — the Touch ID prompt opens by itself. If it doesn't, press the button.")}
         </p>
-        {stage === "failed" && (
+        </>}
+        {stage === "failed" && !inTelegram && (
           <p className="text-ink-mute" style={{ fontSize: 13 }}>{t("Не получилось. Нажмите ещё раз.", "That didn't work. Try again.")}</p>
         )}
-        {stage !== "unsupported" && (
+        {stage !== "unsupported" && (!inTelegram || stage !== "failed") && (
           <button type="button" onClick={() => void attempt(false)} disabled={stage === "busy"}
             className="rounded-[10px] bg-primary px-4 py-2.5 font-semibold text-primary-foreground disabled:opacity-60" style={{ fontSize: 14 }}>
-            {stage === "busy" ? t("Ждём Touch ID…", "Waiting for Touch ID…") : t("Подтвердить по Touch ID", "Confirm with Touch ID")}
+            {stage === "busy" ? t("Ждём Touch ID…", "Waiting for Touch ID…") : inTelegram ? copy("miniapp.auth.deviceKey") : t("Подтвердить по Touch ID", "Confirm with Touch ID")}
           </button>
         )}
         <button type="button" onClick={() => void signOut()} className="self-start text-ink-mute underline underline-offset-2" style={{ fontSize: 13 }}>
