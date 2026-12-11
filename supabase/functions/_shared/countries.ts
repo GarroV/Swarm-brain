@@ -154,6 +154,20 @@ export function detectAliasCountries(text: string, aliases: Record<string, strin
   return [...found];
 }
 
+/** One complete country name/code, including supported Russian inflections; never a longer sentence. */
+export function exactCountry(raw: string): string | null {
+  const text = raw.trim();
+  const code = normalizeCountry(text);
+  if (code) return code;
+  const matches = new Set(
+    Object.entries(ALIASES).filter(([alias]) =>
+      /[а-яё]/iu.test(alias) && new RegExp(`^(?:${queryCountryRegex(alias).source})$`, "iu").test(text)
+    )
+      .map(([, country]) => country),
+  );
+  return matches.size === 1 ? [...matches][0] : null;
+}
+
 export function detectQueryCountry(text: string): string | null {
   const t = (text ?? "").toLowerCase();
   // Длинные алиасы первыми: «united arab emirates» раньше «uae»; «индонезия» раньше «индия».
