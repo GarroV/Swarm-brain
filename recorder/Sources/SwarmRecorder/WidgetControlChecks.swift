@@ -116,6 +116,32 @@ import RecorderKit
     }
     check(content.hitTest(NSPoint(x: 32, y: 32)) === widget.sharedPill.mark,
           "centered bee remains clickable outside the corner")
+    widget.sharedPill.mode = .recording; widget.sharedPill.recordingActive = true
+    widget.sharedPill.updateCompactControls(); content.layoutSubtreeIfNeeded()
+    let meter = widget.sharedPill.meterControls!
+    let meterFrame = content.convert(meter.bounds, from: meter)
+    check(meterFrame.width == 20 && meterFrame.height == 9 && meterFrame.minX >= 36 && meterFrame.minY >= 8,
+          "both level bars fit in a separate inset footer beside the disclosure")
+    let roundedCard = NSBezierPath(roundedRect: content.bounds, xRadius: 18, yRadius: 18)
+    let corners = [NSPoint(x: meterFrame.minX, y: meterFrame.minY), NSPoint(x: meterFrame.maxX, y: meterFrame.minY),
+                   NSPoint(x: meterFrame.minX, y: meterFrame.maxY), NSPoint(x: meterFrame.maxX, y: meterFrame.maxY)]
+    check(corners.allSatisfy { roundedCard.contains($0) }, "level bars remain inside the rounded border at full width")
+    widget.setAudioSystemUnavailable(true); content.layoutSubtreeIfNeeded()
+    let warningFrame = content.convert(meter.bounds, from: meter)
+    check(warningFrame.width <= 20 && warningFrame.minY >= 8 && warningFrame.maxX <= content.bounds.maxX - 8,
+          "audio warning fits the same footer without pushing past the border")
+    widget.setAudioSystemUnavailable(false); content.layoutSubtreeIfNeeded()
+    if let index = CommandLine.arguments.firstIndex(of: "--footer-preview"), index + 1 < CommandLine.arguments.count {
+        widget.sharedPill.setCount(6)
+        let tracks = (meter as? NSStackView)?.arrangedSubviews.last?.subviews ?? []
+        for track in tracks { track.layer?.sublayers?.first?.frame = track.bounds }
+        let root = widget.panel!.contentView!
+        root.layoutSubtreeIfNeeded()
+        if let bitmap = root.bitmapImageRepForCachingDisplay(in: root.bounds) {
+            root.cacheDisplay(in: root.bounds, to: bitmap)
+            try! bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: CommandLine.arguments[index + 1]))
+        }
+    }
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent("widget-controls-\(UUID().uuidString)")
     try! FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }

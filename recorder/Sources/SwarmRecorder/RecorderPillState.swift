@@ -191,8 +191,8 @@ extension RecorderWidget {
         for view in [meter, controls] {
             view.translatesAutoresizingMaskIntoConstraints = false
             card.addSubview(view)
-            NSLayoutConstraint.activate([view.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -4),
-                                         view.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -4)])
+            NSLayoutConstraint.activate([view.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -8),
+                                         view.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -8)])
         }
         sharedPill.meterControls = meter
         sharedPill.processingControls = controls

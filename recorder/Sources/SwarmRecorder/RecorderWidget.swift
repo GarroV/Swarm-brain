@@ -93,8 +93,8 @@ final class RecorderWidget {
     private let sysLevelTrack = NSView()
     private let sysLevelFill = CALayer()
     private let levelColumn = NSStackView()   // mic-полоса над system-полосой (вертикально)
-    private static let levelWidth: CGFloat = 26
-    private static let levelHeight: CGFloat = 4
+    private static let levelWidth: CGFloat = 20
+    private static let levelHeight: CGFloat = 3
     // Узкая вертикальная капсула (запись / обработка) — размер проверен временем.
     private static let pillSize = CGSize(width: 72, height: 110)
     // Баннер встречи шире: в нём название, время слота и кнопки. Ширину берём по контенту,
@@ -414,20 +414,20 @@ final class RecorderWidget {
 
         refreshAudioHealth()
         micIndicator.wantsLayer = true
-        sizeIcon(micIndicator, 17)
+        sizeIcon(micIndicator, 12)
 
         configLevelBar()
 
 
         // Две полосы уровня стопкой: mic (я) сверху, system (собеседники) снизу.
         levelColumn.orientation = .vertical
-        levelColumn.spacing = 4
+        levelColumn.spacing = 3
         levelColumn.alignment = .leading
         levelColumn.setViews([levelTrack, sysLevelTrack], in: .top)
 
         // Уровни записи, активная марка и отдельная стрелка раскрытия снизу слева.
         micRow.orientation = .horizontal
-        micRow.spacing = 6
+        micRow.spacing = 0
         micRow.alignment = .centerY
         micRow.setViews([micIndicator, levelColumn], in: .leading)
 
