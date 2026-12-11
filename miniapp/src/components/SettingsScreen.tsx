@@ -5,7 +5,6 @@ import {
   openGoogleConnect, disconnectGoogle,
   fetchGranolaUnprocessed, previewGranolaNote, importGranolaNote, skipGranolaNote,
   generateDigest, uploadFile, logout,
-  fetchMcpSetup, mintMcpToken, fetchClaudeInstructions,
 } from "@/lib/api";
 import { countryCode } from "@/lib/countries";
 import { marketChips, OUTSIDE_MARKET_HINT } from "@/lib/marketChips";
@@ -13,8 +12,6 @@ import type { Me, Integration, GranolaNote } from "@/types";
 import { ProfileHeader } from "@/components/profile/ProfileHeader";
 import { ConnectorsSection } from "@/components/profile/ConnectorsSection";
 import { ChatGptSection } from "@/components/ChatGptSection";
-import { IntegrationStatusLine } from "@/components/profile/IntegrationStatusLine";
-import { STALE_DAYS } from "@/lib/integrationStatus";
 import { TelegramPanel } from "@/components/profile/TelegramPanel";
 import { RecorderSection } from "./settings/RecorderSection";
 import { ClaudeDesktopSection } from "./settings/ClaudeDesktopSection";
