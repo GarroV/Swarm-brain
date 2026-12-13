@@ -822,8 +822,8 @@ issue #427, миграция `20260921140000_soft_delete_archive`). Колонк
 `meetings` записи и сама `entries`; ошибка базы возвращается с шагом. Остальное уходит каскадом
 (`task_comments/files/history/subscriptions`, `notifications`, `meeting_agent_grants`, `meeting_live_notes`,
 `meeting_notices`, `storage_files`) или `SET NULL` (`sprint_items`, `tasks.parent_id`). Решения о ручном
-объединении раньше нельзя было удалять: миграция `20261213100000` выдаёт `service_role` право `DELETE` на
-`manual_meeting_pair_decisions` — раскатывать до функции. Сторож `live.guard` для физического `delete` и
+объединении `manual_meeting_pair_decisions` удаляются под `service_role` (право `DELETE` приходит из прав
+по умолчанию Supabase; триггер неизменяемости ловит только `UPDATE`). Сторож `live.guard` для физического `delete` и
 чтения записей помечен `// archive-ok:`.
 Веб: `miniapp/src/components/roy/PurgeMeetingButton.tsx` (только при `me.is_superadmin`, подтверждение `useConfirm`, тексты `meetings.purge.*` в словаре RU/EN) стоит рядом с урной в `MeetingDetail` и в панели действий `MeetAdminScreen`; вызовы — `purgeMeeting(entryId)` и `purgeAgentMeeting(meetingId)` в `lib/meetingPurgeApi.ts`.
 
