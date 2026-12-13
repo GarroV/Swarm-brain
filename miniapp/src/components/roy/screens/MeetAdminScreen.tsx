@@ -11,8 +11,11 @@ import { canDeleteDraft, canHideDraft, hasSeveralOwners } from "@/lib/draftOwner
 import { groupNotesByAuthor } from "@/lib/meetingNotes";
 import { NavHeader, RoyCard, SectionLabel, Avatar, Segmented, TezisyBlocks, Participants } from "../ui";
 import { RoyIcon } from "../icons";
+import { PurgeMeetingButton } from "../PurgeMeetingButton";
+import { itemId, itemDate, fmtDate, itemSource, itemRecorder } from "./meetItemFields";
+import { purgeAgentMeeting, purgeMeeting } from "@/lib/meetingPurgeApi";
 import { ReprocessMenu } from "../ReprocessMenu";
-import { deriveEntryTitle, entryImporterName } from "../entry";
+import { deriveEntryTitle } from "../entry";
 import { hasDraftNotes } from "@/lib/agentMeeting";
 import {
   askMeeting,
@@ -34,7 +37,6 @@ import {
   fetchMeetingNotes,
 } from "@/lib/api";
 import type { Entry, AgentMeeting, MarketSuggestion, TranscriptSegment, MeetingLiveNote, MeetingNotes } from "@/types";
-import { meetingSourceLabel } from "@/lib/sourceLabels";
 import { countryCode } from "@/lib/countries";
 import { MarketChips } from "../MarketChips";
 import {
@@ -43,7 +45,6 @@ import {
 } from "./meetingsFilter";
 import { useMeetingsList } from "./useMeetingsList";
 import { mergeById } from "@/lib/meetingsPaging";
-import { formatDate } from "@/lib/displayFormat";
 import { MeetingsFilters } from "./MeetingsFilters";
 
 import { TasksFromMeeting } from "../TasksFromMeeting";
@@ -56,37 +57,9 @@ import { useConfirm } from "@/components/ui/confirm";
 // Хранилище при согласовании/публикации: общее (воркспейс) либо личное.
 type Storage = "shared" | "personal";
 
-function itemId(it: MeetItem): string {
-  return it.data.id;
-}
-
 function itemTitle(it: MeetItem): string {
   if (it.kind === "entry") return deriveEntryTitle(it.data);
   return it.data.title ?? "Встреча без названия";
-}
-
-function itemDate(it: MeetItem): string | null {
-  if (it.kind === "entry") return it.data.entry_date ?? it.data.created_at;
-  return it.data.started_at ?? it.data.created_at;
-}
-
-function fmtDate(iso: string | null): string | null {
-  return formatDate(iso, { day: "numeric", month: "short" });
-}
-
-function itemSource(it: MeetItem, dt: (ru: string, en: string) => string): string {
-  return meetingSourceLabel(it.data, dt);
-}
-
-// Кто принёс запись: для entry — резолвнутое имя импортёра через общий хелпер (прячет системные
-// источники и голый telegram_id); для рекордера — имена записавших (recorder_names с сервера).
-// null, если неизвестно.
-function itemRecorder(it: MeetItem): string | null {
-  if (it.kind === "entry") {
-    return entryImporterName(it.data) || null;
-  }
-  const names = it.data.recorder_names?.filter(Boolean) ?? [];
-  return names.length ? names.join(", ") : null;
 }
 
 // ── Панель деталей (центр) ────────────────────────────────────────────────────
@@ -631,6 +604,7 @@ function ActionsPanel({
   onReject,
   onReclassify,
   onSaveCountries,
+  onPurged,
 }: {
   item: MeetItem;
   markets: string[] | null;
@@ -642,6 +616,8 @@ function ActionsPanel({
   // Правка рынков у УЖЕ согласованной записи — сохраняется сразу по клику (решение принято,
   // кнопки «Согласовать» тут нет). Для очереди не нужна: там рынки уезжают вместе с решением.
   onSaveCountries: (countries: string[]) => Promise<void>;
+  // «Удалить навсегда» (только суперадмин) выполнено — убрать строку из списка.
+  onPurged: () => void;
 }) {
   const { toast, me } = useRoyNav();
   const dt = useDt();
@@ -863,6 +839,11 @@ function ActionsPanel({
         <RoyIcon name="trash" size={15} strokeWidth={1.9} />
         {rejectLabel}
       </button>}
+
+      <PurgeMeetingButton
+        purge={() => (isAgent ? purgeAgentMeeting(item.data.id) : purgeMeeting(item.data.id))}
+        onDone={onPurged}
+      />
 
       {/* «Не встреча → в заметки» — полноценной кнопкой под «Отклонить» (только entry) */}
       {!isAgent && (
@@ -1302,6 +1283,7 @@ export function MeetAdminScreen({ initialMode = "review" }: { initialMode?: "rev
                   onReject={() => handleReject(selected)}
                   onReclassify={() => handleReclassify(selected)}
                   onSaveCountries={(countries) => handleSaveCountries(selected, countries)}
+                  onPurged={() => void animateRemove(selected.data.id)}
                 />
               </div>
             </>

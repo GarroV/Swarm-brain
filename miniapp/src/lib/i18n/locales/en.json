@@ -157,5 +157,10 @@
   "settings.claudeDesktop.step3": "3. Claude Desktop will show the swarm-brain server with its tools. The token is personal — do not share it.",
   "settings.claudeDesktop.projectHint": "After installing, in Claude Desktop: Projects → New Project → paste these instructions into Instructions. Claude will search and save by the team rules.",
   "settings.claudeDesktop.copyAgain": "Copy again",
-  "settings.claudeDesktop.projectInstructions": "Project instructions"
+  "settings.claudeDesktop.projectInstructions": "Project instructions",
+  "meetings.purge.button": "Delete forever",
+  "meetings.purge.confirmTitle": "Delete this meeting forever?",
+  "meetings.purge.confirmDescription": "The meeting, transcript, summary, tasks and audio will be erased from the system. This cannot be undone.",
+  "meetings.purge.done": "Meeting deleted forever",
+  "meetings.purge.failed": "Could not delete the meeting forever"
 }

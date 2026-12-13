@@ -808,6 +808,25 @@ issue #427, миграция `20260921140000_soft_delete_archive`). Колонк
 отдаёт 404, список воркспейса её не показывает) и порча `scripts/porcha-sql.txt` на условии в поиске.
 Скрипты разовой уборки `scripts/storage-migrate.ts`, `scripts/retag-entries.ts` архив намеренно не фильтруют.
 
+**Окончательное удаление — отдельно от архива** (решение владельца 13.12.2026,
+[decisions/2026-12-13-superadmin-purge-meeting.md](decisions/2026-12-13-superadmin-purge-meeting.md)): урна
+остаётся архивом, а у суперадмина рядом есть «Удалить навсегда» (`DELETE /meetings/:entryId/purge`,
+`DELETE /agent-meetings/:meetingId/purge`, `swarm-api/meeting-purge-routes.ts`, гейт — `isMaster`).
+Ядро — `_shared/meetings/purge.ts`: `buildPurgePlan` (чистая функция: пути и ключи из прочитанных строк) и
+`purgeMeeting` (адаптер). Порядок: (1) файлы — всё под `<meetingId>/` в бакете `meeting-audio` рекурсивно
+(сессии, `queued/`, `web/`), пути `meeting_audio_backups.parts` (`backupPaths`) и объекты из `storage_files`
+записи; ошибка Storage — стоп и 500, база не тронута, повтор найдёт те же пути; (2) база: `tasks` по
+`meetingTaskKeys` и id строк встречи, `model_usage` — `meeting_id`/`entry_id` обнуляются (сумма расхода не
+меняется), затем `meeting_audio_backups`, `stalled_meeting_alerts`, `meeting_join_outcomes`,
+`meeting_invites`, `manual_meeting_pair_decisions` (источник, цель, итог, `target_entry_id`), строки
+`meetings` записи и сама `entries`; ошибка базы возвращается с шагом. Остальное уходит каскадом
+(`task_comments/files/history/subscriptions`, `notifications`, `meeting_agent_grants`, `meeting_live_notes`,
+`meeting_notices`, `storage_files`) или `SET NULL` (`sprint_items`, `tasks.parent_id`). Решения о ручном
+объединении `manual_meeting_pair_decisions` удаляются под `service_role` (право `DELETE` приходит из прав
+по умолчанию Supabase; триггер неизменяемости ловит только `UPDATE`). Сторож `live.guard` для физического `delete` и
+чтения записей помечен `// archive-ok:`.
+Веб: `miniapp/src/components/roy/PurgeMeetingButton.tsx` (только при `me.is_superadmin`, подтверждение `useConfirm`, тексты `meetings.purge.*` в словаре RU/EN) стоит рядом с урной в `MeetingDetail` и в панели действий `MeetAdminScreen`; вызовы — `purgeMeeting(entryId)` и `purgeAgentMeeting(meetingId)` в `lib/meetingPurgeApi.ts`.
+
 Проверки — `supabase/functions/_shared/tasks/archive.db.test.ts` (настоящая база, 4 сценария:
 поддерево проекта, пространство не теряет проекты, история переживает задачу, место в пространстве
 освобождается). Каждый прогнан на намеренно сломанном коде и падает.
@@ -2666,6 +2685,7 @@ _Встречи — `/meetings` (подтверждённые записи-вс�
 | `GET` | `/meetings/:id/notes` | **Заметки ВСЕХ участников встречи** → `{ versions, live[], personal[] }`. Одну встречу пишут несколько человек, у каждого своя строка `meetings` со своими пометками; собираем по связи `meetings.entry_id` + `metadata.meeting_id`, ничего не перенося. `live` — командные пометки «на полях» (`meeting_live_notes`) со всех версий, с `author_name` (резолв в `user_profiles`); `personal` — ТОЛЬКО свои личные (`entries`, `kind=personal_notes`, они приватны по дизайну claim, о чужих не сообщаем). До 2026-08-28 пометки после публикации не показывались вообще — их грузил только экран черновика (решение владельца: «заметки сохраняем все, с разбивкой по пользователям») |
 | `PATCH` | `/meetings/:id` | Правка: `confirmed` (в `metadata`), `summary`, `content`, `entry_type` (реклассификация «встреча → заметка», уводит из очереди), `is_private` (+`owner_id` как у задач), `countries`. Правят владелец, участники и админ (`getMeetingSecure`, `edit`); `is_private` меняют только владелец и админ; иначе 403 |
 | `DELETE` | `/meetings/:id` | Удалить встречу-запись — архивация вместе с задачами встречи (`archiveEntry`, #569), 204. Только владелец и админ (`getMeetingSecure`, `delete`), личную — только владелец; иначе 403 |
+| `DELETE` | `/meetings/:entryId/purge` | **Удалить навсегда** — только суперадмин (`isMaster`), по всем пространствам, иначе 403; неизвестный или не-UUID id — 404; 204. Стирает запись (в т.ч. уже архивную), её задачи, исходные строки `meetings`, служебные привязки и все файлы встречи. Состав и порядок — «Окончательное удаление» ниже; `swarm-api/meeting-purge-routes.ts` |
 | `POST` | `/meetings/:id/resummarize` | Права — как у `PATCH` (`edit`). Пересобрать тезисы ОПУБЛИКОВАННОЙ встречи текущим промптом из транскрипта связанной `meetings`-строки (`metadata.meeting_id`) → обновляет `summary`+`content`+`embedding` (`resummarizeFromTranscript`). Тело необязательно: `{note?}` — пожелание к переработке (строка, до 500 символов; как у `/agent-meetings/:id/resummarize`), уходит в промпт приоритетной инструкцией. Меню «Что поменять в тезисах?» (общий компонент `miniapp/src/components/roy/ReprocessMenu.tsx`) стоит на вычитке (`MeetingReview`), опубликованной встрече (`MeetingDetail`) и админском ревью (`MeetAdminScreen`) |
 | `POST` | `/meetings/:id/ask` | Точечный вопрос по ОПУБЛИКОВАННОЙ встрече: `{ fragment, question? }` → `{ answer }` — пункты «- …» по транскрипту связанной `meetings`-строки; в базу не пишет. Спрашивать может только записавший или совладелец (`canAccessDraftMeeting`): коллеги видят тезисы, но не транскрипт. Код `swarm-api/meeting-ask.ts`, промпт `_shared/meeting-ask.ts` |
 
@@ -2677,6 +2697,7 @@ _Встречи — `/agent-meetings` (черновики рекордера в 
 | `GET` | `/agent-meetings/:id` | Черновик `draft_notes_md` + транскрипт; `in_base_duplicate`, `one_on_one` (встреча 1-1 — второй участник для смотрящего, #641) |
 | `PATCH` | `/agent-meetings/:id` | Правка `draft_notes_md` → `notes_edited_at` (и/или `title`) |
 | `DELETE` | `/agent-meetings/:id` | Удалить черновик (до публикации). Только записавший и только встреча с ОДНИМ владельцем; групповую (несколько записавших/совладельцев) — `409`: строка общая, удаление стирало её у всех (issue #818) |
+| `DELETE` | `/agent-meetings/:meetingId/purge` | **Удалить навсегда** черновик или исходную строку встречи — только суперадмин, иначе 403; 404/204 как у `/meetings/:entryId/purge`. У опубликованной встречи уходит и её запись `entries` со всеми строками `meetings` этой записи |
 | `POST` | `/agent-meetings/:id/hide` | Скрыть черновик групповой встречи у себя: id смотрящего → `meetings.hidden_for`; общий фильтр очереди `draftMeetingsOwnScopedFilter` (веб, MCP, ежедневный отчёт) такие не отдаёт. У одиночной встречи — `409` (её удаляют). Веб: «Скрыть у себя» вместо «Удалить» (`canHideDraft`, `lib/draftOwners.ts`); тест на живой базе — `_shared/draft-hidden.db.test.ts` (issue #818) |
 | `POST` | `/agent-meetings/:id/publish` | Аппрув: `{ base: workspace\|personal, countries?: string[] }` → создать `entries` + эмбеддинг, привязать, `status=in_base`; идемпотентно. `countries` — рынки, выставленные человеком чипами на вычитке (issue #73): переданы → классификатор не зовётся вовсе, но значение проходит через `marketTagsFromInput` (нормализация + сентинел + **порог 2+**: 1 рынок → тег, 0 или ≥2 → `["General"]`; issue #167, решение владельца 2026-08-28 — чипы предзаполнены подсказкой, поэтому «выбрал человек» часто значит «предложила система»); поля нет → прежнее поведение авто-классификатора. Задачи **не** извлекаются автоматически (только по кнопке, см. `/tasks/extract`) |
 | `GET` | `/agent-meetings/:id/market-suggestion` | Что предложить в чипах рынков на вычитке → `{ markets: string[], source: "title"\|"participants"\|"notes"\|null }`. Логика — `_shared/market-suggest.ts` `pickSuggestedMarkets`: приоритет сигналов **название встречи → пересечение рынков участников (`user_profiles.markets` по e-mail из `attendees`) → классификатор по тезисам**; первый сработавший побеждает, они не складываются. **Больше ОДНОГО рынка не предлагается** (`MAX_SUGGESTED = 1`, issue #167: было 2, и два предложенных рынка уезжали в базу как два страновых тега — встреча попадала в дайджест обеих стран); сигналов нет → пусто (= «Общее»). **Две и больше страны в названии** («Сербия и Хорватия») = кросс-маркет: пусто, к остальным сигналам не идём (`titleCountries`, issue #449; раньше бралось первое самое длинное совпадение). Дорогой классификатор зовётся ТОЛЬКО когда название и участники молчат |

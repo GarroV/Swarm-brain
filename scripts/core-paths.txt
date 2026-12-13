@@ -132,3 +132,6 @@ supabase/functions/read-ai-webhook/workspace.ts|supabase/functions/read-ai-webho
 # Правила по таблицам — в SQL, их держит порча базы (scripts/porcha-sql.txt).
 supabase/functions/swarm-api/member-move-routes.ts|supabase/functions/swarm-api/member-move-routes.test.ts
 supabase/functions/_shared/tasks/countries.ts|supabase/functions/_shared/tasks/countries.test.ts
+# Окончательное удаление встречи суперадмином: ошибка здесь молчит дважды — либо остаются файлы и снимки, которые человек считает стёртыми, либо стирается чужое. Порядок «файлы до базы» и обнуление расхода держат эти тесты.
+supabase/functions/_shared/meetings/purge.ts|supabase/functions/_shared/meetings/purge.test.ts
+supabase/functions/swarm-api/meeting-purge-routes.ts|supabase/functions/swarm-api/meeting-purge-routes.test.ts

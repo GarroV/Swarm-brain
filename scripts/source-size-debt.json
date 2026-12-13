@@ -1,7 +1,7 @@
 {
   "bot/src/orchestrator/orchestrator.ts": 905,
   "bot/src/orchestrator/smoke-orchestrator.ts": 885,
-  "miniapp/src/components/roy/screens/MeetAdminScreen.tsx": 1331,
+  "miniapp/src/components/roy/screens/MeetAdminScreen.tsx": 1313,
   "miniapp/src/components/tasks/SprintsScreen.tsx": 1445,
   "miniapp/src/lib/api.ts": 4388,
   "recorder/Sources/SwarmRecorder/AppDelegate.swift": 1922,
@@ -11,7 +11,7 @@
   "scripts/scriba-same-owner-smoke.ts": 890,
   "scripts/scriba-watchdog-smoke.ts": 1153,
   "supabase/functions/meeting-claim/index.ts": 1085,
-  "supabase/functions/swarm-api/index.ts": 3598,
+  "supabase/functions/swarm-api/index.ts": 3596,
   "supabase/functions/swarm-bot/handlers/granola.ts": 809,
   "supabase/functions/swarm-bot/handlers/knowledge.ts": 1188,
   "supabase/functions/swarm-bot/handlers/meetings.ts": 891,

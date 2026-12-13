@@ -159,7 +159,12 @@ export const dictionaries = {
     "settings.claudeDesktop.step3": "3. Claude Desktop will show the swarm-brain server with its tools. The token is personal — do not share it.",
     "settings.claudeDesktop.projectHint": "After installing, in Claude Desktop: Projects → New Project → paste these instructions into Instructions. Claude will search and save by the team rules.",
     "settings.claudeDesktop.copyAgain": "Copy again",
-    "settings.claudeDesktop.projectInstructions": "Project instructions"
+    "settings.claudeDesktop.projectInstructions": "Project instructions",
+    "meetings.purge.button": "Delete forever",
+    "meetings.purge.confirmTitle": "Delete this meeting forever?",
+    "meetings.purge.confirmDescription": "The meeting, transcript, summary, tasks and audio will be erased from the system. This cannot be undone.",
+    "meetings.purge.done": "Meeting deleted forever",
+    "meetings.purge.failed": "Could not delete the meeting forever"
   },
   "ru": {
     "settings.scribaNotifications.title": "Уведомления Scriba в Telegram",
@@ -320,6 +325,11 @@ export const dictionaries = {
     "settings.claudeDesktop.step3": "3. В Claude Desktop появится сервер swarm-brain с инструментами. Токен личный — никому не пересылай.",
     "settings.claudeDesktop.projectHint": "После установки в Claude Desktop: Projects → New Project → вставь эти инструкции в поле Instructions. Claude будет искать и сохранять по правилам команды.",
     "settings.claudeDesktop.copyAgain": "Скопировать ещё раз",
-    "settings.claudeDesktop.projectInstructions": "Инструкции для проекта"
+    "settings.claudeDesktop.projectInstructions": "Инструкции для проекта",
+    "meetings.purge.button": "Удалить навсегда",
+    "meetings.purge.confirmTitle": "Удалить встречу навсегда?",
+    "meetings.purge.confirmDescription": "Встреча, расшифровка, тезисы, задачи и запись звука будут стёрты из системы. Восстановить будет нельзя.",
+    "meetings.purge.done": "Встреча удалена навсегда",
+    "meetings.purge.failed": "Не удалось удалить встречу навсегда"
   }
 } as const;

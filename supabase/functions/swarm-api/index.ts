@@ -156,6 +156,7 @@ import { handleMarketRoutes } from "./market.ts";
 import { handleAnalyticsRoutes } from "./analytics.ts";
 import { handleTelegramLinkRoutes } from "./telegram-link.ts";
 import { handleModelUsageRoutes } from "./model-usage.ts";
+import { handleMeetingPurgeRoutes } from "./meeting-purge-routes.ts";
 import { openAIKeyHandle, usageOf } from "../_shared/workspace-keys.ts";
 import { masterAdminFlag } from "../_shared/users/master-admins.ts";
 import { resolveAssigneeInWorkspace } from "./assignee.ts";
@@ -587,13 +588,10 @@ async function routeRequest(req: Request): Promise<Response> {
   }
 
   // Расход OpenAI (#311): мастер-админ — вся система или одно пространство; админ — своё (#233).
-  const usageResp = await handleModelUsageRoutes(
-    req,
-    routePath,
-    supabase,
-    { isMaster, isAdmin, groupId, telegramId: telegram_id },
-    origin,
-  );
+  const adminScope = { isMaster, isAdmin, groupId, telegramId: telegram_id };
+  // + окончательное удаление встречи (суперадмин, решение 13.12.2026) — meeting-purge-routes.ts.
+  const usageResp = await handleModelUsageRoutes(req, routePath, supabase, adminScope, origin) ??
+    await handleMeetingPurgeRoutes(req, routePath, supabase, adminScope, origin);
   if (usageResp) return usageResp;
 
   // Admin routes: гейт isAdmin, объём — воркспейс админа (суперадмину — все), см. admin-scope.ts
