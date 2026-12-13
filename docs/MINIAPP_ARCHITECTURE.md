@@ -474,6 +474,7 @@ Push-стек управляется `RoyApp.tsx`: `push(route)` → `PushScreen
 | Реклассифицировать | `patchMeeting(id, {entry_type:"note"})` → уходит из очереди | — |
 | Сгенерировать задачи | `extractTasksPreview(content)` → `createTask({meeting_id})` | `extractTasksPreview(draft_notes_md)` → `createTask({})` (автономно) |
 | Отклонить | `deleteMeeting(id)` (с confirm) | `deleteAgentMeeting(id)` (с confirm) |
+| Удалить навсегда (только `me.is_superadmin`, `PurgeMeetingButton`) | `purgeMeeting(entryId)` (с confirm) | `purgeAgentMeeting(meetingId)` (с confirm) |
 
 > Бэкенд: `PATCH /meetings/:id` принимает `content`/`is_private`(+`owner_id`)/`entry_type`/`countries` (swarm-api); `POST /tasks/extract { save:false }` возвращает предложения без создания. Пустой выбор рынков клиент шлёт как `["General"]` — это сентинел «конкретного рынка нет», а не отсутствие тега (в базе так лежат 65 встреч).
 

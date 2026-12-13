@@ -18,6 +18,8 @@ import { countryCode } from "@/lib/countries";
 import type { Entry, Task } from "@/types";
 import { formatDate } from "@/lib/displayFormat";
 import { EditPencil } from "../EditPencil";
+import { PurgeMeetingButton } from "../PurgeMeetingButton";
+import { purgeMeeting } from "@/lib/meetingPurgeApi";
 import { MeetingContextBlocks } from "./MeetingContextCard";
 
 const MEETING_COPY = {
@@ -322,6 +324,7 @@ export function MeetingDetail({ id }: { id: string }) {
             <div className="mb-4 flex flex-wrap gap-2">
               <ActionChip icon="globe" label={tx("countries")} onClick={openCountriesEdit} />
               <ActionChip icon="trash" label={tx("remove")} onClick={del} danger />
+              <PurgeMeetingButton purge={() => purgeMeeting(id)} onDone={pop} />
             </div>
 
             {editingCountries && (

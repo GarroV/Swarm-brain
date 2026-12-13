@@ -825,6 +825,7 @@ issue #427, миграция `20260921140000_soft_delete_archive`). Колонк
 объединении раньше нельзя было удалять: миграция `20261213100000` выдаёт `service_role` право `DELETE` на
 `manual_meeting_pair_decisions` — раскатывать до функции. Сторож `live.guard` для физического `delete` и
 чтения записей помечен `// archive-ok:`.
+Веб: `miniapp/src/components/roy/PurgeMeetingButton.tsx` (только при `me.is_superadmin`, подтверждение `useConfirm`, тексты `meetings.purge.*` в словаре RU/EN) стоит рядом с урной в `MeetingDetail` и в панели действий `MeetAdminScreen`; вызовы — `purgeMeeting(entryId)` и `purgeAgentMeeting(meetingId)` в `lib/meetingPurgeApi.ts`.
 
 Проверки — `supabase/functions/_shared/tasks/archive.db.test.ts` (настоящая база, 4 сценария:
 поддерево проекта, пространство не теряет проекты, история переживает задачу, место в пространстве
