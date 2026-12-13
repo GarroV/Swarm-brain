@@ -1,4 +1,5 @@
 import AppKit
+import RecorderKit
 
 /// Only bee clicks use this confirmation; menu and keyboard recording flows stay unchanged.
 final class RecordingStartPrompt: NSObject, NSPopoverDelegate {
@@ -29,18 +30,7 @@ final class RecordingStartPrompt: NSObject, NSPopoverDelegate {
         self.source = source; pending = confirm
         generation += 1
         let token = generation
-        let button = FlatButton(title: "?", fill: NSColor.systemRed.withAlphaComponent(0.12),
-                                color: BoardTheme.ink, size: 18, weight: .semibold,
-                                target: self, action: #selector(confirmStart))
-        button.image = NSImage(systemSymbolName: "record.circle.fill", accessibilityDescription: nil)
-        button.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 24, weight: .medium)
-        button.contentTintColor = .systemRed; button.imagePosition = .imageLeft
-        button.heightAnchor.constraint(equalToConstant: 40).isActive = true
-        button.widthAnchor.constraint(equalToConstant: 64).isActive = true
-        button.toolTip = "Начать запись?"; button.setAccessibilityLabel("Начать запись?")
-        button.setAccessibilityIdentifier("recording.confirm.start")
-        let stack = boardStack(.vertical, views: [button])
-        stack.widthAnchor.constraint(equalToConstant: 64).isActive = true
+        let stack = makeConfirmationView(lang: BoardL10n.language())
         let controller = NSViewController()
         stack.frame = NSRect(origin: .zero, size: stack.fittingSize)
         controller.view = stack; controller.preferredContentSize = stack.fittingSize
@@ -63,11 +53,38 @@ final class RecordingStartPrompt: NSObject, NSPopoverDelegate {
         if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             let pulse = CABasicAnimation(keyPath: "opacity")
             pulse.fromValue = 0.6; pulse.toValue = 1; pulse.duration = 0.2
-            button.layer?.add(pulse, forKey: "recording.confirm.appear")
+            stack.layer?.add(pulse, forKey: "recording.confirm.appear")
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
             if self?.generation == token { self?.cancel() }
         }
+    }
+
+    func makeConfirmationView(lang: String) -> NSStackView {
+        let title = BoardL10n.text("recording.confirm.start", lang: lang)
+        let cancelTitle = BoardL10n.text("recording.confirm.cancel", lang: lang)
+        let button = FlatButton(title: title, fill: NSColor.white.withAlphaComponent(0.055),
+                                hover: NSColor.systemRed.withAlphaComponent(0.10),
+                                color: BoardTheme.ink, size: 12.5, weight: .semibold, radius: 11,
+                                target: self, action: #selector(confirmStart))
+        button.image = NSImage(systemSymbolName: "record.circle.fill", accessibilityDescription: nil)
+        button.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
+        button.contentTintColor = .systemRed; button.imagePosition = .imageLeft; button.imageHugsTitle = true
+        button.layer?.borderWidth = 1
+        button.layer?.borderColor = NSColor.white.withAlphaComponent(0.09).cgColor
+        let textWidth = (title as NSString).size(withAttributes: [.font: BoardTheme.font(12.5, .semibold)]).width
+        NSLayoutConstraint.activate([button.widthAnchor.constraint(equalToConstant: max(136, ceil(textWidth) + 44)),
+                                     button.heightAnchor.constraint(equalToConstant: 36)])
+        button.toolTip = title; button.setAccessibilityLabel(title)
+        button.setAccessibilityIdentifier("recording.confirm.start")
+        let close = FlatButton(title: "", fill: .clear, hover: NSColor.white.withAlphaComponent(0.065),
+                               radius: 14, target: self, action: #selector(cancel))
+        close.setSymbol("xmark", color: BoardTheme.ink2, pointSize: 10, side: 28)
+        close.toolTip = cancelTitle; close.setAccessibilityLabel(cancelTitle)
+        close.setAccessibilityIdentifier("recording.confirm.cancel")
+        let row = boardStack(.horizontal, spacing: 8, views: [button, close])
+        row.alignment = .centerY; row.wantsLayer = true
+        return row
     }
 
     @objc func confirmStart() {

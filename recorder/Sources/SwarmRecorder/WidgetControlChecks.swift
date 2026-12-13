@@ -66,7 +66,7 @@ import RecorderKit
     if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
         check(idlePulse == nil && recordingPulse == nil, "reduced motion keeps steady state indicators")
     } else {
-        check(idlePulse?.duration == 2.1 && recordingPulse?.duration == 2.1,
+        check(idlePulse?.duration == 1.8 && recordingPulse?.duration == 1.8,
               "the bee pulses slowly while idle and recording")
         check((idlePulse?.toValue as? Double) == 0.62,
               "the idle bee has a visible gentle pulse")
@@ -189,6 +189,8 @@ import RecorderKit
         check(widget.sharedPill.meterControls?.isHidden == (mode != .recording), "audio levels appear only during recording")
         check(widget.sharedPill.processingControls?.isHidden == (mode != .processing), "processing controls use their own footer")
     }
+    runRecorderNoticeLayoutChecks()
+    runRecordingConfirmationChecks()
     runCompactMovementChecks()
     runRecorderSurfaceChecks(widget: widget)
     runRecorderOfferChecks()

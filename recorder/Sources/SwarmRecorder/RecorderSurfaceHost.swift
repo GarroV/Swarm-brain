@@ -12,6 +12,7 @@ final class RecorderSurfaceHost {
     private var notice: NSView?
     private var noticeSize = NSSize.zero
     private var confirmation: NSView?
+    private var confirmationSize = NSSize(width: 64, height: 40)
     private var timer: Timer?
     private var completion: (() -> Void)?
     private var generation = 0
@@ -198,7 +199,7 @@ final class RecorderSurfaceHost {
         confirmation?.removeFromSuperview(); confirmation = nil
         window.delegate = nil; window.level = .floating
         window.styleMask.remove(.resizable); window.contentMinSize = NSSize(width: 64, height: 64)
-        let destination = notice == nil ? compactFrame : target(for: NSSize(width: max(320, noticeSize.width + 20), height: noticeSize.height + 76))
+        let destination = notice == nil ? compactFrame : target(for: NSSize(width: noticeSize.width + 84, height: max(64, noticeSize.height + 20)), preserveDirection: false)
         transition(to: destination) { [weak self] in
             self?.content?.removeFromSuperview(); self?.content = nil
             completion?()
@@ -235,16 +236,17 @@ final class RecorderSurfaceHost {
         if page == .compact || page == .confirmation || page == .notice {
             let preserve = page == .notice
             page = .notice
-            transition(to: target(for: NSSize(width: max(320, size.width + 20), height: size.height + 76), preserveDirection: preserve))
+            transition(to: target(for: NSSize(width: size.width + 84, height: max(64, size.height + 20)), preserveDirection: preserve))
         }
         layout(); if presentsWindow { window.orderFrontRegardless() }
     }
 
     func showConfirmation(_ view: NSView) {
         confirmation?.removeFromSuperview(); confirmation = view
+        confirmationSize = NSSize(width: max(64, view.fittingSize.width), height: max(32, view.fittingSize.height))
         view.translatesAutoresizingMaskIntoConstraints = true
         root.addSubview(view, positioned: .above, relativeTo: nil)
-        if page == .compact { page = .confirmation; transition(to: target(for: NSSize(width: 148, height: 64), preserveDirection: false)) }
+        if page == .compact { page = .confirmation; transition(to: target(for: NSSize(width: confirmationSize.width + 84, height: max(64, confirmationSize.height + 24)), preserveDirection: false)) }
         layout(); if presentsWindow { window.makeKeyAndOrderFront(nil) }
     }
     func dismissConfirmation(keepFrame: Bool = false) {
@@ -271,11 +273,18 @@ final class RecorderSurfaceHost {
                                    y: growsDown ? bee.maxY - contentSize.height : bee.minY,
                                    width: contentSize.width, height: contentSize.height)
         }
-        notice?.frame = NSRect(x: growsLeft ? bee.maxX - noticeSize.width - 10 : bee.minX + 10,
-                               y: growsDown ? bee.maxY - noticeSize.height - 66 : bee.minY + 66,
-                               width: noticeSize.width, height: noticeSize.height)
-        confirmation?.frame = NSRect(x: growsLeft ? bee.maxX - 140 : bee.minX + 72,
-                                     y: bee.minY + 12, width: 64, height: 40)
+        if page == .notice {
+            notice?.frame = NSRect(x: growsLeft ? bee.minX - noticeSize.width - 8 : bee.maxX + 8,
+                                   y: growsDown ? bee.maxY - noticeSize.height - 10 : bee.minY + 10,
+                                   width: noticeSize.width, height: noticeSize.height)
+        } else {
+            notice?.frame = NSRect(x: growsLeft ? bee.maxX - noticeSize.width - 10 : bee.minX + 10,
+                                   y: growsDown ? bee.maxY - noticeSize.height - 66 : bee.minY + 66,
+                                   width: noticeSize.width, height: noticeSize.height)
+        }
+        confirmation?.frame = NSRect(x: growsLeft ? bee.minX - confirmationSize.width - 8 : bee.maxX + 8,
+                                     y: bee.midY - confirmationSize.height / 2,
+                                     width: confirmationSize.width, height: confirmationSize.height)
         badge.layoutSubtreeIfNeeded()
     }
 

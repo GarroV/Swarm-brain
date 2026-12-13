@@ -30,6 +30,8 @@ public enum BoardL10n {
 
     static let ru: [String: String] = [
         "board.title": "Сегодня",
+        "recording.confirm.start": "Начать запись",
+        "recording.confirm.cancel": "Отмена",
         "surface.recording": "● Запись",
         "audio.systemUnresponsive": "Служба звука macOS не отвечает",
         "board.menu": "Задачи и заметки",
@@ -130,6 +132,8 @@ public enum BoardL10n {
 
     static let en: [String: String] = [
         "board.title": "Today",
+        "recording.confirm.start": "Start recording",
+        "recording.confirm.cancel": "Cancel",
         "surface.recording": "● Recording",
         "audio.systemUnresponsive": "The macOS audio service is not responding",
         "board.menu": "Tasks and notes",

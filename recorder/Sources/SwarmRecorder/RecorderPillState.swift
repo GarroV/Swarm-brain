@@ -120,7 +120,7 @@ final class TaskBadgeMarkView: NSImageView {
            existing.toValue as? Double == (recording ? 0.74 : 0.62) { return }
         let pulse = CABasicAnimation(keyPath: "opacity")
         pulse.fromValue = 1.0; pulse.toValue = recording ? 0.74 : 0.62
-        pulse.duration = 2.1
+        pulse.duration = 1.8
         pulse.autoreverses = true; pulse.repeatCount = .infinity
         layer.add(pulse, forKey: "bee.pulse")
     }

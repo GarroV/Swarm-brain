@@ -95,7 +95,7 @@ import AppKit
     check(!notices.hasStandaloneWindowForTests && host.page == .notes,
           "notice renderer preserves notes and does not create another visible window")
     live.collapse()
-    check(host.page == .notice && window.frame.height > 64, "notice remains visible after folding the notebook")
+    check(host.page == .notice && window.frame.width > 64, "notice remains visible after folding the notebook")
     notices.dismiss(id: "hidden-surface-check")
     check(host.page == .compact, "dismissing last notice folds the same surface")
     check(bee.bounds.size == NSSize(width: 48, height: 48) && bee.image?.size == NSSize(width: 40, height: 40),
