@@ -398,7 +398,7 @@ final class RecorderWidget {
         p.level = .floating
         p.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         p.hasShadow = true
-        p.isMovableByWindowBackground = true
+        p.isMovableByWindowBackground = false
         p.backgroundColor = .clear
         p.appearance = NSAppearance(named: .darkAqua)
 
@@ -476,7 +476,7 @@ final class RecorderWidget {
         panel = p
         surfaceHost = RecorderSurfaceHost(window: p, badge: card)
         surfaceHost?.onPresentationChange = { [weak self] in self?.updateExpandedControls() }
-        // Капсула таскается за фон (isMovableByWindowBackground). Место запоминаем ТОЛЬКО когда
+        // Фон и шмель используют общий pointer loop. Место запоминаем только когда
         // человек отпустил мышь после настоящего перетаскивания (WidgetPanel); didMove не слушаем —
         // его шлёт и macOS при смене мониторов.
         p.onDragEnd = { [weak self] in self?.rememberPlace(); self?.sharedPill.onMoved?() }
@@ -645,7 +645,7 @@ final class RecorderWidget {
         recRow.isHidden = true; procRow.isHidden = true
         if sharedPill.recordingActive { startLevelMeter() }
         if !p.isVisible {
-            host.position(NSRect(origin: WidgetPlacement.origin(savedInset: Self.savedInset(), size: CGSize(width: 64, height: 64),
+            host.position(NSRect(origin: WidgetPlacement.origin(savedInset: host.presentsWindow ? Self.savedInset() : nil, size: CGSize(width: 64, height: 64),
                                                                  in: screen.visibleFrame), size: CGSize(width: 64, height: 64)))
         }
         if !bannerRow.isHidden { host.showOffer(bannerContainer, size: currentSize()) }

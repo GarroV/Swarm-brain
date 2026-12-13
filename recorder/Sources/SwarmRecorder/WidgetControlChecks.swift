@@ -189,6 +189,7 @@ import RecorderKit
         check(widget.sharedPill.meterControls?.isHidden == (mode != .recording), "audio levels appear only during recording")
         check(widget.sharedPill.processingControls?.isHidden == (mode != .processing), "processing controls use their own footer")
     }
+    runCompactMovementChecks()
     runRecorderSurfaceChecks(widget: widget)
     runRecorderOfferChecks()
     runWidgetDragChecks()

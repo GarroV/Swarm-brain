@@ -16,6 +16,7 @@ final class RecorderSurfaceHost {
     private var completion: (() -> Void)?
     private var generation = 0
     private var positioned = false
+    private var movementObserver: NSObjectProtocol?
     private var transitionTarget: NSRect?
     private var deferredPresentation: (() -> Void)?
     private var deferredResize: (() -> Void)?
@@ -47,11 +48,24 @@ final class RecorderSurfaceHost {
         root.onLayout = { [weak self] in self?.layout() }
         window.surfaceHost = self
         window.contentView = root
+        window.isMovableByWindowBackground = false
+        movementObserver = NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: window, queue: .main) { [weak self] _ in
+            guard let self, !self.isAnimating else { return }
+            self.layout()
+        }
         window.onEscape = { [weak self] in
             if RecordingStartPrompt.shared.hasPending { RecordingStartPrompt.shared.cancel(); return true }
             if self?.onEscape?() == true { return true }
             self?.onCollapse?(); return true
         }
+    }
+
+    deinit { if let movementObserver { NotificationCenter.default.removeObserver(movementObserver) } }
+
+    private var localBadgeFrame: NSRect {
+        let bounds = root.bounds
+        return NSRect(x: growsLeft ? bounds.maxX - 64 : bounds.minX,
+                      y: growsDown ? bounds.maxY - 64 : bounds.minY, width: 64, height: 64)
     }
 
     func position(_ frame: NSRect) {
@@ -195,7 +209,10 @@ final class RecorderSurfaceHost {
         onPresentationChange?()
         if !positioned { position(window.frame) }
         badge.isHidden = false
-        if page == .compact && !isAnimating { window.setFrame(compactFrame, display: true) }
+        if page == .compact && !isAnimating {
+            layout()
+            window.setFrame(compactFrame, display: true)
+        }
         layout()
     }
 
@@ -241,7 +258,13 @@ final class RecorderSurfaceHost {
     }
 
     private func layout() {
-        let bee = NSRect(x: compactFrame.minX - window.frame.minX, y: compactFrame.minY - window.frame.minY, width: 64, height: 64)
+        let bee: NSRect
+        if isAnimating {
+            bee = NSRect(x: compactFrame.minX - window.frame.minX, y: compactFrame.minY - window.frame.minY, width: 64, height: 64)
+        } else {
+            bee = localBadgeFrame
+            compactFrame = window.convertToScreen(root.convert(bee, to: nil))
+        }
         badge.frame = bee
         if let content {
             content.frame = NSRect(x: growsLeft ? bee.maxX - contentSize.width : bee.minX,
