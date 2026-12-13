@@ -313,7 +313,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         navigation.onSelect = { [weak self] page in if page == .board { self?.onOpenBoard?() } }
         let outer = NSStackView(views: [header, navigation, section, mark])
         outer.orientation = .vertical; outer.alignment = .leading; outer.spacing = 8
-        outer.edgeInsets = NSEdgeInsets(top: 8, left: 8, bottom: 12, right: 8)
+        outer.edgeInsets = NSEdgeInsets(top: 8, left: 0, bottom: 0, right: 0)
         outer.translatesAutoresizingMaskIntoConstraints = false
         vfx.addSubview(outer)
         let fw: [NSView] = [header, titleRow, divider, scroll, box, section]
@@ -322,7 +322,8 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
             outer.trailingAnchor.constraint(equalTo: vfx.trailingAnchor),
             outer.topAnchor.constraint(equalTo: vfx.topAnchor),
             outer.bottomAnchor.constraint(equalTo: vfx.bottomAnchor)
-        ] + fw.map { $0.widthAnchor.constraint(equalTo: outer.widthAnchor, constant: -16) })
+        ] + fw.map { $0.widthAnchor.constraint(equalTo: outer.widthAnchor, constant: -16) }
+          + [header, navigation, section].map { $0.leadingAnchor.constraint(equalTo: vfx.leadingAnchor, constant: 8) })
         scroll.setContentHuggingPriority(.defaultLow, for: .vertical)
 
         surfaceContent = vfx

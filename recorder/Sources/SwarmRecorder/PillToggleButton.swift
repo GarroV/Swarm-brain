@@ -5,7 +5,7 @@ import RecorderKit
 final class PillToggleButton: NSButton {
     var onDrag: ((CGSize) -> Void)?
     var tutorialAction: (() -> Void)?
-    private var cornerControl = false
+    private let expanded: Bool
     private var hoverTracking: NSTrackingArea?
     private(set) var hovered = false
     override func updateTrackingAreas() {
@@ -19,8 +19,10 @@ final class PillToggleButton: NSButton {
     override func mouseExited(with event: NSEvent) { setHovered(false) }
     func setHovered(_ value: Bool) {
         hovered = value
-        WidgetHover.apply(to: self, hovered: value, scale: 1.05, offset: CGSize(width: -0.4, height: isFlipped ? 0.4 : -0.4))
-        if !cornerControl { layer?.backgroundColor = value ? LayerPaint.cg(BoardTheme.amberSoft, in: self) : NSColor.clear.cgColor }
+        // A corner fitting stays registered to the panel border while its colour brightens.
+        WidgetHover.apply(to: self, hovered: value, scale: expanded ? 1 : 1.05,
+                          offset: expanded ? .zero : CGSize(width: -0.4, height: isFlipped ? 0.4 : -0.4))
+        layer?.backgroundColor = NSColor.clear.cgColor
         updateBeacon()
         needsDisplay = true
     }
@@ -40,8 +42,8 @@ final class PillToggleButton: NSButton {
         return super.accessibilityPerformPress()
     }
     init(target: AnyObject, action: Selector, expanded: Bool = true) {
+        self.expanded = expanded
         super.init(frame: .zero)
-        cornerControl = !expanded
         image = NSImage(systemSymbolName: "arrow.down.left", accessibilityDescription: nil)
         symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 12, weight: .semibold)
         contentTintColor = RoyArt.amber
@@ -58,8 +60,8 @@ final class PillToggleButton: NSButton {
         setAccessibilityLabel(label)
         setAccessibilityIdentifier(expanded ? "pill.toggle" : "pill.expand")
         translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([widthAnchor.constraint(equalToConstant: expanded ? 22 : 28),
-                                     heightAnchor.constraint(equalToConstant: expanded ? 22 : 28)])
+        NSLayoutConstraint.activate([widthAnchor.constraint(equalToConstant: 28),
+                                     heightAnchor.constraint(equalToConstant: 28)])
         setContentHuggingPriority(.required, for: .horizontal)
         updateBeacon()
     }
@@ -75,7 +77,7 @@ final class PillToggleButton: NSButton {
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
         let y = isFlipped ? bounds.height - local.y : local.y
-        if cornerControl && local.x + y > bounds.width { return nil }
+        if local.x + y > bounds.width { return nil }
         return super.hitTest(point)
     }
     override func draw(_ dirtyRect: NSRect) {
@@ -93,6 +95,5 @@ final class PillToggleButton: NSButton {
 
 func pillCollapseFooter(_ button: PillToggleButton, board: BoardPanel) -> NSStackView {
     button.onDrag = { [weak board] in board?.onMoveAnchor?($0) }
-    return boardStack(.horizontal, insets: NSEdgeInsets(top: 0, left: 8, bottom: 8, right: 8),
-                      views: [button, boardSpacer()])
+    return boardStack(.horizontal, views: [button, boardSpacer()])
 }
