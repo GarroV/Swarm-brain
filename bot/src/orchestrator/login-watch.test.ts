@@ -222,7 +222,184 @@ describe("LoginWatch — слетевший вход как состояние",
     expect(sent).toEqual([]);
     await watch.probeCrashed("контейнер упал");
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toContain("проба входа не проходит");
+    expect(watch.status.broken).toBe(false);
+    expect(watch.status.reason).toBeNull();
+    expect(sent[0]).toContain("не удалось проверить вход Google");
+    expect(sent[0]).toContain("Перелогин пока не требуется");
+  });
+
+  it("technical failures persist independently and repeat at most every four daytime hours", async () => {
+    const watch = watcher();
+    await watch.probeCrashed("Docker address pools exhausted");
+    now += HOUR;
+    await watch.probeCrashed("Docker address pools exhausted");
+    expect(watch.status.broken).toBe(false);
+    expect(watch.status.lastAlertAt).toBeNull();
+    expect(watch.status.probeCrashes).toBe(2);
+    expect(watch.status.lastProbeAlertAt).toBe(now);
+    expect(isProbeDue(watch.status, now + HOUR - 1, 6)).toBe(false);
+    expect(isProbeDue(watch.status, now + HOUR, 6)).toBe(true);
+
+    const restarted = watcher();
+    await restarted.load();
+    expect(restarted.status).toEqual(watch.status);
+    now += HOUR;
+    await restarted.probeCrashed("Docker still unavailable");
+    await restarted.tick();
+    expect(sent).toHaveLength(1);
+    now += 3 * HOUR;
+    await restarted.tick();
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toContain("Docker still unavailable");
+    await restarted.accepted();
+    await restarted.accepted();
+    expect(sent).toHaveLength(3);
+    expect(sent.at(-1)).toBe("🟢 Scriba: проверка входа Google снова работает.");
+    expect(restarted.status.probeReason).toBeNull();
+    expect(restarted.status.probeCrashes).toBe(0);
+    expect(restarted.status.lastProbeAlertAt).toBeNull();
+  });
+
+  it("technical reminders stay quiet overnight, then resume at 08:00", async () => {
+    now = Date.UTC(2026, 10, 6, 17, 0);
+    const watch = watcher();
+    await watch.probeCrashed("network");
+    await watch.probeCrashed("network");
+    now = Date.UTC(2026, 10, 6, 21, 30);
+    await watch.probeCrashed("network");
+    await watch.tick();
+    expect(sent).toHaveLength(1);
+    now = Date.UTC(2026, 10, 7, 7, 0);
+    await watch.tick();
+    expect(sent).toHaveLength(2);
+  });
+
+  it("does not announce probe recovery before an alert was delivered", async () => {
+    const watch = watcher();
+    await watch.probeCrashed("network");
+    await watch.accepted();
+    isChannelDown = true;
+    await watch.probeCrashed("network");
+    await watch.probeCrashed("network");
+    isChannelDown = false;
+    await watch.accepted();
+    expect(sent).toEqual([]);
+  });
+
+  it("retries an undelivered technical alert on the next tick", async () => {
+    const watch = watcher();
+    isChannelDown = true;
+    await watch.probeCrashed("network");
+    await watch.probeCrashed("network");
+    expect(watch.status.lastProbeAlertAt).toBeNull();
+    isChannelDown = false;
+    await watch.tick();
+    await watch.tick();
+    expect(sent).toHaveLength(1);
+    expect(watch.status.broken).toBe(false);
+  });
+
+  it("migrates the legacy technical alert without asserting Google sign-out", async () => {
+    await writeFile(
+      file,
+      JSON.stringify({
+        broken: true,
+        reason: "проба входа не проходит: Docker network failed",
+        lastAlertAt: MORNING,
+        lastOkAt: null,
+        lastProbeAt: MORNING,
+        probeCrashes: 0,
+      }),
+    );
+    const watch = watcher();
+    await watch.load();
+    expect(watch.status).toMatchObject({
+      broken: false,
+      reason: null,
+      lastAlertAt: null,
+      probeCrashes: 2,
+      probeReason: "Docker network failed",
+      lastProbeAlertAt: MORNING,
+    });
+    expect(JSON.parse(await readFile(file, "utf8"))).toEqual(watch.status);
+    await watch.tick();
+    expect(sent).toEqual([]);
+    await watch.accepted();
+    expect(sent).toEqual(["🟢 Scriba: проверка входа Google снова работает."]);
+  });
+
+  it("preserves legacy confirmed sign-out and later technical failures cannot clear it", async () => {
+    await writeFile(
+      file,
+      JSON.stringify({
+        broken: true,
+        reason: "Google просит вход",
+        lastAlertAt: MORNING,
+        lastOkAt: null,
+        lastProbeAt: MORNING,
+        probeCrashes: 0,
+      }),
+    );
+    const watch = watcher();
+    await watch.load();
+    await watch.probeCrashed("network");
+    expect(watch.status.broken).toBe(true);
+    expect(watch.status.reason).toBe("Google просит вход");
+    await watch.accepted();
+    expect(sent).toEqual(["🟢 Scriba: вход Google бота снова работает."]);
+  });
+
+  it("confirmed sign-out after technical failures immediately uses the approved auth message", async () => {
+    const watch = watcher();
+    await watch.probeCrashed("network");
+    await watch.probeCrashed("network");
+    await watch.signinRequired("Google просит вход");
+    expect(watch.status.broken).toBe(true);
+    expect(watch.status.probeCrashes).toBe(0);
+    expect(watch.status.lastProbeAlertAt).toBeNull();
+    expect(sent[1]).toBe(loginAlertText("broken", "Google просит вход"));
+    await watch.accepted();
+    expect(sent.at(-1)).toBe(loginAlertText("recovered", ""));
+    expect(sent).toHaveLength(3);
+  });
+
+  it("confirmed sign-out suppresses technical reassurance and each real verdict clears probe errors", async () => {
+    const watch = watcher();
+    await watch.signinRequired("Google просит вход");
+    await watch.probeCrashed("network");
+    await watch.probeCrashed("network");
+    expect(watch.status.probeCrashes).toBe(2);
+    expect(watch.status.probeReason).toBe("network");
+    expect(sent).toEqual([loginAlertText("broken", "Google просит вход")]);
+    await watch.tick();
+    expect(sent).toHaveLength(1);
+    await watch.signinRequired("Google просит вход");
+    expect(watch.status.probeCrashes).toBe(0);
+    expect(watch.status.probeReason).toBeNull();
+    expect(watch.status.lastProbeAlertAt).toBeNull();
+    now += REPEAT_EVERY_MS;
+    await watch.tick();
+    expect(sent).toEqual([
+      loginAlertText("broken", "Google просит вход"),
+      loginAlertText("broken", "Google просит вход"),
+    ]);
+  });
+
+  it("uses the configured alert language", async () => {
+    const watch = new LoginWatch({
+      file,
+      log: (line) => {
+        lines.push(line);
+      },
+      language: "unknown",
+      send: (text) => {
+        sent.push(text);
+        return Promise.resolve();
+      },
+    });
+    await watch.probeCrashed("network");
+    await watch.probeCrashed("network");
+    expect(sent[0]).toBe(loginAlertText("probeFailed", "network", "en"));
   });
 });
 

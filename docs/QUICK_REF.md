@@ -6,6 +6,11 @@
 
 # Swarm Brain — Quick Reference
 
+**Scriba, ошибка проверки входа (14.12.2026):** технический `probeCrashed` больше не означает слетевший Google-вход.
+Подтверждённый отказ и ошибка проверки хранятся отдельно; старый ложный `broken` мигрирует при чтении.
+`SCRIBA_MEETING_NETWORK_POOL` резервирует изолированные сети встреч вне общего пула Docker.
+Параметры, проверка и откат — [DEPLOY](DEPLOY.md), контракт — ARCHITECTURE §Продление входа.
+
 **Личные уведомления Scriba (04.12.2026):** Настройки → Интеграции → Scriba →
 «Уведомления Scriba в Telegram». `GET/PUT /scriba/notifications`, флаг
 `allowed_users.scriba_notifications` (по умолчанию включён). Отключение касается

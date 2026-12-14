@@ -186,6 +186,7 @@ function loginKeepalive(
   const watch = new LoginWatch({
     file,
     log,
+    language: nonEmpty(environment.SCRIBA_ALERT_LANGUAGE) ?? "en",
     ...(alertOwner !== undefined && { send: alertOwner }),
   });
   return { stateFile, watch, probeHour };
@@ -211,7 +212,7 @@ async function main(environment: Environment): Promise<void> {
   const runLogs =
     runLogDirectory === undefined ? undefined : new RunLogs({ directory: runLogDirectory, log });
   runLogs?.prune();
-  const engine = new DockerodeEngine();
+  const engine = new DockerodeEngine(undefined, nonEmpty(environment.SCRIBA_MEETING_NETWORK_POOL));
   const project = nonEmpty(environment.SCRIBA_PROJECT) ?? "scriba";
   const image = required(environment, "SCRIBA_IMAGE");
   const containerSwarmUrl = nonEmpty(environment.SCRIBA_CONTAINER_SWARM_URL) ?? swarmUrl;

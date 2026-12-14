@@ -17,6 +17,7 @@ import type {
 
 import { LABEL } from "./meeting-basis.ts";
 import { calendarSlotFromEnvironment } from "./calendar-slot.ts";
+import { meetingSubnets } from "./network-subnets.ts";
 
 const NOT_FOUND = 404;
 const NOT_MODIFIED = 304;
@@ -50,9 +51,12 @@ function lines(stream: PassThrough, onLine: (line: string) => void): void {
 
 export class DockerodeEngine implements ContainerEngine, EgressEngine {
   private readonly docker: Docker;
+  private readonly meetingNetworkPool: string | undefined;
 
-  constructor(docker: Docker = new Docker()) {
+  constructor(docker: Docker = new Docker(), meetingNetworkPool?: string) {
     this.docker = docker;
+    this.meetingNetworkPool = meetingNetworkPool;
+    if (meetingNetworkPool !== undefined) meetingSubnets(meetingNetworkPool, "validate");
   }
 
   async create(spec: ContainerSpec): Promise<string> {
@@ -142,12 +146,22 @@ export class DockerodeEngine implements ContainerEngine, EgressEngine {
     name: string,
     labels: Readonly<Record<string, string>>,
   ): Promise<void> {
-    await this.docker.createNetwork({
-      Name: name,
-      Driver: "bridge",
-      Internal: true,
-      Labels: { ...labels },
-    });
+    const spec = { Name: name, Driver: "bridge", Internal: true, Labels: { ...labels } };
+    if (this.meetingNetworkPool === undefined) {
+      await this.docker.createNetwork(spec);
+      return;
+    }
+    for (const subnet of meetingSubnets(this.meetingNetworkPool, name)) {
+      try {
+        await this.docker.createNetwork({ ...spec, IPAM: { Config: [{ Subnet: subnet }] } });
+        return;
+      } catch (error) {
+        // Docker arbitrates concurrent reservations atomically. Retry only occupied subnets.
+        if (!/pool overlaps with other one on this address space/iu.test(messageOf(error)))
+          throw error;
+      }
+    }
+    throw new Error("reserved meeting network pool is exhausted; no global-pool fallback");
   }
 
   async connect(network: string, containerId: string, alias: string): Promise<void> {

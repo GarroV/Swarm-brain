@@ -11,12 +11,14 @@
  *  - вход снова работает — ОДНО сообщение «восстановился», и только если о поломке сообщение
  *    ушло. Удачная проба при целом входе не шлёт ничего.
  *
- * Тексты утверждены владельцем 06.11.2026 («ок»); менять — только с его «да», поэтому они в одной
- * функции. Канал недоступен или не настроен — громкая строка журнала, бот работает дальше.
+ * Технический сбой пробы хранится отдельно: после двух сбоев приходит техническая тревога,
+ * без утверждения о слетевшем входе. Повторы и восстановление имеют отдельное состояние.
+ * Утверждённые тексты находятся в login-alert-text.ts. Недоступный канал отмечается в журнале.
  */
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { loginAlertText } from "./login-alert-text.ts";
 import { SerialQueue } from "./serial-queue.ts";
 
 const TIME_ZONE = "Europe/Belgrade";
@@ -32,22 +34,11 @@ const QUIET_UNTIL_HOUR = 8;
 const PROBE_RETRY_MS = 60 * 60 * 1000;
 const PROBE_CRASHES_TO_ALERT = 2;
 
-type LoginAlertKind = "broken" | "recovered";
-
-/**
- * Утверждённые владельцем тексты. `reason` — короткая причина из вердикта.
- */
-export function loginAlertText(kind: LoginAlertKind, reason: string): string {
-  if (kind === "recovered") return "🟢 Scriba: вход Google бота снова работает.";
-  return (
-    "🔴 Scriba: слетел вход Google у бота — встречи в Meet не записываются. " +
-    `Причина: ${reason}. Нужен перелогин бота. Напоминаю каждые 4 часа, пока не починим.`
-  );
-}
+export { loginAlertText } from "./login-alert-text.ts";
 
 export interface LoginStatus {
   /**
-  Вход сейчас считается сломанным.
+  Google явно потребовал повторного входа; технический сбой пробы этого не доказывает.
   */
   readonly broken: boolean;
   readonly reason: string | null;
@@ -64,6 +55,11 @@ export interface LoginStatus {
   */
   readonly lastProbeAt: number | null;
   readonly probeCrashes: number;
+  /**
+   * Last technical failure; separate from confirmed Google authentication failure.
+   */
+  readonly probeReason: string | null;
+  readonly lastProbeAlertAt: number | null;
 }
 
 export const INITIAL_STATUS: LoginStatus = {
@@ -73,6 +69,8 @@ export const INITIAL_STATUS: LoginStatus = {
   lastOkAt: null,
   lastProbeAt: null,
   probeCrashes: 0,
+  probeReason: null,
+  lastProbeAlertAt: null,
 };
 
 /**
@@ -130,13 +128,17 @@ export interface LoginWatchOptions {
   readonly send?: (text: string) => Promise<void>;
   readonly log: (line: string) => void;
   readonly now?: () => number;
+  readonly language?: string;
 }
 
 function isNumberOrNull(item: unknown): boolean {
   return item === null || typeof item === "number";
 }
 
-function isStatus(value: unknown): value is LoginStatus {
+type StoredLoginStatus = Omit<LoginStatus, "probeReason" | "lastProbeAlertAt"> &
+  Partial<Pick<LoginStatus, "probeReason" | "lastProbeAlertAt">>;
+
+function isStatus(value: unknown): value is StoredLoginStatus {
   if (typeof value !== "object" || value === null) return false;
   const record = value as Record<string, unknown>;
   return (
@@ -145,8 +147,35 @@ function isStatus(value: unknown): value is LoginStatus {
     isNumberOrNull(record.lastAlertAt) &&
     isNumberOrNull(record.lastOkAt) &&
     isNumberOrNull(record.lastProbeAt) &&
-    typeof record.probeCrashes === "number"
+    typeof record.probeCrashes === "number" &&
+    (record.probeReason === undefined ||
+      record.probeReason === null ||
+      typeof record.probeReason === "string") &&
+    (record.lastProbeAlertAt === undefined || isNumberOrNull(record.lastProbeAlertAt))
   );
+}
+
+const LEGACY_PROBE_REASON = "проба входа не проходит:";
+
+/**
+ * Old probe errors must never survive a restart as confirmed sign-out.
+ */
+function migrateStatus(stored: StoredLoginStatus): LoginStatus {
+  const status = {
+    ...stored,
+    probeReason: stored.probeReason ?? null,
+    lastProbeAlertAt: stored.lastProbeAlertAt ?? null,
+  };
+  if (!status.broken || !status.reason?.startsWith(LEGACY_PROBE_REASON)) return status;
+  return {
+    ...status,
+    broken: false,
+    reason: null,
+    lastAlertAt: null,
+    probeCrashes: Math.max(PROBE_CRASHES_TO_ALERT, status.probeCrashes),
+    probeReason: status.reason.slice(LEGACY_PROBE_REASON.length).trimStart(),
+    lastProbeAlertAt: status.lastAlertAt,
+  };
 }
 
 export class LoginWatch {
@@ -199,20 +228,28 @@ export class LoginWatch {
   }
 
   async #alertBroken(reason: string, now: number): Promise<void> {
-    const isSent = await this.#deliver(loginAlertText("broken", reason));
+    const isSent = await this.#deliver(loginAlertText("broken", reason, this.#options.language));
     // Не ушло — lastAlertAt остаётся прежним, и ближайший `tick` попробует снова.
     await this.#commit({ ...this.#status, lastAlertAt: isSent ? now : this.#status.lastAlertAt });
   }
 
   async #signin(reason: string): Promise<void> {
-    if (this.#status.broken) return;
-    await this.#commit({ ...this.#status, broken: true, reason, probeCrashes: 0 });
-    await this.#alertBroken(reason, this.#now());
+    const wasBroken = this.#status.broken;
+    await this.#commit({
+      ...this.#status,
+      broken: true,
+      reason: wasBroken ? this.#status.reason : reason,
+      probeCrashes: 0,
+      probeReason: null,
+      lastProbeAlertAt: null,
+    });
+    if (!wasBroken) await this.#alertBroken(reason, this.#now());
   }
 
   async #ok(): Promise<void> {
     const now = this.#now();
     const wasAlerted = this.#status.broken && this.#status.lastAlertAt !== null;
+    const wasProbeAlerted = this.#status.lastProbeAlertAt !== null;
     await this.#commit({
       ...this.#status,
       broken: false,
@@ -220,27 +257,55 @@ export class LoginWatch {
       lastAlertAt: null,
       lastOkAt: now,
       probeCrashes: 0,
+      probeReason: null,
+      lastProbeAlertAt: null,
     });
     // Восстановление — только после сообщения о поломке; без него «снова работает» было бы шумом.
-    if (wasAlerted) await this.#deliver(loginAlertText("recovered", ""));
+    if (wasAlerted) await this.#deliver(loginAlertText("recovered", "", this.#options.language));
+    if (wasProbeAlerted)
+      await this.#deliver(loginAlertText("probeRecovered", "", this.#options.language));
+  }
+
+  async #alertProbe(reason: string, now: number): Promise<void> {
+    const isSent = await this.#deliver(
+      loginAlertText("probeFailed", reason, this.#options.language),
+    );
+    await this.#commit({
+      ...this.#status,
+      lastProbeAlertAt: isSent ? now : this.#status.lastProbeAlertAt,
+    });
+  }
+
+  #alertDue(lastAlertAt: number | null, now: number): boolean {
+    // First delivery retries immediately; subsequent reminders respect quiet hours.
+    return lastAlertAt === null || (now - lastAlertAt >= REPEAT_EVERY_MS && !isQuietHour(now));
   }
 
   async #tick(): Promise<void> {
-    const { broken, reason, lastAlertAt } = this.#status;
-    if (!broken) return;
     const now = this.#now();
-    const isFirstRetry = lastAlertAt === null;
-    // Первое сообщение, которое не ушло, ждать утра не должно; повторы — только днём.
-    const isDue = isFirstRetry || (now - lastAlertAt >= REPEAT_EVERY_MS && !isQuietHour(now));
-    if (!isDue) return;
-    await this.#alertBroken(reason ?? "причина не названа", now);
+    const { broken, reason, lastAlertAt, probeCrashes, probeReason, lastProbeAlertAt } =
+      this.#status;
+    if (broken && this.#alertDue(lastAlertAt, now)) await this.#alertBroken(reason ?? "", now);
+    if (
+      !broken &&
+      probeCrashes >= PROBE_CRASHES_TO_ALERT &&
+      this.#alertDue(lastProbeAlertAt, now)
+    ) {
+      await this.#alertProbe(probeReason ?? "", now);
+    }
   }
 
   async #probeFailed(reason: string): Promise<void> {
     const crashes = this.#status.probeCrashes + 1;
     this.#options.log(`проба входа Google не состоялась (${String(crashes)} подряд): ${reason}`);
-    await this.#commit({ ...this.#status, probeCrashes: crashes });
-    if (crashes >= PROBE_CRASHES_TO_ALERT) await this.#signin(`проба входа не проходит: ${reason}`);
+    await this.#commit({ ...this.#status, probeCrashes: crashes, probeReason: reason });
+    if (
+      !this.#status.broken &&
+      crashes >= PROBE_CRASHES_TO_ALERT &&
+      this.#alertDue(this.#status.lastProbeAlertAt, this.#now())
+    ) {
+      await this.#alertProbe(reason, this.#now());
+    }
   }
 
   async #markProbe(): Promise<void> {
@@ -258,7 +323,7 @@ export class LoginWatch {
   async load(): Promise<void> {
     try {
       const parsed: unknown = JSON.parse(await readFile(this.#options.file, "utf8"));
-      if (isStatus(parsed)) this.#status = parsed;
+      if (isStatus(parsed)) await this.#commit(migrateStatus(parsed));
       else this.#options.log("состояние входа Google повреждено — начинаю с чистого");
     } catch (error) {
       if ((error as { code?: unknown } | null)?.code !== "ENOENT") {

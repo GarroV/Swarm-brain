@@ -22,6 +22,8 @@ services:
       SCRIBA_BOT_VERSION: ${SCRIBA_BOT_VERSION}
       SCRIBA_MAX_MEETINGS: ${SCRIBA_MAX_MEETINGS:-4}
       SCRIBA_API_NETWORK: ${SCRIBA_API_NETWORK:-swarm_default}
+      SCRIBA_MEETING_NETWORK_POOL: ${SCRIBA_MEETING_NETWORK_POOL:-}
+      SCRIBA_ALERT_LANGUAGE: ${SCRIBA_ALERT_LANGUAGE:-ru}
       SCRIBA_SIGNAL_HOST: 0.0.0.0
       SCRIBA_SIGNAL_PORT: 8091
       # stand.sh refuses startup without the provisioned secret. Empty interpolation keeps
