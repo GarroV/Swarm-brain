@@ -306,6 +306,13 @@ describe("оркестратор", () => {
         expect(await orchestrator.runProbe()).toBe(false);
         expect(watch.status.probeCrashes).toBe(1);
         expect(account.calls.some((call) => call.startsWith("release:probe-"))).toBe(true);
+        expect(await orchestrator.runProbe()).toBe(false);
+        expect(watch.status.probeCrashes).toBe(2);
+        expect(watch.status.broken).toBe(false);
+        expect(watch.status.reason).toBeNull();
+        expect(sent).toHaveLength(1);
+        expect(sent[0]).toContain("не удалось проверить вход Google");
+        expect(sent[0]).toContain("Перелогин пока не требуется");
         egress.shouldFailPrepare = false;
         expect(await orchestrator.runProbe()).toBe(true);
       });
