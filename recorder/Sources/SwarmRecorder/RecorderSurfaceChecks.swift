@@ -15,6 +15,11 @@ import AppKit
         return window.convertPoint(toScreen: point)
     }
     func wait(_ seconds: TimeInterval) { RunLoop.current.run(until: Date().addingTimeInterval(seconds)) }
+    func finishAnimation() {
+        let deadline = Date().addingTimeInterval(2)
+        while host.isAnimating && Date() < deadline { wait(0.01) }
+        check(!host.isAnimating, "surface transition completes within its bounded wait")
+    }
     let screen = NSScreen.main!.visibleFrame
     widget.sharedPill.row.isHidden = false
     for origin in [NSPoint(x: screen.maxX - 84, y: screen.maxY - 84),
@@ -51,11 +56,13 @@ import AppKit
           "bee stays fixed during unfolding without opacity fade")
     var staleCompletion = false
     host.collapse { staleCompletion = true }
-    wait(0.04)
+    // Reduced Motion completes synchronously. Otherwise replace the in-flight
+    // collapse without yielding to the run loop, so runner load cannot finish it first.
+    let completedSynchronously = staleCompletion
     host.show(.notes, content: notes, size: NSSize(width: 312, height: 440))
-    wait(0.4)
-    check(host.page == .notes && notes.window === window && !staleCompletion && !host.isAnimating,
-          "interrupted collapse cannot remove newer recording content")
+    finishAnimation()
+    check(host.page == .notes && notes.window === window && staleCompletion == completedSynchronously,
+          "replacement preserves recording content (synchronous collapse: \(completedSynchronously))")
     host.animationsEnabled = false; host.collapse()
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent("surface-checks-\(UUID().uuidString)")
     try! FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -77,10 +84,10 @@ import AppKit
     }
     host.animationsEnabled = true
     foldButton(in: window.contentView!)!.performClick(nil)
-    wait(0.04); hub.open(); wait(0.4)
+    hub.open(); finishAnimation()
     foldButton(in: window.contentView!)!.performClick(nil)
     check(host.page == .compact, "quick reopen does not leave board stuck in closing state")
-    wait(0.4); host.animationsEnabled = false
+    finishAnimation(); host.animationsEnabled = false
     hub.closeForNotes()
     let live = LiveNotesPanel.preview(presentsWindow: false, onCollapse: {})
     live.surfaceHost = host
