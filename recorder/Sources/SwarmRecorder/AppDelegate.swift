@@ -1313,7 +1313,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         try? FileManager.default.createDirectory(at: recDir, withIntermediateDirectories: true)
         let sys = recDir.appendingPathComponent("sys0.m4a")
         let mic = recDir.appendingPathComponent("mic.m4a")
-        Task {
+        Task { @MainActor in
             do {
                 try await recorder.start(systemURL: sys, micURL: mic)
                 sysURL = sys; micURL = mic
