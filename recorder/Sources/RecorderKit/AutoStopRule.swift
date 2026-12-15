@@ -79,7 +79,9 @@ public struct AutoStopRule {
             return nil
         }
         silentTicks += 1
-        if callSeenDuringRec && conversation.isOpen && silentTicks >= 3 { return .micReleased }
+        // Microphone users include short voice clips in unrelated applications.
+        // Their disappearance is not a conference-end signal, even during a pause.
+        // Stop only through the independent room/audio/deadline guards above/below.
 
         // #271: a blind detector alone must never end a loud, live call at 75 min.
         if elapsed >= Self.maxNoCallSeconds && silentTicks >= 3

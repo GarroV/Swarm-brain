@@ -1,0 +1,5 @@
+#!/bin/sh
+# Chrome starts this helper with the requesting extension's origin in argv.
+set -eu
+MEET_HOST_BIN="$(dirname "$0")/../MacOS/SwarmRecorder"
+exec "$MEET_HOST_BIN" --meet-native-host "$@"

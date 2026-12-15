@@ -16,8 +16,12 @@ final class BoardL10nTests: XCTestCase {
         func placeholders(_ s: String) -> [String] {
             ["%d", "%@"].flatMap { p in s.components(separatedBy: p).dropFirst().map { _ in p } }.sorted()
         }
-        let ru = BoardL10n.dictionaries["ru"]!, en = BoardL10n.dictionaries["en"]!
-        for k in ru.keys { XCTAssertEqual(placeholders(ru[k]!), placeholders(en[k]!), k) }
+        let fallback = BoardL10n.dictionaries[BoardL10n.fallbackLanguage]!
+        for (language, dictionary) in BoardL10n.dictionaries {
+            for (key, value) in fallback {
+                XCTAssertEqual(placeholders(dictionary[key] ?? ""), placeholders(value), "\(language).\(key)")
+            }
+        }
     }
 
     func testLanguageChoice() {

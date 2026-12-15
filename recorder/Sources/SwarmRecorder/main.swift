@@ -369,7 +369,11 @@ if let mode = CommandLine.arguments.first(where: { $0.hasPrefix("--selftest") })
     }
 }
 
-if CommandLine.arguments.contains("--selftest-call-detector") {
+if CommandLine.arguments.contains("--meet-native-host") {
+    MeetNativeHost.run()
+} else if CommandLine.arguments.contains("--selftest-admission-bridge") {
+    runMeetAdmissionBridgeSelfTest(listen: CommandLine.arguments.contains("--listen"))
+} else if CommandLine.arguments.contains("--selftest-call-detector") {
     runCallDetectorSelfTest()
 } else if CommandLine.arguments.contains("--selftest-meet-link") {
     runMeetingJoinSelfTest()
@@ -379,6 +383,19 @@ if CommandLine.arguments.contains("--selftest-call-detector") {
     runRecordingPromptSelfTest()
 } else if CommandLine.arguments.contains("--selftest-recording-start-thread") {
     runRecordingStartChecks()
+
+} else if CommandLine.arguments.contains("--selftest-board-layout") {
+    runBoardLayoutChecks()
+} else if CommandLine.arguments.contains("--selftest-pill-drag") {
+    runPillDragChecks()
+} else if CommandLine.arguments.contains("--selftest-widget-corner") {
+    MainActor.assumeIsolated { runRecorderCornerChecks() }
+} else if CommandLine.arguments.contains("--selftest-widget-controls") {
+    MainActor.assumeIsolated { runWidgetControlChecks(); runWidgetGuideChecks() }
+} else if CommandLine.arguments.contains("--selftest-unified-pill") {
+    runUnifiedPillChecks(keep: CommandLine.arguments.contains("--keep"))
+} else if CommandLine.arguments.contains("--selftest-token-recovery-check") {
+    runRecorderTokenRecoveryChecks()
 } else if CommandLine.arguments.contains("--selftest-inline-notices-check") {
     runInlineNoticesChecks()
 } else if CommandLine.arguments.contains("--selftest-inline-notices") {

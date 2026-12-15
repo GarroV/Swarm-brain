@@ -24,8 +24,17 @@ final class BoardHub: NSObject {
     /// Меню пересобирается, когда меняется то, что в нём видно (галочка «Показывать значок»).
 
     private let configProvider: () -> SwarmConfig?
+    private let joinRequested: ((URL) -> Void)?
     private let client = BoardClient()
-    private let pill = BoardPill()
+    private let guide = WidgetGuide()
+    private var preparingGuide = false
+    private let pill: BoardPill
+    private var previewDirectory: URL?
+    private var recordingActive = false
+    private var closingPanel = false
+    private var closeGeneration = 0
+    var onOpenNotes: (() -> Void)?
+    var onWillOpen: (() -> Void)?
     private let hotKey = BoardHotKey()
     private let voice = VoiceCapture()
     private var panel: BoardPanel?
@@ -63,10 +72,23 @@ final class BoardHub: NSObject {
     /// Меню шмеля пересобирается, когда появляется или пропадает пункт «Отметить созвон страной…».
     var onMenuChange: (() -> Void)?
 
-    init(config: @escaping () -> SwarmConfig?) {
+    init(config: @escaping () -> SwarmConfig?, widget: RecorderWidget, onJoin: ((URL) -> Void)? = nil) {
         configProvider = config
+        pill = BoardPill(widget: widget)
+        joinRequested = onJoin
         super.init()
     }
+
+    /// Isolated native fixture; no hotkey, voice capture, credentials or network.
+    static func preview(widget: RecorderWidget, directory: URL, onJoin: ((URL) -> Void)? = nil) -> BoardHub {
+        let board = BoardHub(config: { nil }, widget: widget, onJoin: onJoin)
+        board.previewDirectory = directory
+        board.pill.onClick = { [weak board] in board?.togglePanel() }
+        board.pill.show()
+        board.pill.setCount(20)
+        return board
+    }
+    var panelForTests: BoardPanel? { panel }
 
     private var lang: String { BoardL10n.language() }
     private func text(_ key: String) -> String { BoardL10n.text(key, lang: lang) }
@@ -92,6 +114,10 @@ final class BoardHub: NSObject {
             self.refresh()
         }
         refresh()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self, self.widgetShown, self.guide.shouldShowAutomatically else { return }
+            self.showGuide()
+        }
     }
 
     /// Пункты для меню статус-бара и меню приложения: «Задачи и заметки» и галочка «Значок шмеля на экране».
@@ -137,13 +163,26 @@ final class BoardHub: NSObject {
     /// Открыть доску на переднем плане (клик по значку в Dock, пункт меню).
     func open() { openPanel(makeKey: true) }
 
+    func setRecordingActive(_ active: Bool) {
+        guard recordingActive != active else { return }
+        recordingActive = active
+        if active { RecordingStartPrompt.shared.cancel(); guide.finish() }
+        panel?.setRecordingActive(active)
+    }
+    func closeForNotes() { closePanel(animated: false) }
+
     // MARK: панель
 
     private func ensurePanel() -> BoardPanel {
         if let panel { return panel }
-        let p = BoardPanel(lang: lang, config: snapshot?.config ?? .defaults)
+        let p = BoardPanel(lang: lang, config: snapshot?.config ?? .defaults,
+            notepadURL: previewDirectory?.appendingPathComponent("notepad.json") ?? BoardNotepad.defaultFileURL)
+        p.surfaceHost = pill.surface
         p.anchor = { [weak self] in self?.pill.frame }
+        p.onMoveAnchor = { [weak self] in self?.pill.move(by: $0) }
         p.onClose = { [weak self] in self?.closePanel() }
+        p.onShowGuide = { [weak self] in self?.showGuide() }
+        p.onToggleRecording = { [weak self] active in self?.pill.toggleRecording(recording: active) }
         p.onVoiceToggle = { [weak self] in self?.voiceToggle() }
         p.onVoiceCancel = { [weak self] in self?.cancelVoice() }
         p.onManualOpen = { [weak self] in self?.openForm() }
@@ -152,6 +191,8 @@ final class BoardHub: NSObject {
         p.onToggleTask = { [weak self] id in self?.toggleTask(id) }
         p.onOpenMore = { [weak self] in self?.openWeb() }
         p.onJoin = { [weak self] url in self?.join(url) }
+        p.onOpenNotes = { [weak self] in self?.onOpenNotes?() }
+        p.setRecordingActive(recordingActive)
         p.onMeetingsToggle = { [weak self] on in self?.showMeetings = on; self?.render() }
         p.onUndo = { [weak self] in self?.undoCreated() }
         p.onEscape = { [weak self] in self?.handleEscape() ?? false }
@@ -166,12 +207,40 @@ final class BoardHub: NSObject {
         return p
     }
 
+    private func showGuide() {
+        guard !recordingActive, !voiceStarting, voiceState == .idle, pill.canShowGuide, !guide.isActive else { return }
+        let wasExpanded = panel?.isVisible == true
+        pill.show()
+        guide.start(anchor: { [weak self] step in
+            guard let self else { return nil }
+            self.preparingGuide = true
+            defer { self.preparingGuide = false }
+            if step < 2 {
+                self.closePanel(animated: false)
+                return self.pill.guideAnchors[step]
+            }
+            self.openPanel(makeKey: false)
+            let panel = self.ensurePanel()
+            panel.notepad.isTutorialActive = true
+            return panel.guideAnchors[step - 2]
+        }, onFinish: { [weak self] in
+            guard let self else { return }
+            self.panel?.notepad.isTutorialActive = false
+            guard !self.recordingActive else { return }
+            if wasExpanded { self.openPanel(makeKey: false) } else { self.closePanel(animated: false) }
+            if !self.widgetShown { self.pill.hide() }
+        })
+    }
+
     private func togglePanel() {
         // Доска за другими окнами — клик по значку поднимает её, а не прячет.
         if panel?.isFrontmost == true { closePanel() } else { openPanel(makeKey: true) }
     }
 
     private func openPanel(makeKey: Bool) {
+        closeGeneration += 1; closingPanel = false
+        onWillOpen?()
+        pill.setExpanded(true)
         let p = ensurePanel()
         let wasVisible = p.isVisible
         render()
@@ -185,9 +254,19 @@ final class BoardHub: NSObject {
         }
     }
 
-    private func closePanel() {
-        panel?.hide()
+    private func closePanel(animated: Bool = true) {
+        guard !animated || !closingPanel else { return }
+        closeGeneration += 1
+        let generation = closeGeneration
+        closingPanel = true
         panelTimer?.invalidate(); panelTimer = nil
+        let finish = { [weak self] in
+            guard let self, self.closeGeneration == generation else { return }
+            self.pill.setExpanded(false)
+            self.closingPanel = false
+        }
+        if animated, let panel { panel.hide(completion: finish) }
+        else { panel?.hideImmediately(); finish() }
     }
 
     /// Раз в 10 с, пока панель открыта: обновить по `refresh_seconds` и перерисовать (часы встреч).
@@ -206,6 +285,7 @@ final class BoardHub: NSObject {
     // MARK: данные
 
     private func refresh() {
+        guard previewDirectory == nil, !guide.isActive else { return }
         guard let cfg = configProvider() else {
             snapshot = nil; offline = false; authFailed = false
             pill.setCount(0)
@@ -246,6 +326,7 @@ final class BoardHub: NSObject {
     private var pillCount: Int { max((snapshot?.tasksTotal ?? 0) - tracker.inFlightCount, 0) }
 
     private func render() {
+        guard !guide.isActive || preparingGuide else { return }
         guard let panel else { return }
         let snap = snapshot
         var msg = message
@@ -307,6 +388,7 @@ final class BoardHub: NSObject {
     // MARK: галочка
 
     private func toggleTask(_ id: String) {
+        guard !guide.isActive else { return }
         let result = tracker.toggle(id)
         switch result {
         case .struck:
@@ -354,8 +436,10 @@ final class BoardHub: NSObject {
     // MARK: встречи и веб
 
     private func join(_ raw: String) {
+        guard !guide.isActive else { return }
         guard let url = URL(string: raw), url.scheme?.lowercased() == "https" else { return }
-        NSWorkspace.shared.open(url)
+        closePanel(animated: false)
+        if let joinRequested { joinRequested(url) } else { NSWorkspace.shared.open(url) }
     }
 
     private func openWeb() {
@@ -434,17 +518,20 @@ final class BoardHub: NSObject {
     }
 
     private func callAccept() {
+        guard !guide.isActive else { return }
         guard case .ask(let code) = callView else { return }
         callSet(code)
     }
 
     private func callDecline() {
+        guard !guide.isActive else { return }
         guard let info = callInfo else { return }
         UserDefaults.standard.set(CallCountry.remember(info.seriesKey, in: declinedSeries()), forKey: Self.declinedKey)
         render()
     }
 
     private func callSet(_ code: String) {
+        guard !guide.isActive else { return }
         guard let call = currentCall, !callBusy, let cfg = configProvider() else { return }
         callBusy = true
         Task { @MainActor in
@@ -464,9 +551,10 @@ final class BoardHub: NSObject {
 
     // MARK: голос
 
-    private func hotKeyPressed() { voiceToggle() }
+    private func hotKeyPressed() { if !guide.isActive { voiceToggle() } }
 
     private func voiceToggle() {
+        guard !guide.isActive else { return }
         switch voiceState {
         case .idle: startVoice()
         case .recording: finishVoice()
@@ -579,6 +667,7 @@ final class BoardHub: NSObject {
     }
 
     private func undoCreated() {
+        guard !guide.isActive else { return }
         guard case .created(let task, let left)? = toast?.kind, left != nil, let cfg = configProvider() else { return }
         toastTimer?.invalidate()
         Task { @MainActor in
@@ -597,6 +686,7 @@ final class BoardHub: NSObject {
     // MARK: ручная задача
 
     private func openForm() {
+        guard !guide.isActive else { return }
         guard configProvider() != nil else { render(); return }
         form = FormUI(markets: markets ?? [])
         render()
@@ -618,6 +708,7 @@ final class BoardHub: NSObject {
     }
 
     private func submitForm(_ title: String, _ description: String, _ country: String?, _ due: String) {
+        guard !guide.isActive else { return }
         guard var f = form, !f.busy, let cfg = configProvider() else { return }
         f.busy = true; f.error = nil
         form = f
@@ -642,6 +733,7 @@ final class BoardHub: NSObject {
     /// в названии — срок (по умолчанию завтра) и страну человек выбирает сам (решение владельца
     /// 23.10.2026: «предлагать дату… и страну… это может быть достаточно критично»).
     private func createFromNote(_ title: String) {
+        guard !guide.isActive else { return }
         guard configProvider() != nil else { setMessage("board.noToken"); return }
         openForm()
         panel?.prefillForm(title: title)

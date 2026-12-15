@@ -3,18 +3,28 @@ import RecorderKit
 
 /// Единое окно рекордера «Рой · заметки» (Granola-режим, Фаза 3).
 /// Один морф-объект: компактная пилюля-шапка (контролы) ⇄ развёрнутый блокнот (шапка + пометки).
-/// Шапка всегда: марка(toggle) · REC+таймер · полоски уровня (я/собеседники) · ✕ стоп.
-/// На старте записи открыт развёрнутым; клик по марке — морф высоты. meetingId появляется на
+/// Шапка: шмель-стоп · REC+таймер · полоски уровня; стрелка сворачивания снизу слева.
+/// На старте записи открыт развёрнутым; стрелка возвращает пилюлю. meetingId появляется на
 /// стопе (claim) → пометки копятся в буфер, на стопе flush() меняет токен на web-JWT и POST'ит.
 @MainActor
 final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     static let shared = LiveNotesPanel()
     private override init() { super.init() }
 
+    weak var surfaceHost: RecorderSurfaceHost?
+    private var surfaceContent: NSView?
+    private var recordBee: TaskBadgeMarkView?
+    private var headerRow: NSStackView?
     private var panel: NSPanel?
     private var notesSection: NSView?          // сворачиваемая часть (divider+sub+notes+input+footer)
     private var notesStack: NSStackView?
     private let noticeHost = NSStackView()
+    let navigation = RecordingNavigation(selected: .notes)
+    var onOpenBoard: (() -> Void)?
+    var onDidHide: (() -> Void)?
+    var onWillShow: (() -> Void)?
+    var anchor: (() -> CGRect?)?
+    var onMoveAnchor: ((CGSize) -> Void)?
     private var input: NSTextField?
     private var titleField: NSTextField?       // редактируемое название встречи (в шапке, всегда видно)
     private var editedTitle: String?           // переопределение названия пользователем (nil → берём дефолт claim)
@@ -83,15 +93,27 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     func expand() { ensurePanel(); showExpanded() }
 
     private func showExpanded() {
+        navigation.select(.notes)
+        onWillShow?()
         RecorderNotices.shared.embed(in: noticeHost, width: Self.panelWidth - 30)
         notesSection?.isHidden = false
-        guard let panel, let screen = NSScreen.main else { return }
+        let source = anchor?()
+        let screen = source.flatMap { rect in NSScreen.screens.first { $0.frame.contains(CGPoint(x: rect.midX, y: rect.midY)) } } ?? NSScreen.main
+        guard let panel, let screen else { return }
         let vf = screen.visibleFrame
         let h = min(vf.height - Self.margin * 2, 440)
-        panel.setFrame(NSRect(x: vf.maxX - Self.panelWidth - Self.margin, y: vf.maxY - h - Self.margin,
-                              width: Self.panelWidth, height: h), display: true)
+        let frame = NSRect(x: (source?.maxX ?? (vf.maxX - Self.margin)) - Self.panelWidth,
+                           y: (source?.maxY ?? (vf.maxY - Self.margin)) - h, width: Self.panelWidth, height: h)
+        panel.setFrame(PillDrag.movedAnchor(frame, by: .zero, in: vf), display: true)
         startTimers()
         expanded = true
+        if let host = surfaceHost, let content = surfaceContent {
+            panel.contentView = nil
+            host.showRecordingContent(content, bee: recordBee, header: headerRow,
+                size: NSSize(width: Self.panelWidth, height: h), makeKey: presentsWindow, delegate: self, focus: input,
+                collapse: { [weak self] in self?.collapse() })
+            return
+        }
         guard presentsWindow else { return }
         // При уходе в другое окно блокнот сворачивается, оставляя видимый индикатор записи.
         NSApp.activate(ignoringOtherApps: true)
@@ -117,21 +139,22 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     func hide() {
         expanded = false
         stopTimers()
-        panel?.orderOut(nil)
+        if surfaceHost?.page == .notes { surfaceHost?.collapse() } else { panel?.orderOut(nil) }
         RecorderNotices.shared.embed(in: nil)
+        onDidHide?()
     }
 
-    // Свернуть блокнот в пилюлю — по клику на марке ИЛИ когда пользователь ушёл в другую программу.
+    // Свернуть блокнот стрелкой или при уходе в другую программу.
     func collapse() {
         guard expanded else { return }
         expanded = false
         stopTimers()
-        panel?.orderOut(nil)
+        if surfaceHost?.page == .notes { surfaceHost?.collapse() } else { panel?.orderOut(nil) }
         onCollapse?()
     }
     @objc private func collapseToPill() { collapse() }
 
-    func windowDidResignKey(_ notification: Notification) { collapse() }
+    func windowDidResignKey(_ notification: Notification) { if surfaceHost?.isAnimating != true { collapse() } }
 
     // MARK: - сборка
 
@@ -141,6 +164,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         let p = NSPanel(contentRect: frame, styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
                         backing: .buffered, defer: false)
         p.titleVisibility = .hidden
+        p.appearance = NSAppearance(named: .darkAqua)
         p.titlebarAppearsTransparent = true
         p.isMovableByWindowBackground = true
         // Обычный уровень (НЕ .floating): блокнот ведёт себя как нормальное окно — кликнул другую
@@ -167,10 +191,8 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         vfx.layer?.borderColor = RoyArt.amber.withAlphaComponent(0.20).cgColor
 
         // ── шапка (всегда видна) ──
-        let mark = NSImageView(image: RoyArt.markImage(size: 17))
-        mark.toolTip = "Свернуть в пилюлю"
-        mark.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(collapseToPill)))
-        mark.setContentHuggingPriority(.required, for: .horizontal)
+        let mark = PillToggleButton(target: self, action: #selector(collapseToPill))
+        mark.onDrag = { [weak self] in self?.onMoveAnchor?($0) }
 
         let dot = NSView(); dot.wantsLayer = true
         dot.layer?.backgroundColor = Self.rec.cgColor; dot.layer?.cornerRadius = 4
@@ -194,13 +216,11 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         levels.spacing = 3; levels.alignment = .leading; levels.distribution = .fillEqually
         levels.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
-        let stop = NSButton(); stop.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: "стоп")
-        stop.imagePosition = .imageOnly; stop.isBordered = false; stop.bezelStyle = .regularSquare
-        stop.contentTintColor = Self.mute; stop.toolTip = "Остановить и отправить"
-        stop.target = self; stop.action = #selector(stopTapped)
-        stop.setContentHuggingPriority(.required, for: .horizontal)
+        let bee = TaskBadgeMarkView.recordingButton(recording: true) { [weak self] in self?.stopTapped() }
+        bee.onDrag = { [weak self] in self?.onMoveAnchor?($0) }
 
-        let header = NSStackView(views: [mark, recGroup, levels, stop])
+        recordBee = bee
+        let header = NSStackView(views: [recGroup, levels, bee]); headerRow = header
         header.orientation = .horizontal; header.alignment = .centerY; header.spacing = 9
         header.translatesAutoresizingMaskIntoConstraints = false
 
@@ -209,14 +229,14 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         let titleFld = NSTextField()
         // Плейсхолдер честно говорит, что будет, если не вписать: пустое поле не значит
         // «встреча уйдёт безымянной» — сервер назовёт её по имени и дате.
-        titleFld.placeholderString = "Без названия — назовём по имени и дате"
+        titleFld.placeholderString = recorderText("recording.title.placeholder")
         titleFld.font = .systemFont(ofSize: 13, weight: .medium); titleFld.textColor = Self.ink
         titleFld.isBordered = false; titleFld.drawsBackground = false; titleFld.focusRingType = .none
         titleFld.lineBreakMode = .byTruncatingTail; titleFld.cell?.isScrollable = true
         titleFld.usesSingleLineMode = true
         titleFld.delegate = self; titleFld.target = self; titleFld.action = #selector(commitTitle)
         titleFld.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        titleFld.toolTip = "Название встречи — можно править на ходу, уйдёт в систему на стопе"
+        titleFld.toolTip = recorderText("recording.title.tip")
         titleField = titleFld
         let titleRow = NSStackView(views: [tag, titleFld])
         titleRow.orientation = .horizontal; titleRow.alignment = .centerY; titleRow.spacing = 7
@@ -224,7 +244,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
 
         // ── сворачиваемая часть ──
         let divider = NSBox(); divider.boxType = .separator; divider.translatesAutoresizingMaskIntoConstraints = false
-        let sub = NSTextField(labelWithString: "пиши по ходу — лягут к встрече по времени")
+        let sub = NSTextField(wrappingLabelWithString: recorderText("recording.notes.hint"))
         sub.font = .monospacedSystemFont(ofSize: 10.5, weight: .regular); sub.textColor = Self.mute
 
         let stack = NSStackView(); stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 13
@@ -257,7 +277,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         ])
 
         let pen = iconView("pencil", size: 15, color: Self.amber)
-        let field = NSTextField(); field.placeholderString = "пометка на полях…"
+        let field = NSTextField(); field.placeholderString = recorderText("recording.notes.placeholder")
         field.font = .systemFont(ofSize: 13); field.textColor = Self.ink
         field.isBordered = false; field.drawsBackground = false; field.focusRingType = .none
         field.delegate = self; field.target = self; field.action = #selector(addFromField)
@@ -279,7 +299,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         fieldBox = box
 
         let sync = iconView("arrow.triangle.2.circlepath", size: 12, color: Self.mute)
-        let footLbl = NSTextField(labelWithString: "на стопе уйдут к встрече")
+        let footLbl = NSTextField(wrappingLabelWithString: recorderText("recording.notes.footer"))
         footLbl.font = .monospacedSystemFont(ofSize: 10, weight: .regular); footLbl.textColor = Self.mute
         let foot = NSStackView(views: [sync, footLbl]); foot.spacing = 7; foot.alignment = .centerY
 
@@ -290,34 +310,39 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         section.setHuggingPriority(.defaultLow, for: .vertical)
         notesSection = section
 
-        let outer = NSStackView(views: [header, section])
+        navigation.onSelect = { [weak self] page in if page == .board { self?.onOpenBoard?() } }
+        let outer = NSStackView(views: [header, navigation, section, mark])
         outer.orientation = .vertical; outer.alignment = .leading; outer.spacing = 8
-        outer.edgeInsets = NSEdgeInsets(top: 13, left: 15, bottom: 12, right: 15)
+        outer.edgeInsets = NSEdgeInsets(top: 8, left: 0, bottom: 0, right: 0)
         outer.translatesAutoresizingMaskIntoConstraints = false
         vfx.addSubview(outer)
-        let fw: [NSView] = [header, titleRow, divider, scroll, box, section]
+        let fw: [NSView] = [header, titleRow, divider, sub, scroll, box, foot, section]
         NSLayoutConstraint.activate([
             outer.leadingAnchor.constraint(equalTo: vfx.leadingAnchor),
             outer.trailingAnchor.constraint(equalTo: vfx.trailingAnchor),
             outer.topAnchor.constraint(equalTo: vfx.topAnchor),
             outer.bottomAnchor.constraint(equalTo: vfx.bottomAnchor)
-        ] + fw.map { $0.widthAnchor.constraint(equalTo: outer.widthAnchor, constant: -32) })
+        ] + fw.map { $0.widthAnchor.constraint(equalTo: outer.widthAnchor, constant: -16) }
+          + [header, navigation, section].map { $0.leadingAnchor.constraint(equalTo: vfx.leadingAnchor, constant: 8) })
         scroll.setContentHuggingPriority(.defaultLow, for: .vertical)
 
+        surfaceContent = vfx
         p.contentView = vfx
         panel = p
     }
 
     /// UI fixture without recording, configuration, note persistence or network access.
-    static func preview(presentsWindow: Bool = true, onCollapse: @escaping () -> Void) -> LiveNotesPanel {
+    static func preview(presentsWindow: Bool = true, onStop: @escaping () -> Void = {}, onCollapse: @escaping () -> Void) -> LiveNotesPanel {
         let preview = LiveNotesPanel()
         preview.persistsNotes = false
         preview.presentsWindow = presentsWindow
         preview.startedAt = Date()
         preview.onCollapse = onCollapse
+        preview.onStop = onStop
         return preview
     }
 
+    func updateConfiguration(_ config: SwarmConfig) { cfg = config }
     var noticeHostForTests: NSStackView { noticeHost }
     var isExpandedForTests: Bool { expanded }
     func addNoteForTests(_ text: String) { input?.stringValue = text; addFromField() }
@@ -598,7 +623,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         let t = titleField?.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         editedTitle = t.isEmpty ? nil : t
     }
-    @objc private func commitTitle() { captureTitle(); panel?.makeFirstResponder(nil) }
+    @objc private func commitTitle() { captureTitle(); (surfaceContent?.window ?? panel)?.makeFirstResponder(nil) }
 
     @objc private func stopTapped() { onStop?() }
 
@@ -610,7 +635,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         buffer.append(Buffered(offset: offset, text: t))
         persistBuffer()   // на диск сразу — переживёт краш/зависание процесса
         appendNoteRow(offset: offset, text: t)
-        field.stringValue = ""; panel?.makeFirstResponder(field)
+        field.stringValue = ""; (surfaceContent?.window ?? panel)?.makeFirstResponder(field)
     }
 
     private func appendNoteRow(offset: Int, text: String) {
