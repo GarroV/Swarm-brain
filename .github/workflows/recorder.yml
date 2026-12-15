@@ -34,6 +34,9 @@ jobs:
       - name: CoreAudio unknown-state regression (no audio or network)
         run: .build/release/SwarmRecorder --selftest-call-detector
 
+      - name: Recording startup UI isolation (no audio or network)
+        run: .build/release/SwarmRecorder --selftest-recording-start-thread
+
       # Чистая логика рекордера (RecorderKit) — XCTest есть только там, где стоит Xcode:
       # на рабочей машине с одними Command Line Tools `swift test` не собирается, поэтому
       # прогон живёт в CI.

@@ -377,6 +377,8 @@ if CommandLine.arguments.contains("--selftest-call-detector") {
     runBackupOfferSelfTest()
 } else if CommandLine.arguments.contains("--selftest-call-prompt") {
     runRecordingPromptSelfTest()
+} else if CommandLine.arguments.contains("--selftest-recording-start-thread") {
+    runRecordingStartChecks()
 } else if CommandLine.arguments.contains("--selftest-inline-notices-check") {
     runInlineNoticesChecks()
 } else if CommandLine.arguments.contains("--selftest-inline-notices") {
