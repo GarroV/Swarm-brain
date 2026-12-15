@@ -1,10 +1,9 @@
 // Задача из пересланного сообщения — чистая часть (без сети и базы), под тестами.
 //
-// Владелец 07.10.2026: «реализуем только "добавь задачу" или закинь задачу и все такое +
-// пересланное сообщение. задача создается стандартно, срок +1 день. человек потом в вебе зайдет и
-// поправит что надо было». Поэтому без модели и без разбора: название — первая строка
-// пересланного, описание — весь текст и от кого, исполнитель — сам отправитель, срок — завтра.
+// Forwarded content supplies the title and description; the sender owns the task,
+// and the ordinary default deadline applies. The comment may additionally select a workspace market.
 import type { TgMessage } from "../lib/types.ts";
+import { exactCountry, normalizeCountry } from "../../_shared/countries.ts";
 
 const TITLE_MAX = 90;
 
@@ -17,8 +16,35 @@ export function isFresh(at: number, ttlMs: number, now: number = Date.now()): bo
 
 /** Отметка времени ожидания из sessions.context; битая → NaN (ожидание не свежее). */
 export function waitStartedAt(context: string | undefined): number {
-  const at = Number(context);
-  return context && Number.isFinite(at) ? at : NaN;
+  return readWait(context).at;
+}
+
+export function forwardWaitContext(at: number, countryHint: string | null): string {
+  return countryHint ? JSON.stringify({ at, countryHint }) : String(at);
+}
+
+function readWait(context: string | undefined): { at: number; countryHint: string | null } {
+  try {
+    const parsed = JSON.parse(context ?? "null");
+    if (typeof parsed === "number" && Number.isFinite(parsed)) return { at: parsed, countryHint: null };
+    if (parsed && typeof parsed === "object" && Number.isFinite(parsed.at)) {
+      return { at: parsed.at, countryHint: typeof parsed.countryHint === "string" ? parsed.countryHint : null };
+    }
+  } catch { /* Invalid/expired session data cannot select a country. */ }
+  return { at: NaN, countryHint: null };
+}
+
+export function forwardWaitCountry(
+  context: string | undefined,
+  allowedMarkets: readonly string[] | null,
+): string | null {
+  const { countryHint } = readWait(context);
+  if (!countryHint) return null;
+  const country = exactCountry(countryHint);
+  if (!country) return null;
+  return allowedMarkets === null || allowedMarkets.some((market) => normalizeCountry(market) === country)
+    ? country
+    : null;
 }
 
 /** От кого переслано: человек, скрытый отправитель, чат или канал. */

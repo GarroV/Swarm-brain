@@ -6,6 +6,7 @@ import {
   parseCreateTaskCommand,
   parseManageCommand,
   parseSaveCommand,
+  parseTaskComment,
 } from "./intent.ts";
 
 Deno.test("parseCreateTaskCommand: создание задачи себе", () => {
@@ -160,4 +161,21 @@ Deno.test("isTaskComment: комментарий к пересланному б�
   ) {
     assertEquals(isTaskComment(t), false, t);
   }
+});
+
+Deno.test("forwarding comment retains a country hint instead of becoming a country-named task", () => {
+  for (
+    const [command, countryHint] of [
+      ["создай задачу в Словению", "Словению"],
+      ["закинь мне задачу по Венгрии.", "Венгрии"],
+      ["кинь в задачи по SI", "SI"],
+      ["добавь задачу в Гондор", "Гондор"],
+    ]
+  ) {
+    assertEquals(isTaskComment(command), true);
+    assertEquals(parseTaskComment(command), { countryHint });
+  }
+  assertEquals(parseTaskComment("создай мне задачу"), { countryHint: null });
+  assertEquals(parseTaskComment("создай задачу проверить меню"), null);
+  assertEquals(parseTaskComment("создай задачу: отправить документы по Сербии"), null);
 });
