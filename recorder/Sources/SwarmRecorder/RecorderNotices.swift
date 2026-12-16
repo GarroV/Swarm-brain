@@ -5,7 +5,7 @@ import RecorderKit
 // docs/decisions/2026-11-09-reminder-instead-of-autostart.md): вместо системных баннеров macOS
 // (UNUserNotificationCenter) и модальных окон (NSAlert) — карточки в стиле капсулы: тёплый
 // графит, янтарная полоска и обводка, тёмная тема всегда. Во время записи сообщения живут
-// внутри блокнота; вне записи — на месте капсулы. Модель стопки — RecorderKit/NoticeStack.
+// в общей поверхности виджета; отдельное окно используется лишь без подключённого host. Модель стопки — RecorderKit/NoticeStack.
 // Системного разрешения не нужно: это наше окно, его нельзя отключить в настройках macOS.
 // Кнопка действия выполняет свой обработчик и закрывает карточку; ✕ просто закрывает.
 final class RecorderNotices {
@@ -22,10 +22,12 @@ final class RecorderNotices {
     private static let tick: TimeInterval = 1
 
     /// Рамка капсулы, если она на экране: карточки встают под неё. Ставит AppDelegate.
+    weak var surfaceHost: RecorderSurfaceHost?
     var widgetFrame: (() -> CGRect?)?
 
     private var stack = NoticeStack()
     private var actions: [String: [String: Action]] = [:]
+    private var userDismissHandlers: [String: () -> Void] = [:]
     private var panel: NSPanel?
     private let column = NSStackView()
     private var timer: Timer?
@@ -59,14 +61,16 @@ final class RecorderNotices {
     /// `lifetime` nil — висит, пока не закроют: так у карточек, на которые надо отреагировать.
     func post(id: String, title: String, body: String = "",
               lifetime: TimeInterval? = NoticeStack.defaultLifetime, actions: [Action] = [],
-              isVertical: Bool = false) {
+              isVertical: Bool = false, onUserDismiss: (() -> Void)? = nil) {
         guard Thread.isMainThread else {
-            DispatchQueue.main.async { self.post(id: id, title: title, body: body, lifetime: lifetime, actions: actions, isVertical: isVertical) }
+            DispatchQueue.main.async { self.post(id: id, title: title, body: body, lifetime: lifetime, actions: actions,
+                isVertical: isVertical, onUserDismiss: onUserDismiss) }
             return
         }
         let specs = actions.enumerated().map { RecorderNotice.Action(id: String($0.offset), title: $0.element.title,
                                                                       isPrimary: $0.element.isPrimary) }
         self.actions[id] = Dictionary(uniqueKeysWithValues: actions.enumerated().map { (String($0.offset), $0.element) })
+        userDismissHandlers[id] = onUserDismiss
         stack.post(RecorderNotice(id: id, title: title, body: body, actions: specs, lifetime: lifetime,
                                 isVertical: isVertical), now: Date())
         Diagnostics.shared.log("NOTICE «\(title)»")
@@ -76,6 +80,7 @@ final class RecorderNotices {
     func dismiss(id: String) {
         stack.dismiss(id: id)
         actions[id] = nil
+        userDismissHandlers[id] = nil
         refresh()
     }
 
@@ -86,15 +91,22 @@ final class RecorderNotices {
     private func refresh() {
         let notices = stack.visible
         actions = actions.filter { entry in notices.contains { $0.id == entry.key } }
+        userDismissHandlers = userDismissHandlers.filter { entry in notices.contains { $0.id == entry.key } }
         guard !notices.isEmpty else {
             timer?.invalidate()
             timer = nil
             panel?.orderOut(nil)
+            surfaceHost?.showNotice(nil)
             inlineHost?.setViews([], in: .top)
             inlineHost?.isHidden = true
             return
         }
-        if let host = inlineHost {
+        if let surface = surfaceHost {
+            panel?.orderOut(nil)
+            column.orientation = .vertical; column.alignment = .leading; column.spacing = Self.gap
+            column.setViews(notices.map { card($0) }, in: .top)
+            surface.showNotice(column, size: NSSize(width: Self.cardWidth, height: column.fittingSize.height))
+        } else if let host = inlineHost {
             panel?.orderOut(nil)
             column.setViews([], in: .top)
             host.setViews(notices.map { card($0, width: inlineWidth, embedded: true) }, in: .top)
@@ -268,7 +280,9 @@ final class RecorderNotices {
 
     @objc private func closeTapped(_ sender: NSButton) {
         guard let id = sender.identifier?.rawValue else { return }
+        let cancel = userDismissHandlers[id]
         dismiss(id: id)
+        cancel?()
     }
 
     @objc private func actionTapped(_ sender: NSButton) {

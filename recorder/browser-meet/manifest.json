@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "bumblebee — Meet admission",
+  "version": "0.1.0",
+  "description": "Confirms entry into the requested Meet room for a manually requested recording.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsaiB2nbMT+VHaxiPdDzqLPt8hgxnMCZwSLle3Cs3yY2USzlp9puCdJfnXVA8MsJ+f/JDlZVvWor+ZqYMvLMlH6pTPRxglniJQmWIkelWPm/u+nmi5WibTeni6OatV6kErI3jj5BpEDlRWh+a+H3fWciwr9dmeEcQn9SkQjTC/vJ0iX50reU/81cNXeZgYxPn8vkTNO9Q0WTVQ61OJz7eA8JMtdeFpk7LjR6Jbm33HU0nS2t3QjCkC4H2q7Ws2Ve889DjdCTrmeKUtoNOGpp3aB1whKs+d9thW4noHBwyBz4nthVoj4vP+kjwht8tKgQuqc37lKPm89CoblTwKUNeWwIDAQAB",
+  "permissions": ["nativeMessaging"],
+  "host_permissions": ["https://meet.google.com/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [{
+    "matches": ["https://meet.google.com/*"],
+    "js": ["page-observer.js", "content.js"],
+    "run_at": "document_start",
+    "all_frames": false
+  }]
+}

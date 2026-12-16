@@ -1,30 +1,35 @@
 import AppKit
 
-// Панель капсулы. Отличает перетаскивание мышкой от любого другого сдвига окна: помнить
-// место надо только после первого (решение владельца 12.11.2026). Окно двигает AppKit
-// внутри `sendEvent(mouseDown)` (isMovableByWindowBackground) — после возврата из него
-// сравниваем положение с тем, что было на mouseDown. Системные сдвиги (смена мониторов),
-// показ и переход капсула ↔ баннер через мышь не идут и сюда не попадают.
-final class WidgetPanel: NSPanel {
+/// Background and bee drags share one anchor-aware pointer path.
+final class WidgetPanel: BoardWindow {
+    weak var surfaceHost: RecorderSurfaceHost?
     var onDragEnd: (() -> Void)?
-    private var originAtMouseDown: CGPoint?
 
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .leftMouseDown { originAtMouseDown = frame.origin }
-        super.sendEvent(event)
-        switch event.type {
-        case .leftMouseUp:
-            finishDragIfMoved()
-        case .leftMouseDown where NSEvent.pressedMouseButtons & 1 == 0:
-            finishDragIfMoved()   // цикл перетаскивания уже отработал внутри super и мышь отпущена
-        default:
-            break
-        }
+        if event.type == .leftMouseDown, canDragBackground(at: event.locationInWindow) {
+            trackBackground(event)
+        } else { super.sendEvent(event) }
     }
 
-    private func finishDragIfMoved() {
-        guard let start = originAtMouseDown else { return }
-        originAtMouseDown = nil
-        if frame.origin != start { onDragEnd?() }
+    func canDragBackground(at point: NSPoint) -> Bool {
+        guard let root = contentView else { return false }
+        if styleMask.contains(.resizable), (point.x < 8 || point.y < 8 || point.x > root.bounds.width - 8 || point.y > root.bounds.height - 8) { return false }
+        guard let hit = root.hitTest(root.convert(point, from: nil)) else { return false }
+        var candidate: NSView? = hit
+        while let view = candidate {
+            if view is TaskBadgeMarkView || view is WidgetGuideShield || view is NSTextView ||
+               view is NSScrollView || view is NSScroller { return false }
+            if let field = view as? NSTextField {
+                if field.isEditable || field.isSelectable { return false }
+            } else if view is NSControl { return false }
+            if view === root { return true }
+            candidate = view.superview
+        }
+        return false
+    }
+
+    func trackBackground(_ event: NSEvent, nextEvent: (() -> NSEvent?)? = nil) {
+        guard let contentView else { return }
+        PillPointer.track(event, in: contentView, click: {}, nextEvent: nextEvent)
     }
 }

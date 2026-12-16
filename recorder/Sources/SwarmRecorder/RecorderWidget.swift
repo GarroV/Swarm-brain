@@ -15,12 +15,14 @@ import RecorderKit
 // Предложения записи — справа сверху на 5 минут; положение индикатора записи помнится отдельно.
 // Баннер — решение владельца 02.09.2026, docs/decisions/2026-09-02-pill-and-join-button.md.
 final class RecorderWidget {
+    let sharedPill = RecorderPillState()
     private let prompt: RecordingPromptPresentation
     init(promptLifetime: TimeInterval = RecordingPromptLifetime.defaultLifetime) {
         prompt = RecordingPromptPresentation(lifetime: promptLifetime)
     }
 
     private func endPrompt() {
+        sharedPill.admission = nil
         if prompt.clear() { panel?.orderOut(nil) }
     }
     var onStop: (() -> Void)?
@@ -39,7 +41,7 @@ final class RecorderWidget {
     var onMissedDismiss: ((String) -> Void)?
     // ✕ на капсуле «в обработке» — убрать индикатор с экрана (обработка продолжится в фоне).
     var onProcessingDismiss: (() -> Void)?
-    // Клик по марке «Рой» во время записи — свернуть/развернуть панель заметок (Granola-режим).
+    // Стрелка внизу пилюли раскрывает блокнот; марка управляет записью.
     var onToggleNotes: (() -> Void)?
     // Встречу пишет бот (решение владельца 07.10.2026): «Продолжить» запись рекордером или «Остановить».
     var onBotKeep: (() -> Void)?
@@ -51,16 +53,18 @@ final class RecorderWidget {
     // Рисуется второй тонкой полосой — видно, что коллег пишем живьём. Опрашивается тем же таймером.
     var systemLevelProvider: (() -> Float)?
 
+    private(set) var surfaceHost: RecorderSurfaceHost?
+    private let bannerContainer = RecorderOfferCard()
     private(set) var panel: NSPanel?   // чтение — SelfTestProbe (самопроверки)
     /// Фактическая рамка окна для самопроверок положения.
-    var currentFrame: CGRect? { panel?.frame }
+    var currentFrame: CGRect? { surfaceHost?.compactFrame ?? panel?.frame }
     /// Дышит ли значок — для режима самопроверки: «анимируется или нет» по скриншоту не
     /// определить, а по флагу — определить.
     var isIdlePulsing: Bool { idlePulsing }
     /// Прозрачность содержимого окна: ловит регресс, когда fade при смене режима не доехал
     /// до 1 и капсула осталась полупрозрачной.
     var contentAlpha: CGFloat { panel?.contentView?.alphaValue ?? -1 }
-    let recMark = NSImageView()
+    let recMark = TaskBadgeMarkView()
     private let micIndicator = NSImageView()
     private var audioSystemUnavailable = false
     var audioSystemWarningText: String? { micIndicator.image == nil ? nil : micIndicator.toolTip }
@@ -76,8 +80,9 @@ final class RecorderWidget {
                                     accessibilityDescription: audioSystemUnavailable ? warning : "запись")
         micIndicator.contentTintColor = audioSystemUnavailable ? .systemOrange : .systemRed
         micIndicator.toolTip = audioSystemUnavailable ? warning : nil
+        micIndicator.isHidden = !audioSystemUnavailable
+        levelColumn.isHidden = audioSystemUnavailable
     }
-    private let stopBtn = NSButton()
     private let recRow = NSStackView()
     private let micRow = NSStackView()  // микрофон + уровень (горизонтально, внутри вертикального recRow)
     // Живые индикаторы уровня: две тонкие полосы (трек + заполнение).
@@ -88,8 +93,8 @@ final class RecorderWidget {
     private let sysLevelTrack = NSView()
     private let sysLevelFill = CALayer()
     private let levelColumn = NSStackView()   // mic-полоса над system-полосой (вертикально)
-    private static let levelWidth: CGFloat = 26
-    private static let levelHeight: CGFloat = 4
+    private static let levelWidth: CGFloat = 20
+    private static let levelHeight: CGFloat = 3
     // Узкая вертикальная капсула (запись / обработка) — размер проверен временем.
     private static let pillSize = CGSize(width: 72, height: 110)
     // Баннер встречи шире: в нём название, время слота и кнопки. Ширину берём по контенту,
@@ -146,13 +151,15 @@ final class RecorderWidget {
     private(set) var shownChoiceKeys: [String] = []
 
     // Состояние «в обработке»: ✕ (убрать) сверху → крутилка / зелёная галка → марка «Рой».
-    private let procMark = NSImageView()
+    private let procMark = TaskBadgeMarkView()
     private let procDismissBtn = NSButton()
     private let procSpinner = NSProgressIndicator()
     private let procCheck = NSImageView()
     private let procRow = NSStackView()
 
     func showRecording(startedAt: Date) {
+        sharedPill.recordingActive = true
+        sharedPill.mode = .recording
         endPrompt()
         ensurePanel()
         setBotButtons(visible: false)
@@ -163,7 +170,6 @@ final class RecorderWidget {
         bannerClose.isHidden = true
         hideProcessingRow()
         startPulse()
-        startLevelMeter()
         present()
     }
 
@@ -174,7 +180,8 @@ final class RecorderWidget {
     /// заметный режим, «Подключиться» нет (человек уже в звонке), «Записать» главная, есть «Не сейчас».
     func showPending(notice: MeetingNotice, canJoin: Bool, missed: MissedCapsule? = nil, reminder: Bool = false,
                      promptKey: String? = nil) {
-        guard prompt.show(key: promptKey ?? notice.title, onExpire: { [weak self] in self?.panel?.orderOut(nil) }) else { return }
+        sharedPill.admission = nil
+        guard prompt.show(key: promptKey ?? notice.title, onExpire: { [weak self] in self?.showBoardIfAvailable() }) else { return }
         ensurePanel()
         setBotButtons(visible: false)
         stopLevelMeter()
@@ -182,7 +189,7 @@ final class RecorderWidget {
         hideChoice()
         bannerTitle.stringValue = notice.title
         bannerTitle.toolTip = notice.title          // название целиком, если обрезалось
-        setSubtitle(reminder ? BoardL10n.text("reminder.subtitle", lang: BoardL10n.language()) : notice.subtitle, lines: 1)
+        setSubtitle(reminder ? "Идёт звонок — запись выключена" : notice.subtitle, lines: 1)
         bannerSubtitle.toolTip = nil
         bannerJoin.isHidden = !canJoin || reminder
         bannerRecord.isHidden = false
@@ -200,8 +207,9 @@ final class RecorderWidget {
     /// Выбор из пересекающихся созвонов (D027) в той же капсуле: заголовок, по строке на созвон;
     /// у строки, куда бота можно позвать, — своя кнопка «Позвать бота» (D031).
     func showChoice(_ choices: [Choice], reminder: Bool = false, promptKey: String? = nil) {
+        sharedPill.admission = nil
         let key = promptKey ?? choices.map(\.key).sorted().joined(separator: "|")
-        guard prompt.show(key: key, onExpire: { [weak self] in self?.panel?.orderOut(nil) }) else { return }
+        guard prompt.show(key: key, onExpire: { [weak self] in self?.showBoardIfAvailable() }) else { return }
         ensurePanel()
         setBotButtons(visible: false)
         stopLevelMeter()
@@ -209,10 +217,12 @@ final class RecorderWidget {
         shownChoiceMissed = choices.map(\.missed)
         bannerTitle.stringValue = "Встречи в одно время"
         bannerTitle.toolTip = nil
-        setSubtitle(reminder ? BoardL10n.text("reminder.subtitle", lang: BoardL10n.language()) : "Выбери, куда подключиться", lines: 1)
+        setSubtitle("Выберите встречу", lines: 1)
         reminderStyle = reminder
         bannerSubtitle.toolTip = nil
-        choiceStack.setViews(choices.enumerated().map { choiceRow($0.element, index: $0.offset) }, in: .top)
+        let rows = choices.enumerated().map { choiceRow($0.element, index: $0.offset) }
+        choiceStack.setViews(rows, in: .top)
+        for row in rows { row.widthAnchor.constraint(equalTo: choiceStack.widthAnchor).isActive = true }
         shownChoiceKeys = choices.map(\.key)
         choiceStack.isHidden = false
         bannerButtons.isHidden = true
@@ -261,55 +271,9 @@ final class RecorderWidget {
     }
 
     // Строка выбора: название · время слота · «Подключиться» (главная) + «Записать».
-    private func choiceRow(_ c: Choice, index: Int) -> NSView {
-        let title = NSTextField(labelWithString: c.notice.title)
-        title.font = .systemFont(ofSize: 12, weight: .semibold)
-        title.textColor = NSColor(white: 1, alpha: 0.95)
-        title.lineBreakMode = .byTruncatingTail
-        title.maximumNumberOfLines = 1
-        title.toolTip = c.notice.title
-        let when = NSTextField(labelWithString: c.notice.subtitle)
-        when.font = .systemFont(ofSize: 11, weight: .regular)
-        when.textColor = NSColor(white: 1, alpha: 0.55)
-        when.lineBreakMode = .byTruncatingTail
-        when.isHidden = c.notice.subtitle.isEmpty
-        for label in [title, when] {
-            label.translatesAutoresizingMaskIntoConstraints = false
-            label.widthAnchor.constraint(lessThanOrEqualToConstant: 232).isActive = true
-        }
-        let join = NSButton()
-        textButton(join, title: "Подключиться", filled: true, action: #selector(joinChoiceAction(_:)))
-        join.tag = index
-        join.isEnabled = c.canJoin
-        join.toolTip = "Откроет «\(c.notice.title)» и включит запись"
-        join.setAccessibilityIdentifier("choice.join.\(index)")
-        join.setAccessibilityLabel("Подключиться: \(c.notice.title)")
-        let record = NSButton()
-        textButton(record, title: "Записать", filled: false, action: #selector(recordChoiceAction(_:)))
-        record.tag = index
-        record.setAccessibilityIdentifier("choice.record.\(index)")
-        record.setAccessibilityLabel("Записать: \(c.notice.title)")
-        let invite = NSButton()
-        textButton(invite, title: "Позвать бота", filled: false, action: #selector(inviteAction(_:)))
-        invite.tag = index
-        invite.setAccessibilityIdentifier("choice.invite.\(index)")
-        invite.setAccessibilityLabel("Позвать бота: \(c.notice.title)")
-        configInvite(invite, c.missed)
-        let failure = NSTextField(wrappingLabelWithString: "")
-        styleFailure(failure)
-        configFailure(failure, c.missed)
-        let buttons = NSStackView(views: [join, record, invite])
-        buttons.orientation = .horizontal
-        buttons.spacing = 6
-        let row = NSStackView(views: [title, when, buttons, failure])
-        row.orientation = .vertical
-        row.alignment = .leading
-        row.spacing = 3
-        return row
-    }
-
-    private func showBanner() {
-        if choiceStack.isHidden { bannerButtons.isHidden = false }
+    private func showBanner(showActions: Bool = true) {
+        sharedPill.mode = .prompt
+        if choiceStack.isHidden { bannerButtons.isHidden = !showActions }
         recRow.isHidden = true
         bannerRow.isHidden = false
         hideProcessingRow()
@@ -325,7 +289,7 @@ final class RecorderWidget {
         bannerSubtitle.cell?.truncatesLastVisibleLine = true
     }
 
-    private func configInvite(_ b: NSButton, _ missed: MissedCapsule?) {
+    func configInvite(_ b: NSButton, _ missed: MissedCapsule?) {
         b.isHidden = missed == nil
         guard let missed else { return }
         b.isEnabled = !missed.busy
@@ -334,13 +298,13 @@ final class RecorderWidget {
     }
 
     /// Отказ приглашения — под кнопками, только после нажатия (MissedCapsule.failure).
-    private func configFailure(_ label: NSTextField, _ missed: MissedCapsule?) {
+    func configFailure(_ label: NSTextField, _ missed: MissedCapsule?) {
         label.stringValue = missed?.failure ?? ""
         label.toolTip = missed?.failure
         label.isHidden = missed?.failure == nil
     }
 
-    private func styleFailure(_ label: NSTextField) {
+    func styleFailure(_ label: NSTextField) {
         label.font = .systemFont(ofSize: 11, weight: .medium)
         label.textColor = RoyArt.amber
         label.translatesAutoresizingMaskIntoConstraints = false
@@ -351,6 +315,8 @@ final class RecorderWidget {
 
     // Запись отправлена и обрабатывается на сервере — крутилка (без текста, как и вся капсула).
     func showProcessing() {
+        sharedPill.recordingActive = false
+        sharedPill.mode = .processing
         endPrompt()
         ensurePanel()
         shownMissed = nil
@@ -369,6 +335,7 @@ final class RecorderWidget {
 
     // Обработка завершена — короткая зелёная галка (AppDelegate сам прячет через пару секунд).
     func showProcessingDone() {
+        sharedPill.mode = .processing
         endPrompt()
         ensurePanel()
         shownMissed = nil
@@ -400,8 +367,30 @@ final class RecorderWidget {
         procRow.isHidden = true
     }
 
+    func showBoardIfAvailable() {
+        sharedPill.recordingActive = false
+        sharedPill.mode = .board
+        guard sharedPill.enabled else { hide(); return }
+        endPrompt(); ensurePanel(); hideChoice(); stopPulse(); stopLevelMeter()
+        recRow.isHidden = true; bannerRow.isHidden = true; bannerClose.isHidden = true
+        hideProcessingRow()
+        sharedPill.row.isHidden = false
+        present()
+    }
+    func showAdmissionWaiting(id: String, title: String, body: String, onCancel: @escaping () -> Void) {
+        guard prompt.show(key: "admission:\(id)", onExpire: { [weak self] in self?.showBoardIfAvailable() }) else { return }
+        ensurePanel(); hideChoice(); setBotButtons(visible: false); stopLevelMeter()
+        sharedPill.admission = (id, onCancel)
+        bannerTitle.stringValue = title; setSubtitle(body, lines: 4)
+        bannerClose.isHidden = false; shownMissed = nil
+        showBanner(showActions: false)
+    }
+    func clearAdmissionWaiting(id: String) {
+        if sharedPill.admission?.id == id { showBoardIfAvailable() }
+    }
+
     // ── Построение ───────────────────────────────────────────────────────────────
-    private func ensurePanel() {
+    func ensurePanel() {
         if panel != nil { return }
         let p = WidgetPanel(contentRect: NSRect(origin: .zero, size: Self.pillSize),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -409,7 +398,7 @@ final class RecorderWidget {
         p.level = .floating
         p.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         p.hasShadow = true
-        p.isMovableByWindowBackground = true
+        p.isMovableByWindowBackground = false
         p.backgroundColor = .clear
         p.appearance = NSAppearance(named: .darkAqua)
 
@@ -422,34 +411,32 @@ final class RecorderWidget {
 
         configMark(recMark)
         configMark(procMark)
-        // Клик по марке «Рой» во время записи → свернуть/развернуть панель заметок.
-        recMark.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(toggleNotesAction)))
-        recMark.toolTip = "Заметки встречи (свернуть/развернуть)"
+        sharedPill.configure(rec: recMark, processing: procMark)
+        configurePillActions(in: card, processingMark: procMark)
 
         refreshAudioHealth()
         micIndicator.wantsLayer = true
-        sizeIcon(micIndicator, 17)
+        sizeIcon(micIndicator, 12)
 
         configLevelBar()
 
-        iconButton(stopBtn, symbol: "xmark", color: NSColor(white: 1, alpha: 0.65), action: #selector(stopAction))
 
         // Две полосы уровня стопкой: mic (я) сверху, system (собеседники) снизу.
         levelColumn.orientation = .vertical
-        levelColumn.spacing = 4
+        levelColumn.spacing = 3
         levelColumn.alignment = .leading
         levelColumn.setViews([levelTrack, sysLevelTrack], in: .top)
 
-        // Вертикальная капсула: ✕ сверху → 🎙 микрофон + 2 полосы уровня посередине → «Рой» снизу.
+        // Уровни записи, активная марка и отдельная стрелка раскрытия снизу слева.
         micRow.orientation = .horizontal
-        micRow.spacing = 6
+        micRow.spacing = 0
         micRow.alignment = .centerY
         micRow.setViews([micIndicator, levelColumn], in: .leading)
 
         recRow.orientation = .vertical
         recRow.spacing = 10
         recRow.alignment = .centerX
-        recRow.setViews([stopBtn, micRow, recMark], in: .top)
+        recRow.setViews([recMark], in: .top)
 
         buildBanner()
 
@@ -459,50 +446,40 @@ final class RecorderWidget {
         procSpinner.controlSize = .small
         procSpinner.isIndeterminate = true
         procSpinner.translatesAutoresizingMaskIntoConstraints = false
-        procSpinner.widthAnchor.constraint(equalToConstant: 18).isActive = true
-        procSpinner.heightAnchor.constraint(equalToConstant: 18).isActive = true
+        procSpinner.widthAnchor.constraint(equalToConstant: 16).isActive = true
+        procSpinner.heightAnchor.constraint(equalToConstant: 16).isActive = true
         procCheck.image = NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: "готово")
         procCheck.contentTintColor = .systemGreen
-        sizeIcon(procCheck, 22)
+        sizeIcon(procCheck, 16)
         procCheck.isHidden = true
         procRow.orientation = .vertical
         procRow.spacing = 10
         procRow.alignment = .centerX
-        procRow.setViews([procDismissBtn, procSpinner, procCheck, procMark], in: .top)
+        procRow.setViews([procMark], in: .top)
         procRow.isHidden = true
 
-        for row in [recRow, procRow] {
+        for row in [recRow, procRow, sharedPill.row] {
             row.translatesAutoresizingMaskIntoConstraints = false
-            row.edgeInsets = NSEdgeInsets(top: 10, left: 10, bottom: 10, right: 10)
+            row.edgeInsets = NSEdgeInsets()
             card.addSubview(row)
             NSLayoutConstraint.activate([
                 row.centerXAnchor.constraint(equalTo: card.centerXAnchor),
                 row.centerYAnchor.constraint(equalTo: card.centerYAnchor)
             ])
         }
-        // Баннер — текстовый блок, он читается слева направо: центрировать его нельзя,
-        // иначе при коротком названии слева зияет пустота, а название «плывёт».
+        configurePillAccessories(in: card, meter: micRow, processing: [procSpinner, procCheck, procDismissBtn])
         bannerRow.translatesAutoresizingMaskIntoConstraints = false
-        bannerRow.edgeInsets = NSEdgeInsets(top: 10, left: 14, bottom: 10, right: 12)
-        card.addSubview(bannerRow)
-        NSLayoutConstraint.activate([
-            bannerRow.leadingAnchor.constraint(equalTo: card.leadingAnchor),
-            bannerRow.centerYAnchor.constraint(equalTo: card.centerYAnchor)
-        ])
-        // ✕ живёт в правом верхнем углу карточки, а не в стеке: в стеке он ездил за длиной
-        // названия и при коротком прилипал к тексту.
         bannerClose.translatesAutoresizingMaskIntoConstraints = false
-        card.addSubview(bannerClose)
-        NSLayoutConstraint.activate([
-            bannerClose.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -12),
-            bannerClose.topAnchor.constraint(equalTo: card.topAnchor, constant: 12)
-        ])
+        bannerContainer.configure(title: bannerTitle, subtitle: bannerSubtitle, body: bannerRow,
+                                  close: bannerClose, accent: bannerAccent)
         p.contentView = card
         panel = p
-        // Капсула таскается за фон (isMovableByWindowBackground). Место запоминаем ТОЛЬКО когда
+        surfaceHost = RecorderSurfaceHost(window: p, badge: card)
+        surfaceHost?.onPresentationChange = { [weak self] in self?.updateExpandedControls() }
+        // Фон и шмель используют общий pointer loop. Место запоминаем только когда
         // человек отпустил мышь после настоящего перетаскивания (WidgetPanel); didMove не слушаем —
         // его шлёт и macOS при смене мониторов.
-        p.onDragEnd = { [weak self] in self?.rememberPlace() }
+        p.onDragEnd = { [weak self] in self?.rememberPlace(); self?.sharedPill.onMoved?() }
     }
 
     // ── Баннер встречи ──────────────────────────────────────────────────────────
@@ -513,8 +490,8 @@ final class RecorderWidget {
         bannerAccent.layer?.backgroundColor = RoyArt.amber.cgColor
         bannerAccent.layer?.cornerRadius = 2
         bannerAccent.translatesAutoresizingMaskIntoConstraints = false
-        bannerAccent.widthAnchor.constraint(equalToConstant: 4).isActive = true
-        bannerAccent.heightAnchor.constraint(equalToConstant: 62).isActive = true
+        bannerAccent.widthAnchor.constraint(equalToConstant: 2).isActive = true
+        bannerAccent.heightAnchor.constraint(equalToConstant: 28).isActive = true
 
         bannerTitle.font = .systemFont(ofSize: 13, weight: .semibold)
         bannerTitle.textColor = NSColor(white: 1, alpha: 0.95)
@@ -524,23 +501,20 @@ final class RecorderWidget {
         bannerSubtitle.textColor = NSColor(white: 1, alpha: 0.55)
         bannerSubtitle.lineBreakMode = .byTruncatingTail
         bannerSubtitle.maximumNumberOfLines = 1
-        for label in [bannerTitle, bannerSubtitle] {
-            label.translatesAutoresizingMaskIntoConstraints = false
-            label.widthAnchor.constraint(lessThanOrEqualToConstant: 232).isActive = true
-        }
+        for label in [bannerTitle, bannerSubtitle] { label.translatesAutoresizingMaskIntoConstraints = false }
 
         // Главное действие — «Подключиться»: один клик заходит в звонок И включает запись,
         // чтобы не бежать в календарь. Поэтому она залита янтарём, а «Записать» — вторичная.
         textButton(bannerJoin, title: "Подключиться", filled: true, action: #selector(joinAction))
         bannerJoin.toolTip = "Откроет звонок и включит запись"
-        textButton(bannerRecord, title: BoardL10n.text("nudge.record", lang: BoardL10n.language()), filled: false,
+        textButton(bannerRecord, title: "Записать", filled: false,
                    action: #selector(recordAction))
-        textButton(bannerNotNow, title: BoardL10n.text("reminder.notNow", lang: BoardL10n.language()),
+        textButton(bannerNotNow, title: "Не сейчас",
                    filled: false, action: #selector(dismissAction))
         bannerNotNow.setAccessibilityIdentifier("reminder.notNow")
         bannerNotNow.isHidden = true
         iconButton(bannerClose, symbol: "xmark", color: NSColor(white: 1, alpha: 0.5), action: #selector(dismissAction))
-        sizeIcon(bannerClose, 11)
+        sizeIcon(bannerClose, 16)
         bannerClose.toolTip = "Не записывать эту встречу"
         bannerClose.setAccessibilityIdentifier("banner.close")
         bannerClose.setAccessibilityLabel("Закрыть")
@@ -568,21 +542,23 @@ final class RecorderWidget {
         bannerColumn.alignment = .leading
         choiceStack.orientation = .vertical
         choiceStack.alignment = .leading
-        choiceStack.spacing = 16
-        choiceStack.edgeInsets = NSEdgeInsets(top: 4, left: 0, bottom: 2, right: 0)
+        choiceStack.spacing = 10
+        choiceStack.edgeInsets = NSEdgeInsets()
         choiceStack.isHidden = true
 
-        bannerColumn.setViews([bannerTitle, bannerSubtitle, choiceStack, bannerButtons, missedFailure], in: .top)
+        bannerColumn.setViews([choiceStack, bannerButtons, missedFailure], in: .top)
+        choiceStack.widthAnchor.constraint(equalTo: bannerColumn.widthAnchor).isActive = true
 
         bannerRow.orientation = .horizontal
         bannerRow.spacing = 10
         bannerRow.alignment = .top
-        bannerRow.setViews([bannerAccent, bannerColumn], in: .leading)
+        bannerRow.setViews([bannerColumn], in: .leading)
+        bannerColumn.widthAnchor.constraint(equalTo: bannerRow.widthAnchor).isActive = true
         bannerRow.isHidden = true
     }
 
     // Кнопка с подписью: мягкая, скруглённая, без системной рамки.
-    private func textButton(_ b: NSButton, title: String, filled: Bool, action: Selector) {
+    func textButton(_ b: NSButton, title: String, filled: Bool, action: Selector) {
         b.title = title
         b.font = .systemFont(ofSize: 11, weight: .medium)
         b.isBordered = false
@@ -608,18 +584,18 @@ final class RecorderWidget {
     }
 
     @objc private func joinAction() { onJoin?() }
-    @objc private func joinChoiceAction(_ sender: NSButton) {
+    @objc func joinChoiceAction(_ sender: NSButton) {
         guard shownChoiceKeys.indices.contains(sender.tag) else { return }
         onJoinChoice?(shownChoiceKeys[sender.tag])
     }
-    @objc private func recordChoiceAction(_ sender: NSButton) {
+    @objc func recordChoiceAction(_ sender: NSButton) {
         guard shownChoiceKeys.indices.contains(sender.tag) else { return }
         onRecordChoice?(shownChoiceKeys[sender.tag])
     }
 
     private func configMark(_ v: NSImageView) {
-        v.image = RoyArt.markImage(size: 24)
-        sizeIcon(v, 24)
+        v.image = RoyArt.markImage(size: 40)
+        sizeIcon(v, 48)
     }
 
     // Две тонкие полосы уровня в айдентике «Роя»: mic (янтарь, «я») и system (светлый янтарь, «собеседники»).
@@ -663,53 +639,32 @@ final class RecorderWidget {
     }
 
     // Короткий переход между режимами не задерживает действие кнопок.
-    private static let morphDuration: TimeInterval = 0.22
-    private func present() {
-        guard let p = panel, let screen = NSScreen.main else { return }
-        applyReminderStyle(reminderStyle && !bannerRow.isHidden)
-        let size = currentSize()
-        if prompt.isActive {
-            p.setFrame(NSRect(origin: WidgetPlacement.notificationOrigin(size: size, in: screen.visibleFrame),
-                              size: size), display: true)
-        } else if !p.isVisible {
-            // Куда перетащили — там и появляется; кто не таскал — по дефолту WidgetPlacement.
-            let origin = WidgetPlacement.origin(savedInset: Self.savedInset(), size: size,
-                                                in: screen.visibleFrame)
-            p.setFrame(NSRect(origin: origin, size: size), display: true)
-        } else if p.frame.size != size {
-            // Смена режима (баннер встречи ↔ капсула записи): окно ОДНО и то же, поэтому
-            // не прыгаем на новую позицию, а плавно меняем ширину/высоту от правого-верхнего
-            // угла — уведомление буквально вытекает из капсулы (просьба владельца 03.09.2026).
-            let target = NSRect(origin: WidgetPlacement.morphOrigin(from: p.frame, to: size, in: screen.visibleFrame),
-                                size: size)
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = Self.morphDuration
-                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                p.animator().setFrame(target, display: true)
-            }
-            // Содержимое нового режима проявляем, а не подменяем мгновенно: иначе текст
-            // баннера возникает раньше, чем окно под него доехало.
-            fadeInContent()
+    func present() {
+        guard let p = panel, let screen = NSScreen.main, let host = surfaceHost else { return }
+        sharedPill.updateCompactControls()
+        recRow.isHidden = true; procRow.isHidden = true
+        if sharedPill.recordingActive { startLevelMeter() }
+        if !p.isVisible {
+            host.position(NSRect(origin: WidgetPlacement.origin(savedInset: host.presentsWindow ? Self.savedInset() : nil, size: CGSize(width: 64, height: 64),
+                                                                 in: screen.visibleFrame), size: CGSize(width: 64, height: 64)))
         }
-        p.orderFrontRegardless()
+        if !bannerRow.isHidden { host.showOffer(bannerContainer, size: currentSize()) }
+        else { host.clearOffer() }
+        host.refreshBadge()
+        if host.presentsWindow { p.orderFrontRegardless() }
         if p.isVisible { prompt.didPresent() }
     }
 
-    private func fadeInContent() {
-        guard let content = panel?.contentView else { return }
-        content.alphaValue = 0.35
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = Self.morphDuration / 2
-            content.animator().alphaValue = 1
-        }
+    func prepareRecordingTransition() {
+        endPrompt(); hideChoice(); bannerRow.isHidden = true; bannerClose.isHidden = true
+        surfaceHost?.clearOffer(); surfaceHost?.refreshBadge()
     }
 
-    /// Размер под текущее состояние: баннер — по своему контенту, остальное — узкая капсула.
+    /// Размер под текущее состояние: баннер — по своему контенту, остальное — квадратный виджет.
     func currentSize() -> CGSize {   // не private: SelfTestProbe снимает кадр в целевом размере
-        guard !bannerRow.isHidden else { return Self.pillSize }
-        let fit = bannerRow.fittingSize
-        return CGSize(width: max(Self.bannerMinSize.width, fit.width + 20),
-                      height: max(Self.bannerMinSize.height, fit.height + 20))
+        guard !bannerRow.isHidden else { return CGSize(width: 64, height: 64) }
+        let width = surfaceHost?.frame(for: NSSize(width: 360, height: 300)).width ?? 360
+        return bannerContainer.fittedSize(width: width, beeOnRight: surfaceHost?.growsLeft ?? true, beeAtTop: surfaceHost?.growsDown ?? true)
     }
 
     // ── Память положения ─────────────────────────────────────────────────────────
@@ -719,10 +674,10 @@ final class RecorderWidget {
     }
 
     // Вызывается только после перетаскивания мышкой (WidgetPanel.onDragEnd).
-    private func rememberPlace() {
-        guard !prompt.isActive, let p = panel, p.isVisible,
+    func rememberPlace(allowHidden: Bool = false) {
+        guard surfaceHost?.presentsWindow != false, let p = panel, (allowHidden || p.isVisible),
               let screen = p.screen ?? NSScreen.main else { return }
-        let inset = WidgetPlacement.inset(of: p.frame, in: screen.visibleFrame)
+        let inset = WidgetPlacement.inset(of: surfaceHost?.compactFrame ?? p.frame, in: screen.visibleFrame)
         UserDefaults.standard.set(inset.stored, forKey: Self.insetKey)
         Diagnostics.shared.log("WIDGET moved by drag → right=\(Int(inset.right)) top=\(Int(inset.top)) (от правого верхнего угла экрана)")
     }
@@ -785,12 +740,15 @@ final class RecorderWidget {
     @objc private func botStopAction() { onBotStop?() }
     // ✕ закрывает всё, что в капсуле: предложение записать и кнопки «Позвать бота» вместе.
     @objc private func dismissAction() {
+        if let admission = sharedPill.admission {
+            clearAdmissionWaiting(id: admission.id); admission.onCancel(); return
+        }
         prompt.noteDismissed()
         for id in shownMissedIds { onMissedDismiss?(id) }
         onDismiss?()
     }
     // tag −1 — кнопка обычной капсулы, иначе номер строки выбора: пропуск берётся из показанного.
-    @objc private func inviteAction(_ sender: NSButton) {
+    @objc func inviteAction(_ sender: NSButton) {
         let m = sender.tag < 0 ? shownMissed
             : shownChoiceMissed.indices.contains(sender.tag) ? shownChoiceMissed[sender.tag] : nil
         guard let m, !m.busy else { return }

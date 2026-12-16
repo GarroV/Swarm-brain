@@ -12,6 +12,8 @@ name: recorder-release
 #
 # Архив в бакете НЕ перезаписывается (#203): опубликованная сборка неизменна, и её сумма, зашитая
 # в код, остаётся верной. Пересобрать тот же номер нельзя — поднимай recorder/VERSION.
+# workflow_dispatch только готовит CI artifact кандидата: без release, Storage и ключа шлюза.
+# Публикация разрешена только push тега recorder-build-N после согласования выпуска.
 
 on:
   push:
@@ -39,6 +41,7 @@ jobs:
         run: echo "build=$(tr -dc '0-9' < recorder/VERSION)" >> "$GITHUB_OUTPUT"
 
       - name: Publish release asset
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           tag_name: recorder-build-${{ steps.v.outputs.build }}
@@ -49,6 +52,15 @@ jobs:
             per-machine сертификатом (issue #19).
           files: recorder/SwarmRecorder-${{ steps.v.outputs.build }}.zip
           fail_on_unmatched_files: true
+
+      - name: Save candidate without publication
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recorder-candidate-${{ steps.v.outputs.build }}
+          path: recorder/SwarmRecorder-${{ steps.v.outputs.build }}.zip
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Контрольная сумма архива (в _shared/recorder-release.ts)
         env:
@@ -64,12 +76,14 @@ jobs:
       # recorder-upload (#919): service-role ключ остаётся на сервере и в CI не попадает.
       # Шлюз не перезаписывает существующий объект (#203): тот же номер с другим содержимым — ошибка.
       - name: Ключ шлюза раскатки
+        if: github.event_name == 'push'
         uses: ./.github/actions/swarm-deploy-ssh
         with:
           ssh-key: ${{ secrets.SWARM_DEPLOY_SSH_KEY }}
           known-hosts: ${{ secrets.SWARM_DEPLOY_KNOWN_HOSTS }}
 
       - name: Upload zip to Storage (раздача установщику и апдейтеру)
+        if: github.event_name == 'push'
         env:
           BUILD: ${{ steps.v.outputs.build }}
         run: |

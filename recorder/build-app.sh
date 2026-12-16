@@ -24,6 +24,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/SwarmRecorder"
 cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp Resources/BeeMark.png "$APP/Contents/Resources/BeeMark.png"   # марка для меню-бара и виджета
+bash ./package-meet-companion.sh "$APP"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
