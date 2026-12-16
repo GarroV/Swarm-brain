@@ -11,8 +11,8 @@
 // у ассета там своя, независимая от бакета сумма) и сверить с копией в бакете. Раскатать обе функции.
 // История сборок — в шапке swarm-recorder-version/index.ts.
 import { STORAGE_PUBLIC_URL } from "./public-url.ts";
-export const RECORDER_LATEST_BUILD = 43;
-export const RECORDER_ASSET_SHA256 = "e9372b6dbb3eb7eb5e9fd386305fc0340980d40f9d4907de65e8e7bcd04be92b";
+export const RECORDER_LATEST_BUILD = 65;
+export const RECORDER_ASSET_SHA256 = "111390ee2b7d35d3299abe6f7a3a80f471e88a643ecd40acfb44065f627e6421";
 
 export const RECORDER_ASSET_BASE = `${STORAGE_PUBLIC_URL}/swarm_drive/recorder`;
 
