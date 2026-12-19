@@ -158,8 +158,11 @@ import RecorderKit
     liveNotes.expand()
     let noteFold = descendants(liveNotes.noticeHostForTests.window!.contentView!).compactMap { $0 as? NSButton }
         .first { $0.accessibilityIdentifier() == "pill.toggle" }!
-    check((noteFold.superview as? NSStackView)?.arrangedSubviews.last === noteFold,
-          "recording notepad collapse arrow is in its bottom row")
+    let noteRoot = liveNotes.noticeHostForTests.window!.contentView!
+    noteRoot.layoutSubtreeIfNeeded()
+    let noteCorner = noteRoot.convert(noteFold.bounds, from: noteFold)
+    check(abs(noteCorner.minX) < 0.5 && abs(noteCorner.minY) < 0.5 && noteCorner.size == NSSize(width: 28, height: 28),
+          "recording notepad collapse arrow stays at the visible bottom corner")
     noteFold.performClick(nil)
     check(collapsed == 2 && stops == 1, "notepad arrow collapses without stopping recording")
     let boardBee = descendants(board.window.contentView!).compactMap { $0 as? TaskBadgeMarkView }.first!
