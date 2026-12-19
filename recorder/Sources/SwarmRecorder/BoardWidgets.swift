@@ -15,7 +15,7 @@ enum BoardTheme {
                               light: NSColor(srgbRed: 0.985, green: 0.975, blue: 0.955, alpha: 1))
     static let ink = pair(dark: NSColor(white: 1, alpha: 0.94), light: NSColor(white: 0, alpha: 0.86))
     static let ink2 = pair(dark: NSColor(white: 1, alpha: 0.58), light: NSColor(white: 0, alpha: 0.56))
-    static let ink3 = pair(dark: NSColor(white: 1, alpha: 0.36), light: NSColor(white: 0, alpha: 0.36))
+    static let ink3 = pair(dark: NSColor(white: 1, alpha: 0.55), light: NSColor(white: 0, alpha: 0.58))
     static let line = pair(dark: NSColor(white: 1, alpha: 0.09), light: NSColor(white: 0, alpha: 0.09))
     static let cellLine = pair(dark: NSColor(white: 1, alpha: 0.16), light: NSColor(white: 0, alpha: 0.16))
     static let fill = pair(dark: NSColor(white: 1, alpha: 0.06), light: NSColor(white: 0, alpha: 0.045))
@@ -27,7 +27,8 @@ enum BoardTheme {
     static let amberSoft = pair(dark: RoyArt.amber.withAlphaComponent(0.16), light: RoyArt.amber.withAlphaComponent(0.2))
     static let amberInk = NSColor(srgbRed: 0.10, green: 0.08, blue: 0.03, alpha: 1)
     static let rec = NSColor(srgbRed: 0.94, green: 0.31, blue: 0.24, alpha: 1)
-    static let ok = NSColor(srgbRed: 0.44, green: 0.75, blue: 0.45, alpha: 1)
+    static let ok = pair(dark: NSColor(srgbRed: 0.44, green: 0.75, blue: 0.45, alpha: 1),
+                         light: NSColor(srgbRed: 0.16, green: 0.48, blue: 0.22, alpha: 1))
     static let padBg = pair(dark: NSColor(white: 0, alpha: 0.22), light: NSColor(white: 0, alpha: 0.04))
 
     static func font(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont {

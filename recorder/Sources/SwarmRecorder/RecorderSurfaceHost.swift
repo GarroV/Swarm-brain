@@ -40,7 +40,7 @@ final class RecorderSurfaceHost {
     init(window: WidgetPanel, badge: NSView) {
         self.window = window; self.badge = badge
         root.wantsLayer = true
-        root.layer?.backgroundColor = NSColor(srgbRed: 0.09, green: 0.075, blue: 0.05, alpha: 0.99).cgColor
+        root.paintTheme()
         root.layer?.cornerRadius = 18; root.layer?.masksToBounds = true
         root.layer?.borderWidth = 1; root.layer?.borderColor = RoyArt.amber.withAlphaComponent(0.3).cgColor
         badge.layer?.backgroundColor = NSColor.clear.cgColor; badge.layer?.borderWidth = 0
@@ -315,4 +315,12 @@ final class RecorderSurfaceHost {
 private final class SurfaceRoot: NSView {
     var onLayout: (() -> Void)?
     override func layout() { super.layout(); onLayout?() }
+    func paintTheme() {
+        layer?.backgroundColor = LayerPaint.cg(BoardTheme.panelBg, in: self)
+        layer?.borderColor = LayerPaint.cg(BoardTheme.amber.withAlphaComponent(0.3), in: self)
+    }
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        paintTheme()
+    }
 }

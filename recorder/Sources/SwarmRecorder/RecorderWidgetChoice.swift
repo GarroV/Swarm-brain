@@ -5,13 +5,13 @@ extension RecorderWidget {
     func choiceRow(_ c: Choice, index: Int) -> NSView {
         let title = NSTextField(wrappingLabelWithString: c.notice.title)
         title.font = .systemFont(ofSize: 12, weight: .semibold)
-        title.textColor = NSColor(white: 1, alpha: 0.95)
+        title.textColor = BoardTheme.ink
         title.lineBreakMode = .byWordWrapping
         title.maximumNumberOfLines = 2
         title.toolTip = c.notice.title
         let when = NSTextField(labelWithString: c.notice.subtitle)
         when.font = .systemFont(ofSize: 11, weight: .regular)
-        when.textColor = NSColor(white: 1, alpha: 0.55)
+        when.textColor = BoardTheme.ink2
         when.lineBreakMode = .byTruncatingTail
         when.isHidden = c.notice.subtitle.isEmpty
         for label in [title, when] {

@@ -21,6 +21,10 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     private let noticeHost = NSStackView()
     let navigation = RecordingNavigation(selected: .notes)
     var onOpenBoard: (() -> Void)?
+    /// Reuse the same editor and durable buffer in the board's meeting column.
+    var onPresentEmbedded: ((NSView) -> Void)?
+    var onHideEmbedded: (() -> Void)?
+    private var recordingColumn: NSStackView?
     var onDidHide: (() -> Void)?
     var onWillShow: (() -> Void)?
     var anchor: (() -> CGRect?)?
@@ -55,13 +59,13 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
 
     private static let panelWidth: CGFloat = 312
     private static let margin: CGFloat = 16
-    private static let amber = RoyArt.amber
-    private static let amberHi = NSColor(srgbRed: 0.96, green: 0.77, blue: 0.42, alpha: 1)
-    private static let amberSoft = RoyArt.amber.withAlphaComponent(0.16)
-    private static let ink = NSColor(srgbRed: 0.93, green: 0.90, blue: 0.83, alpha: 1)
-    private static let mute = NSColor(srgbRed: 0.55, green: 0.51, blue: 0.43, alpha: 1)
-    private static let line = NSColor(srgbRed: 0.91, green: 0.78, blue: 0.55, alpha: 0.13)
-    private static let rec = NSColor(srgbRed: 1, green: 0.42, blue: 0.37, alpha: 1)
+    private static let amber = BoardTheme.amber
+    private static let amberHi = BoardTheme.amber
+    private static let amberSoft = BoardTheme.amberSoft
+    private static let ink = BoardTheme.ink
+    private static let mute = BoardTheme.ink2
+    private static let line = BoardTheme.cellLine
+    private static let rec = BoardTheme.rec
 
     /// Старт записи: сбрасываем буфер/таймстампы, показываем блокнот.
     func show(config: SwarmConfig, initialTitle: String?, micLevel: @escaping () -> Float, systemLevel: @escaping () -> Float, onStop: @escaping () -> Void, onCollapse: @escaping () -> Void) {
@@ -93,6 +97,15 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     func expand() { ensurePanel(); showExpanded() }
 
     private func showExpanded() {
+        if let onPresentEmbedded, let recordingColumn {
+            expanded = true
+            recordBee?.isHidden = true
+            startTimers()
+            onPresentEmbedded(recordingColumn)
+            surfaceHost?.window.makeFirstResponder(input)
+            RecorderNotices.shared.embed(in: noticeHost, width: recordingColumn.bounds.width - 28)
+            return
+        }
         navigation.select(.notes)
         onWillShow?()
         RecorderNotices.shared.embed(in: noticeHost, width: Self.panelWidth - 30)
@@ -139,6 +152,11 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     func hide() {
         expanded = false
         stopTimers()
+        if onPresentEmbedded != nil {
+            onHideEmbedded?()
+            RecorderNotices.shared.embed(in: nil)
+            return
+        }
         if surfaceHost?.page == .notes { surfaceHost?.collapse() } else { panel?.orderOut(nil) }
         RecorderNotices.shared.embed(in: nil)
         onDidHide?()
@@ -164,7 +182,6 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         let p = NSPanel(contentRect: frame, styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
                         backing: .buffered, defer: false)
         p.titleVisibility = .hidden
-        p.appearance = NSAppearance(named: .darkAqua)
         p.titlebarAppearsTransparent = true
         p.isMovableByWindowBackground = true
         // Обычный уровень (НЕ .floating): блокнот ведёт себя как нормальное окно — кликнул другую
@@ -182,13 +199,8 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
 
         // Сплошной тёмный фон (НЕ вибрэнси): сквозь блюр лез пёстрый созвон/стол. Так — чисто,
         // без просветов и без белых углов (скругление слоя + masksToBounds на непрозрачном фоне).
-        let vfx = NSView(frame: frame)
-        vfx.wantsLayer = true
-        vfx.layer?.backgroundColor = NSColor(srgbRed: 0.075, green: 0.062, blue: 0.04, alpha: 0.98).cgColor
-        vfx.layer?.cornerRadius = 16
-        vfx.layer?.masksToBounds = true
-        vfx.layer?.borderWidth = 1
-        vfx.layer?.borderColor = RoyArt.amber.withAlphaComponent(0.20).cgColor
+        let vfx = BoxView(fill: BoardTheme.panelBg, radius: 16, border: BoardTheme.line)
+        vfx.frame = frame
 
         // ── шапка (всегда видна) ──
         let mark = PillToggleButton(target: self, action: #selector(collapseToPill))
@@ -230,6 +242,8 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         // Плейсхолдер честно говорит, что будет, если не вписать: пустое поле не значит
         // «встреча уйдёт безымянной» — сервер назовёт её по имени и дате.
         titleFld.placeholderString = recorderText("recording.title.placeholder")
+        titleFld.placeholderAttributedString = NSAttributedString(string: recorderText("recording.title.placeholder"),
+            attributes: [.foregroundColor: BoardTheme.ink3])
         titleFld.font = .systemFont(ofSize: 13, weight: .medium); titleFld.textColor = Self.ink
         titleFld.isBordered = false; titleFld.drawsBackground = false; titleFld.focusRingType = .none
         titleFld.lineBreakMode = .byTruncatingTail; titleFld.cell?.isScrollable = true
@@ -245,7 +259,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         // ── сворачиваемая часть ──
         let divider = NSBox(); divider.boxType = .separator; divider.translatesAutoresizingMaskIntoConstraints = false
         let sub = NSTextField(wrappingLabelWithString: recorderText("recording.notes.hint"))
-        sub.font = .monospacedSystemFont(ofSize: 10.5, weight: .regular); sub.textColor = Self.mute
+        sub.font = .systemFont(ofSize: 12); sub.textColor = Self.mute
 
         let stack = NSStackView(); stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 13
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -264,7 +278,12 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         let doc = FlippedView(); doc.translatesAutoresizingMaskIntoConstraints = false
         doc.addSubview(inner)
         let scroll = NSScrollView(); scroll.translatesAutoresizingMaskIntoConstraints = false
-        scroll.hasVerticalScroller = true; scroll.drawsBackground = false; scroll.documentView = doc
+        scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true
+        scroll.drawsBackground = false; scroll.documentView = doc
+        let notesHeight = scroll.heightAnchor.constraint(equalToConstant: 180)
+        notesHeight.priority = .defaultHigh
+        notesHeight.isActive = true
+        scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 80).isActive = true
         NSLayoutConstraint.activate([
             doc.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
             doc.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
@@ -278,6 +297,8 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
 
         let pen = iconView("pencil", size: 15, color: Self.amber)
         let field = NSTextField(); field.placeholderString = recorderText("recording.notes.placeholder")
+        field.placeholderAttributedString = NSAttributedString(string: recorderText("recording.notes.placeholder"),
+            attributes: [.foregroundColor: BoardTheme.ink3])
         field.font = .systemFont(ofSize: 13); field.textColor = Self.ink
         field.isBordered = false; field.drawsBackground = false; field.focusRingType = .none
         field.delegate = self; field.target = self; field.action = #selector(addFromField)
@@ -286,9 +307,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         addBtn.bezelStyle = .circular; addBtn.keyEquivalent = "\r"; addBtn.setContentHuggingPriority(.required, for: .horizontal)
         let fieldRow = NSStackView(views: [pen, field, addBtn]); fieldRow.alignment = .centerY; fieldRow.spacing = 9
         fieldRow.translatesAutoresizingMaskIntoConstraints = false
-        let box = NSView(); box.wantsLayer = true
-        box.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.30).cgColor
-        box.layer?.cornerRadius = 11; box.layer?.borderWidth = 1; box.layer?.borderColor = Self.line.cgColor
+        let box = BoxView(fill: BoardTheme.padBg, radius: 11, border: Self.line)
         box.addSubview(fieldRow)
         NSLayoutConstraint.activate([
             fieldRow.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 12),
@@ -300,7 +319,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
 
         let sync = iconView("arrow.triangle.2.circlepath", size: 12, color: Self.mute)
         let footLbl = NSTextField(wrappingLabelWithString: recorderText("recording.notes.footer"))
-        footLbl.font = .monospacedSystemFont(ofSize: 10, weight: .regular); footLbl.textColor = Self.mute
+        footLbl.font = .systemFont(ofSize: 11); footLbl.textColor = Self.mute
         let foot = NSStackView(views: [sync, footLbl]); foot.spacing = 7; foot.alignment = .centerY
 
         // Название встречи — в раскрываемой части (видно только в блокноте). Свёрнутая пилюля = только контролы.
@@ -311,19 +330,25 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         notesSection = section
 
         navigation.onSelect = { [weak self] page in if page == .board { self?.onOpenBoard?() } }
-        let outer = NSStackView(views: [header, navigation, section, mark])
+        let heading = boardLabel(recorderText("recording.notes.title"), size: 13, weight: .semibold)
+        let column = boardStack(.vertical, spacing: 10,
+            insets: NSEdgeInsets(top: 12, left: 14, bottom: 14, right: 14), views: [heading, header, section])
+        column.setAccessibilityIdentifier("recording.notes.column")
+        recordingColumn = column
+        let outer = NSStackView(views: [navigation, column, mark])
         outer.orientation = .vertical; outer.alignment = .leading; outer.spacing = 8
         outer.edgeInsets = NSEdgeInsets(top: 8, left: 0, bottom: 0, right: 0)
         outer.translatesAutoresizingMaskIntoConstraints = false
         vfx.addSubview(outer)
-        let fw: [NSView] = [header, titleRow, divider, sub, scroll, box, foot, section]
+        let fw: [NSView] = [titleRow, divider, sub, scroll, box, foot]
         NSLayoutConstraint.activate([
             outer.leadingAnchor.constraint(equalTo: vfx.leadingAnchor),
             outer.trailingAnchor.constraint(equalTo: vfx.trailingAnchor),
             outer.topAnchor.constraint(equalTo: vfx.topAnchor),
             outer.bottomAnchor.constraint(equalTo: vfx.bottomAnchor)
-        ] + fw.map { $0.widthAnchor.constraint(equalTo: outer.widthAnchor, constant: -16) }
-          + [header, navigation, section].map { $0.leadingAnchor.constraint(equalTo: vfx.leadingAnchor, constant: 8) })
+        ] + fw.map { $0.widthAnchor.constraint(equalTo: section.widthAnchor) }
+          + [header, section].map { $0.widthAnchor.constraint(equalTo: column.widthAnchor, constant: -28) }
+          + [column.widthAnchor.constraint(equalTo: outer.widthAnchor)])
         scroll.setContentHuggingPriority(.defaultLow, for: .vertical)
 
         surfaceContent = vfx
@@ -348,9 +373,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     func addNoteForTests(_ text: String) { input?.stringValue = text; addFromField() }
 
     private func levelTrack(_ fill: CALayer, color: NSColor) -> NSView {
-        let t = NSView(); t.wantsLayer = true
-        t.layer?.backgroundColor = NSColor(white: 1, alpha: 0.08).cgColor
-        t.layer?.cornerRadius = 1.5
+        let t = BoxView(fill: BoardTheme.fillHover, radius: 1.5)
         t.translatesAutoresizingMaskIntoConstraints = false
         t.heightAnchor.constraint(equalToConstant: 3).isActive = true
         fill.backgroundColor = color.cgColor; fill.cornerRadius = 1.5; fill.frame = .zero
@@ -640,28 +663,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
 
     private func appendNoteRow(offset: Int, text: String) {
         guard let stack = notesStack else { return }
-        let rule = NSView(); rule.wantsLayer = true; rule.layer?.backgroundColor = Self.amber.cgColor
-        rule.layer?.cornerRadius = 1; rule.translatesAutoresizingMaskIntoConstraints = false
-        let chip = NSTextField(labelWithString: " \(fmt(offset)) ")
-        chip.font = .monospacedSystemFont(ofSize: 10, weight: .semibold); chip.textColor = Self.amber
-        chip.wantsLayer = true; chip.layer?.backgroundColor = Self.amberSoft.cgColor; chip.layer?.cornerRadius = 5
-        chip.setContentHuggingPriority(.required, for: .horizontal)
-        let label = NSTextField(wrappingLabelWithString: text)
-        label.font = .systemFont(ofSize: 13, weight: .semibold); label.textColor = Self.ink
-        let inner = NSStackView(views: [chip, label]); inner.orientation = .vertical; inner.alignment = .leading; inner.spacing = 5
-        inner.translatesAutoresizingMaskIntoConstraints = false
-        let row = NSView(); row.translatesAutoresizingMaskIntoConstraints = false
-        row.addSubview(rule); row.addSubview(inner)
-        NSLayoutConstraint.activate([
-            rule.leadingAnchor.constraint(equalTo: row.leadingAnchor),
-            rule.topAnchor.constraint(equalTo: row.topAnchor, constant: 2),
-            rule.bottomAnchor.constraint(equalTo: row.bottomAnchor, constant: -2),
-            rule.widthAnchor.constraint(equalToConstant: 2),
-            inner.leadingAnchor.constraint(equalTo: rule.trailingAnchor, constant: 12),
-            inner.trailingAnchor.constraint(equalTo: row.trailingAnchor),
-            inner.topAnchor.constraint(equalTo: row.topAnchor),
-            inner.bottomAnchor.constraint(equalTo: row.bottomAnchor)
-        ])
+        let row = liveNoteRow(time: fmt(offset), text: text)
         stack.addArrangedSubview(row)
         row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
     }
