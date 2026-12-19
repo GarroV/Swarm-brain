@@ -114,7 +114,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         let screen = source.flatMap { rect in NSScreen.screens.first { $0.frame.contains(CGPoint(x: rect.midX, y: rect.midY)) } } ?? NSScreen.main
         guard let panel, let screen else { return }
         let vf = screen.visibleFrame
-        let h = min(vf.height - Self.margin * 2, 440)
+        let h = min(vf.height - Self.margin * 2, 500)
         let frame = NSRect(x: (source?.maxX ?? (vf.maxX - Self.margin)) - Self.panelWidth,
                            y: (source?.maxY ?? (vf.maxY - Self.margin)) - h, width: Self.panelWidth, height: h)
         panel.setFrame(PillDrag.movedAnchor(frame, by: .zero, in: vf), display: true)
@@ -201,6 +201,7 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         // без просветов и без белых углов (скругление слоя + masksToBounds на непрозрачном фоне).
         let vfx = BoxView(fill: BoardTheme.panelBg, radius: 16, border: BoardTheme.line)
         vfx.frame = frame
+        vfx.layer?.masksToBounds = true
 
         // ── шапка (всегда видна) ──
         let mark = PillToggleButton(target: self, action: #selector(collapseToPill))
@@ -335,17 +336,19 @@ final class LiveNotesPanel: NSObject, NSTextFieldDelegate, NSWindowDelegate {
             insets: NSEdgeInsets(top: 12, left: 14, bottom: 14, right: 14), views: [heading, header, section])
         column.setAccessibilityIdentifier("recording.notes.column")
         recordingColumn = column
-        let outer = NSStackView(views: [navigation, column, mark])
+        let outer = NSStackView(views: [navigation, column])
         outer.orientation = .vertical; outer.alignment = .leading; outer.spacing = 8
         outer.edgeInsets = NSEdgeInsets(top: 8, left: 0, bottom: 0, right: 0)
         outer.translatesAutoresizingMaskIntoConstraints = false
         vfx.addSubview(outer)
+        vfx.addSubview(mark)
         let fw: [NSView] = [titleRow, divider, sub, scroll, box, foot]
         NSLayoutConstraint.activate([
             outer.leadingAnchor.constraint(equalTo: vfx.leadingAnchor),
             outer.trailingAnchor.constraint(equalTo: vfx.trailingAnchor),
             outer.topAnchor.constraint(equalTo: vfx.topAnchor),
-            outer.bottomAnchor.constraint(equalTo: vfx.bottomAnchor)
+            mark.leadingAnchor.constraint(equalTo: vfx.leadingAnchor),
+            mark.bottomAnchor.constraint(equalTo: vfx.bottomAnchor)
         ] + fw.map { $0.widthAnchor.constraint(equalTo: section.widthAnchor) }
           + [header, section].map { $0.widthAnchor.constraint(equalTo: column.widthAnchor, constant: -28) }
           + [column.widthAnchor.constraint(equalTo: outer.widthAnchor)])
