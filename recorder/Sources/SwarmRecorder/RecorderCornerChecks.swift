@@ -40,6 +40,11 @@ import RecorderKit
         print("CORNER FRAME \(name) \(frame) surface=\(root.bounds)")
         check(abs(frame.minX) < 0.5 && abs(frame.minY) < 0.5 && frame.size == NSSize(width: 28, height: 28),
               "\(name) fitting follows the window corner at the same scale as the compact widget")
+        if name == "notes", let footer = descendants(root).compactMap({ $0 as? NSTextField })
+            .first(where: { $0.stringValue == recorderText("recording.notes.footer") }) {
+            check(root.bounds.contains(root.convert(footer.bounds, from: footer)),
+                  "recording footer remains inside the bounded notebook")
+        }
         arrow.setHovered(true)
         snapshot(name + "-hover")
         check(arrow.layer?.backgroundColor == NSColor.clear.cgColor, "\(name) hover has no rectangular plate")

@@ -163,6 +163,13 @@ final class BoardHub: NSObject {
     /// Открыть доску на переднем плане (клик по значку в Dock, пункт меню).
     func open() { openPanel(makeKey: true) }
 
+    func presentRecordingNotes(_ content: NSView) {
+        ensurePanel().setRecordingNotes(content)
+        open()
+    }
+
+    func removeRecordingNotes() { panel?.setRecordingNotes(nil) }
+
     func setRecordingActive(_ active: Bool) {
         guard recordingActive != active else { return }
         recordingActive = active

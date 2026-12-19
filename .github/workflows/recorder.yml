@@ -43,6 +43,9 @@ jobs:
       - name: Render confirmation, notebook and notices within the widget (no audio or network)
         run: .build/release/SwarmRecorder --selftest-widget-corner
 
+      - name: Notebook beside recording notes in both themes (no audio or network)
+        run: ./check-recording-board.sh
+
       # Чистая логика рекордера (RecorderKit) — XCTest есть только там, где стоит Xcode:
       # на рабочей машине с одними Command Line Tools `swift test` не собирается, поэтому
       # прогон живёт в CI.

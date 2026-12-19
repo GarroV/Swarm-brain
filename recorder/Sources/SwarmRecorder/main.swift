@@ -384,6 +384,8 @@ if CommandLine.arguments.contains("--meet-native-host") {
 } else if CommandLine.arguments.contains("--selftest-recording-start-thread") {
     runRecordingStartChecks()
 
+} else if CommandLine.arguments.contains("--selftest-recording-board") {
+    MainActor.assumeIsolated { runRecordingBoardChecks() }
 } else if CommandLine.arguments.contains("--selftest-board-layout") {
     runBoardLayoutChecks()
 } else if CommandLine.arguments.contains("--selftest-pill-drag") {

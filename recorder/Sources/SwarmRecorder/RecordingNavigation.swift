@@ -33,7 +33,8 @@ func bindRecorderSurfaces(widget: RecorderWidget, board: BoardHub, notes: LiveNo
     notes.anchor = { [weak widget] in widget?.currentFrame }
     notes.onMoveAnchor = { [weak widget] in widget?.movePillAnchor(by: $0) }
     board.onOpenNotes = openNotes
-    board.onWillOpen = { MainActor.assumeIsolated { notes.collapse() } }
+    notes.onPresentEmbedded = { content in board.presentRecordingNotes(content) }
+    notes.onHideEmbedded = { board.removeRecordingNotes() }
     notes.onOpenBoard = { board.open() }
     notes.onDidHide = { widget.setExpandedSurface(.compact) }
     notes.onWillShow = {

@@ -2,6 +2,23 @@ import AppKit
 import RecorderKit
 
 extension BoardPanel {
+    /// Задачи слева, встречи справа, пополам; блокнот в своём столбце тянется до низа доски.
+    func twoColumns(left: [NSView], right: [NSView], notesLeft: Bool) {
+        notepad.setFillsColumn(false)
+        let l = boardStack(.vertical, views: left)
+        let r = boardStack(.vertical, views: right)
+        let row = boardStack(.horizontal, views: [l, columnsDivider, r])
+        row.alignment = .top
+        NSLayoutConstraint.activate([
+            r.widthAnchor.constraint(equalTo: row.widthAnchor, multiplier: Self.sideShare),
+            columnsDivider.heightAnchor.constraint(equalTo: row.heightAnchor),
+        ])
+        body.addArrangedSubview(row)
+    }
+
+    /// Доля ширины правого столбца (встречи): пополам с задачами.
+    private static let sideShare: CGFloat = 0.42
+
     private var visibleScreen: CGRect {
         if let frame = anchor?(), let screen = NSScreen.screens.first(where: { $0.frame.intersects(frame) }) {
             return screen.visibleFrame
