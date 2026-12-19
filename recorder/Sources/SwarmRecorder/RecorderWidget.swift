@@ -400,7 +400,6 @@ final class RecorderWidget {
         p.hasShadow = true
         p.isMovableByWindowBackground = false
         p.backgroundColor = .clear
-        p.appearance = NSAppearance(named: .darkAqua)
 
         let card = NSView()
         card.wantsLayer = true
@@ -441,7 +440,7 @@ final class RecorderWidget {
         buildBanner()
 
         // Состояние «в обработке»: ✕ (убрать) сверху → крутилка / зелёная галка → марка «Рой».
-        iconButton(procDismissBtn, symbol: "xmark", color: NSColor(white: 1, alpha: 0.65), action: #selector(procDismissAction))
+        iconButton(procDismissBtn, symbol: "xmark", color: BoardTheme.ink2, action: #selector(procDismissAction))
         procSpinner.style = .spinning
         procSpinner.controlSize = .small
         procSpinner.isIndeterminate = true
@@ -494,11 +493,11 @@ final class RecorderWidget {
         bannerAccent.heightAnchor.constraint(equalToConstant: 28).isActive = true
 
         bannerTitle.font = .systemFont(ofSize: 13, weight: .semibold)
-        bannerTitle.textColor = NSColor(white: 1, alpha: 0.95)
+        bannerTitle.textColor = BoardTheme.ink
         bannerTitle.lineBreakMode = .byTruncatingTail
         bannerTitle.maximumNumberOfLines = 1
         bannerSubtitle.font = .systemFont(ofSize: 11, weight: .regular)
-        bannerSubtitle.textColor = NSColor(white: 1, alpha: 0.55)
+        bannerSubtitle.textColor = BoardTheme.ink2
         bannerSubtitle.lineBreakMode = .byTruncatingTail
         bannerSubtitle.maximumNumberOfLines = 1
         for label in [bannerTitle, bannerSubtitle] { label.translatesAutoresizingMaskIntoConstraints = false }
@@ -513,7 +512,7 @@ final class RecorderWidget {
                    filled: false, action: #selector(dismissAction))
         bannerNotNow.setAccessibilityIdentifier("reminder.notNow")
         bannerNotNow.isHidden = true
-        iconButton(bannerClose, symbol: "xmark", color: NSColor(white: 1, alpha: 0.5), action: #selector(dismissAction))
+        iconButton(bannerClose, symbol: "xmark", color: BoardTheme.ink2, action: #selector(dismissAction))
         sizeIcon(bannerClose, 16)
         bannerClose.toolTip = "Не записывать эту встречу"
         bannerClose.setAccessibilityIdentifier("banner.close")
@@ -579,7 +578,7 @@ final class RecorderWidget {
     // Главное действие — янтарная заливка, вторичное — приглушённая подложка.
     private func paint(_ b: NSButton, filled: Bool) {
         b.contentTintColor = filled ? NSColor(srgbRed: 0.10, green: 0.08, blue: 0.05, alpha: 1)
-                                    : NSColor(white: 1, alpha: 0.85)
+                                    : BoardTheme.ink
         b.layer?.backgroundColor = filled ? RoyArt.amber.cgColor : NSColor(white: 1, alpha: 0.10).cgColor
     }
 

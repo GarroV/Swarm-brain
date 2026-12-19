@@ -137,7 +137,6 @@ final class RecorderNotices {
         p.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         p.hasShadow = false   // тень у каждой карточки своя, у окна целиком — квадратная
         p.backgroundColor = .clear
-        p.appearance = NSAppearance(named: .darkAqua)
         column.orientation = .vertical
         column.alignment = .leading
         column.spacing = Self.gap
@@ -172,21 +171,15 @@ final class RecorderNotices {
     // ── Карточка ─────────────────────────────────────────────────────────────────
     private func card(_ n: RecorderNotice, width: CGFloat = cardWidth, embedded: Bool = false) -> NSView {
         let textWidth = width - (embedded ? 34 : 68)
-        let card = NSView()
-        card.wantsLayer = true
-        card.layer?.backgroundColor = embedded ? NSColor.clear.cgColor
-            : NSColor(srgbRed: 0.09, green: 0.075, blue: 0.05, alpha: 0.97).cgColor
-        card.layer?.cornerRadius = 18
+        let card = BoxView(fill: embedded ? .clear : BoardTheme.panelBg, radius: 18,
+                           border: embedded ? nil : BoardTheme.amber.withAlphaComponent(0.30))
         card.layer?.borderWidth = embedded ? 0 : 1
         card.layer?.borderColor = RoyArt.amber.withAlphaComponent(0.30).cgColor
         card.layer?.shadowOpacity = embedded ? 0 : 0.35
         card.layer?.shadowRadius = 8
         card.layer?.shadowOffset = CGSize(width: 0, height: -2)
 
-        let accent = NSView()
-        accent.wantsLayer = true
-        accent.layer?.backgroundColor = RoyArt.amber.cgColor
-        accent.layer?.cornerRadius = 2
+        let accent = BoxView(fill: BoardTheme.amber, radius: 2)
         accent.translatesAutoresizingMaskIntoConstraints = false
         accent.widthAnchor.constraint(equalToConstant: 4).isActive = true
 
@@ -219,7 +212,7 @@ final class RecorderNotices {
         close.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: BoardL10n.text("notice.close", lang: BoardL10n.language()))
         close.imagePosition = .imageOnly
         close.isBordered = false
-        close.contentTintColor = NSColor(white: 1, alpha: 0.5)
+        close.contentTintColor = BoardTheme.ink2
         close.identifier = NSUserInterfaceItemIdentifier(n.id)
         close.target = self
         close.action = #selector(closeTapped(_:))
@@ -243,7 +236,7 @@ final class RecorderNotices {
     private func label(_ text: String, size: CGFloat, weight: NSFont.Weight, alpha: CGFloat, width: CGFloat) -> NSTextField {
         let l = NSTextField(wrappingLabelWithString: text)
         l.font = .systemFont(ofSize: size, weight: weight)
-        l.textColor = NSColor(white: 1, alpha: alpha)
+        l.textColor = alpha > 0.8 ? BoardTheme.ink : BoardTheme.ink2
         l.maximumNumberOfLines = 9
         l.cell?.truncatesLastVisibleLine = true
         l.isSelectable = false
@@ -256,15 +249,9 @@ final class RecorderNotices {
 
     // Кнопки — тот же вид, что в баннере капсулы: главная залита янтарём, остальные — подложка.
     private func button(for n: RecorderNotice, _ a: RecorderNotice.Action, textWidth: CGFloat) -> NSButton {
-        let b = NSButton()
-        b.title = a.title
-        b.font = .systemFont(ofSize: 11, weight: .medium)
-        b.isBordered = false
-        b.bezelStyle = .regularSquare
-        b.wantsLayer = true
-        b.layer?.cornerRadius = 7
-        b.contentTintColor = a.isPrimary ? NSColor(srgbRed: 0.10, green: 0.08, blue: 0.05, alpha: 1) : NSColor(white: 1, alpha: 0.85)
-        b.layer?.backgroundColor = a.isPrimary ? RoyArt.amber.cgColor : NSColor(white: 1, alpha: 0.10).cgColor
+        let b = FlatButton(title: a.title, fill: a.isPrimary ? BoardTheme.amber : BoardTheme.fill,
+                           color: a.isPrimary ? BoardTheme.amberInk : BoardTheme.ink,
+                           size: 11, weight: .medium, target: self, action: #selector(actionTapped(_:)))
         b.identifier = NSUserInterfaceItemIdentifier("\(n.id)\u{1F}\(a.id)")
         b.target = self
         b.action = #selector(actionTapped(_:))

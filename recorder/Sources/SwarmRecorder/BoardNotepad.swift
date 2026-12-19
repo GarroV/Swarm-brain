@@ -41,6 +41,7 @@ final class BoardNotepad: NSObject, NoteLineHost, NoteTableHost {
     // Шапка как у «Заметок»: капсула значков, корзина, под ними дата последней правки и замок
     // с подсказкой «хранится только на этом Mac».
     private let toolbar = boardStack(.horizontal, spacing: 6)
+    private let heading = boardLabel("", size: 13, weight: .semibold)
     private let toolCapsule = boardStack(.horizontal, spacing: 0)
     private let confirmRow = boardStack(.horizontal, spacing: 8)
     private let confirmLabel = boardLabel("", size: 12, color: BoardTheme.ink2)
@@ -156,7 +157,7 @@ final class BoardNotepad: NSObject, NoteLineHost, NoteTableHost {
                                  views: [spaceL, stamp.hugText(), lock, spaceR])
         spaceL.widthAnchor.constraint(equalTo: spaceR.widthAnchor).isActive = true
 
-        let toolWrap = boardStack(.vertical, insets: NSEdgeInsets(top: 10, left: 12, bottom: 4, right: 12), views: [toolbar, confirmRow])
+        let toolWrap = boardStack(.vertical, spacing: 8, insets: NSEdgeInsets(top: 10, left: 12, bottom: 4, right: 12), views: [heading, toolbar, confirmRow])
         let padWrap = boardStack(.vertical, insets: NSEdgeInsets(top: 0, left: 14, bottom: 10, right: 10), views: [scroll])
         let root = boardStack(.vertical, views: [toolWrap, stampRow, padWrap])
         for v in [toolWrap, stampRow, padWrap] { v.setContentHuggingPriority(.required, for: .vertical) }
@@ -191,6 +192,7 @@ final class BoardNotepad: NSObject, NoteLineHost, NoteTableHost {
     }
 
     func relabel() {
+        heading.stringValue = t("notepad.title")
         thesisBtn.toolTip = t("notes.thesis")
         checkBtn.toolTip = t("notes.check")
         tableBtn.toolTip = t("notes.table")

@@ -94,6 +94,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
     var onOpenNotes: (() -> Void)?
     let recordingNav = RecordingNavigation(selected: .board)
     private var recordingActive = false
+    private var recordingContent: NSView?
     private var expandsLeft = true
     var onMeetingsToggle: ((Bool) -> Void)?
     var onUndo: (() -> Void)?
@@ -177,7 +178,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
     private let callWrap: NSStackView
     private var callMarkets: [String] = []
 
-    private let body = boardStack(.vertical)
+    let body = boardStack(.vertical)
     var viewport: BoardViewport!
     private var arrangement: BoardArrangement?
     /// Линия между встречами и соседом по столбцу — прячется вместе со встречами.
@@ -191,7 +192,7 @@ final class BoardPanel: NSObject, NSWindowDelegate {
     private let meetingsHeader = boardLabel("", size: 12, weight: .semibold, color: BoardTheme.ink2)
     private let meetingsCount = boardLabel("", size: 11, color: BoardTheme.amber, mono: true).hugText()
     private let meetingRows = boardStack(.vertical)
-    private let columnsDivider = boardDivider(vertical: true)
+    let columnsDivider = boardDivider(vertical: true)
     private var meetingsWidth: NSLayoutConstraint!
 
     init(lang: String, config: BoardConfig, notepadURL: URL = BoardNotepad.defaultFileURL) {
@@ -259,7 +260,15 @@ final class BoardPanel: NSObject, NSWindowDelegate {
     func setRecordingActive(_ active: Bool) {
         recordingActive = active
         recordMark.setRecordingAction(recording: active)
-        recordingNav.isHidden = !active
+        recordingNav.isHidden = true
+    }
+
+    func setRecordingNotes(_ content: NSView?) {
+        guard recordingContent !== content else { return }
+        recordingContent?.removeFromSuperview()
+        recordingContent = content
+        arrangement = nil
+        if let state { render(state) }
     }
     func hideImmediately() { notepad.flush(); if surfaceHost?.page == .board { surfaceHost?.collapse() } else { window.orderOut(nil) } }
     func windowDidResignKey(_ notification: Notification) { if recordingActive && isVisible && !morphing { onClose?() } }
@@ -483,6 +492,11 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         for v in [tasksCol, meetingsCol, notepad.view, columnsDivider] { v.removeFromSuperview() }
         meetingsWidth.isActive = false
         meetingsSeparator = nil
+        if let recordingContent {
+            twoColumns(left: [tasksCol, boardDivider(vertical: false), notepad.view],
+                       right: [recordingContent], notesLeft: true)
+            return
+        }
         switch a {
         case .tasksOnly:
             notepad.setFillsColumn(false)
@@ -493,23 +507,6 @@ final class BoardPanel: NSObject, NSWindowDelegate {
             twoColumns(left: [tasksCol], right: [meetingsCol, boardDivider(vertical: false), notepad.view], notesLeft: false)
         }
     }
-
-    /// Задачи слева, встречи справа, пополам; блокнот в своём столбце тянется до низа доски.
-    private func twoColumns(left: [NSView], right: [NSView], notesLeft: Bool) {
-        notepad.setFillsColumn(false)
-        let l = boardStack(.vertical, views: left)
-        let r = boardStack(.vertical, views: right)
-        let row = boardStack(.horizontal, views: [l, columnsDivider, r])
-        row.alignment = .top
-        NSLayoutConstraint.activate([
-            r.widthAnchor.constraint(equalTo: row.widthAnchor, multiplier: Self.sideShare),
-            columnsDivider.heightAnchor.constraint(equalTo: row.heightAnchor),
-        ])
-        body.addArrangedSubview(row)
-    }
-
-    /// Доля ширины правого столбца (встречи): пополам с задачами.
-    private static let sideShare: CGFloat = 0.42
 
     private func pin(_ v: NSView, in container: NSView) {
         NSLayoutConstraint.activate([
@@ -548,12 +545,14 @@ final class BoardPanel: NSObject, NSWindowDelegate {
         renderMeetings(s)
 
         meetingsWidth.constant = CGFloat(s.config.meetingsWidth)
-        if s.loaded {
+        if recordingContent != nil {
+            arrange(.notesUnderTasks)
+        } else if s.loaded {
             arrange(BoardLayout.arrangement(tasks: s.tasksTotal, meetings: s.meetings.count, showMeetings: s.showMeetings))
         }
         meetingsCol.isHidden = !s.showMeetings
         meetingsSeparator?.isHidden = !s.showMeetings
-        columnsDivider.isHidden = !s.showMeetings
+        columnsDivider.isHidden = recordingContent == nil && !s.showMeetings
         fit()
     }
 
