@@ -88,6 +88,7 @@ export const TOOL_CLASSES: Record<string, ToolClass> = {
   // Необратимое или убирающее: удаление, архив, снятие, приёмка спринта, публикация черновика.
   delete_entry: destructive(true),
   delete_task: destructive(true),
+  delete_project: destructive(true),
   delete_task_comment: destructive(true),
   delete_task_label: destructive(true),
   delete_sprint: destructive(true),

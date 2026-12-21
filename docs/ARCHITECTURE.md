@@ -207,6 +207,19 @@ RU/EN-каталог по существующей схеме `NoticeLang`. Бо
 подтверждением. Модули: `swarm-mcp/tasks/comment-{tools,edit}.ts`;
 [решение](decisions/2026-11-28-mcp-comment-edit.md).
 
+**Архивация проектов через MCP (#1395):** `delete_project({id})` принимает UUID
+проекта доски из `get_projects`. Общие проверки MCP берут личность и пространство
+из токена; инструмент относится к destructive и выполняется только после
+стандартного двухшагового подтверждения. `swarm-mcp/tasks/projects.ts` вызывает
+существующий `_shared/tasks/projects.ts::deleteProject`: архивируются проект и
+подпроекты с журналом изменений, задачи и `project_id` сохраняются. Для удаления
+задач нужен отдельный явно согласованный `delete_task`. Чужое пространство и
+невидимый проект отвечают одинаковым отказом; наличие невидимого подпроекта
+блокирует архивацию всей группы. Это не `archive_sprint_space` и не роспуск
+группы спринта. Тексты ответа — RU/EN-словарь `tasks/project-texts.ts`, язык из
+`Accept-Language`, неизвестный язык — EN. Проверка обработчика без сервера и
+реальных данных: `deno test -A supabase/functions/swarm-mcp/project-delete-flow.test.ts`.
+
 ## Управленческая отчётность MCP
 
 `swarm-mcp/tasks/employee-report.ts` загружает данные, `employee-report-core.ts`
