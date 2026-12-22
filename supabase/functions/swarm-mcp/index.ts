@@ -7,13 +7,13 @@ import { externalFetch, VIA_OPENAI_CHAT, VIA_OPENAI_EMBEDDING } from "../_shared
 import {
   toolAddTask,
   toolDeleteTask,
-  toolGetProjects,
   toolGetRecentComments,
   toolGetTasks as toolGetTasksMcp,
   toolListTaskLabels,
   toolUpdateTask,
 } from "./tasks/tools.ts";
 import { TASK_COMMENT_TOOLS, taskCommentTool } from "./tasks/comment-tools.ts";
+import { PROJECT_TOOLS, projectTool } from "./tasks/projects.ts";
 import { toolGetRecentTaskChanges, toolGetTaskHistory, toolGetTaskStats } from "./tasks/analytics.ts";
 import { SPRINT_TOOLS } from "./tasks/sprints.ts";
 import { PERSONAL_TOOLS } from "./tasks/personal.ts";
@@ -1114,8 +1114,8 @@ Deno.serve(async (req: Request) => {
             requesting_user_id: number;
           },
         );
-      } else if (name === "get_projects") {
-        result = await toolGetProjects(args as { requesting_user_id: number });
+      } else if (PROJECT_TOOLS.has(name)) {
+        result = await projectTool(name, args, auth.groupId, req.headers);
       } else if (name === "list_task_labels") {
         result = await toolListTaskLabels(args as { requesting_user_id: number });
       } else if (name === "delete_task") {

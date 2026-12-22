@@ -1,5 +1,6 @@
 // Определения инструментов MCP — только данные, без обработчиков и клиента базы: тест аннотаций и tools/list
 // грузят их, не втягивая в покрытие модули с логикой. Обработчики — в tools.ts.
+import { PROJECT_TEXTS } from "./project-texts.ts";
 
 export const TASK_TOOL_DEFINITIONS = [
   {
@@ -202,6 +203,17 @@ export const TASK_TOOL_DEFINITIONS = [
 ];
 
 export const PROJECT_TOOL_DEFINITIONS = [
+  {
+    name: "delete_project",
+    description: PROJECT_TEXTS.en.definition,
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", format: "uuid", description: PROJECT_TEXTS.en.id },
+      },
+      required: ["id"],
+    },
+  },
   {
     name: "get_projects",
     description:
