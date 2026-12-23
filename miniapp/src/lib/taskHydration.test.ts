@@ -1,3 +1,4 @@
+import { fromFileUrl } from "@std/path";
 import { assertEquals, assertMatch, assertRejects } from "@std/assert";
 import {
   isFullTask,
@@ -77,7 +78,7 @@ Deno.test("task detail: real endpoint integration remains mandatory in an isolat
       "-A",
       "--no-check",
       "--config",
-      new URL("../../../deno.json", import.meta.url).pathname,
+      fromFileUrl(new URL("../../../deno.json", import.meta.url)),
       new URL(
         "../../../scripts/fixtures/task-detail-hydration.ts",
         import.meta.url,
