@@ -1,3 +1,4 @@
+import { taskDetailDiagnostic } from "./task-detail-diagnostic.ts";
 import { archiveSprintResponse } from "./sprint-archive-route.ts";
 import {
   handleManualMeetingMergeRoutes,
@@ -183,7 +184,6 @@ import { personName, resolvePersonNames } from "../_shared/users/display-name.ts
 import { toPublicUrl } from "../_shared/public-url.ts";
 import { creditedRecorderIds } from "./recorder-credit.ts";
 import { openIntegrationKey } from "../_shared/integration-keys.ts";
-
 // Сколько задач отдаём вебу за раз. Дефолт движка (_shared/tasks/db.ts) — 200, и для БОТА он
 // верен: тот печатает список сообщением в чат, дампить туда базу нельзя. Для веба он смертелен —
 // все экраны задач фильтруют статусы и линзы НА КЛИЕНТЕ (смарт-листы, колонка «Готово»,
@@ -382,7 +382,7 @@ async function sprintInWorkspace(
 
 // Граница ошибок (issue #584): не пойманное в маршруте — 500 с общим текстом, подробность в лог.
 Deno.serve(async (req: Request) => {
-  const res = await withModelScope(() => withErrorBoundary(req, routeRequest));
+  const res = await taskDetailDiagnostic(req, () => withModelScope(() => withErrorBoundary(req, routeRequest)));
   // Демо-витрина — по-английски и в отказах сервера (issue #605); рабочие сессии не трогаем.
   return DEMO_REQUESTS.has(req) ? await englishDemoResponse(res) : res;
 });

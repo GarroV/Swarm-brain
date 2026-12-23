@@ -164,7 +164,8 @@ export const dictionaries = {
     "meetings.purge.confirmTitle": "Delete this meeting forever?",
     "meetings.purge.confirmDescription": "The meeting, transcript, summary, tasks and audio will be erased from the system. This cannot be undone.",
     "meetings.purge.done": "Meeting deleted forever",
-    "meetings.purge.failed": "Could not delete the meeting forever"
+    "meetings.purge.failed": "Could not delete the meeting forever",
+    "tasks.detail.diagnostic": "Load diagnostic: {{code}}"
   },
   "ru": {
     "settings.scribaNotifications.title": "Уведомления Scriba в Telegram",
@@ -330,6 +331,7 @@ export const dictionaries = {
     "meetings.purge.confirmTitle": "Удалить встречу навсегда?",
     "meetings.purge.confirmDescription": "Встреча, расшифровка, тезисы, задачи и запись звука будут стёрты из системы. Восстановить будет нельзя.",
     "meetings.purge.done": "Встреча удалена навсегда",
-    "meetings.purge.failed": "Не удалось удалить встречу навсегда"
+    "meetings.purge.failed": "Не удалось удалить встречу навсегда",
+    "tasks.detail.diagnostic": "Диагностика загрузки: {{code}}"
   }
 } as const;

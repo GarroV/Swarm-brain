@@ -1,3 +1,4 @@
+import { TaskHydrationDiagnostic } from "./TaskHydrationDiagnostic";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { Person, Task } from "@/types";
 import type { ProjectOption, ProjectPickerOptions } from "@/lib/projectPicker";
@@ -254,7 +255,7 @@ export function TaskModalProperties({ NONE, isEdit, task, status, setStatus, due
             </div>);
 }
 
-export function TaskHydrationNotice({ setHydrateAttempt }: { setHydrateAttempt: Setter<number> }) {
+export function TaskHydrationNotice({ setHydrateAttempt, diagnostic }: { setHydrateAttempt: Setter<number>; diagnostic: string | null }) {
   const dt = useDt();
   return (<div
               className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[8px] border px-3 py-2"
@@ -270,6 +271,7 @@ export function TaskHydrationNotice({ setHydrateAttempt }: { setHydrateAttempt: 
                   "Could not load the full task. Editing is blocked so the description isn't wiped.",
                 )}
               </span>
+              {diagnostic && <TaskHydrationDiagnostic code={diagnostic} />}
               <button
                 type="button"
                 onClick={() => setHydrateAttempt((n) => n + 1)}
