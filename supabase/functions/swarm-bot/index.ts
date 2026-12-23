@@ -25,10 +25,10 @@ import { handleDocument, handlePhoto, handleUrl, handleVoice } from "./handlers/
 import {
   classifyEntryCommand,
   extractUrl,
-  isTaskComment,
   parseCreateTaskCommand,
   parseManageCommand,
   parseSaveCommand,
+  parseTaskComment,
 } from "./lib/intent.ts";
 import { ALL_MEETING_SOURCES, ENTRY_MEETING_SOURCES, sourceLabel } from "../_shared/sources.ts";
 import { buildClaudeProjectPrompt } from "../_shared/claude-project-prompt.ts";
@@ -629,12 +629,11 @@ Deno.serve(async (req: Request) => {
         // Форвард → всегда сохраняем (сразу + тезисы), минуя LLM-угадайку.
         await handleAdd(chatId, username, text, groupId);
       } else {
-        // Порядок: создать задачу ("добавь задачу: …") → сохранить ("сохрани:", "добавь в базу:")
-        // → иначе текст = вопрос/поиск. Всё детерминированно, без LLM-угадайки.
         const createTaskCmd = parseCreateTaskCommand(text);
-        // «добавь задачу» без текста — комментарий к пересылке: ждём пересланное (tasks/forward-task.ts).
-        if (isTaskComment(text)) {
-          await handleTaskComment(chatId);
+        const taskComment = parseTaskComment(text);
+        if (taskComment) {
+          const fallback = createTaskCmd && (() => handleQuickCreateTask(chatId, userId, groupId, createTaskCmd));
+          await handleTaskComment(chatId, taskComment.countryHint, fallback || undefined);
           return new Response("OK", { status: 200 });
         }
         const saveContent = createTaskCmd ? null : parseSaveCommand(text);

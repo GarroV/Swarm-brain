@@ -1,5 +1,13 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { buildDescription, forwardSenderName, isFresh, taskTitle, waitStartedAt } from "./forward-task-core.ts";
+import {
+  buildDescription,
+  forwardSenderName,
+  forwardWaitContext,
+  forwardWaitCountry,
+  isFresh,
+  taskTitle,
+  waitStartedAt,
+} from "./forward-task-core.ts";
 import type { TgMessage } from "../lib/types.ts";
 
 const chat = { id: 1 };
@@ -37,4 +45,25 @@ Deno.test("isFresh и waitStartedAt", () => {
   assertEquals(isFresh(waitStartedAt("мусор"), 500, 1000), false);
   assertEquals(waitStartedAt("1700000000000"), 1700000000000);
   assertEquals(Number.isNaN(waitStartedAt(undefined)), true);
+});
+
+Deno.test("forward wait context preserves old timestamps and restricts hints to the workspace markets", () => {
+  const context = forwardWaitContext(1700000000000, "Словению");
+  assertEquals(waitStartedAt(context), 1700000000000);
+  assertEquals(forwardWaitCountry(context, ["SI", "HU"]), "SI");
+  assertEquals(forwardWaitCountry(context, ["HU"]), null);
+  assertEquals(forwardWaitCountry(context, []), null);
+  assertEquals(forwardWaitCountry(context, null), "SI");
+  assertEquals(forwardWaitCountry(forwardWaitContext(10, "HU"), ["Венгрия"]), "HU");
+  assertEquals(forwardWaitCountry(forwardWaitContext(10, "Гондор"), null), null);
+  assertEquals(forwardWaitCountry(forwardWaitContext(10, "Сербию и Словению"), null), null);
+  assertEquals(forwardWaitCountry(forwardWaitContext(10, "HU и Словению"), null), null);
+  assertEquals(forwardWaitCountry(forwardWaitContext(10, "Сербии проверить договор"), null), null);
+  assertEquals(forwardWaitCountry(forwardWaitContext(10, "проверке меню"), null), null);
+  assertEquals(forwardWaitCountry(forwardWaitContext(10, "PolandDashboard"), null), null);
+  assertEquals(forwardWaitCountry(forwardWaitContext(10, "IndiaProject"), null), null);
+  assertEquals(forwardWaitCountry(forwardWaitContext(10, "Poland"), null), "PL");
+  assertEquals(forwardWaitContext(1700000000000, null), "1700000000000");
+  assertEquals(forwardWaitCountry("1700000000000", null), null);
+  assertEquals(Number.isNaN(waitStartedAt('{"at":"invalid"}')), true);
 });

@@ -129,11 +129,16 @@ export function parseCreateTaskCommand(text: string): { title: string; assigneeM
 }
 
 // Комментарий к пересланному сообщению: «добавь задачу», «закинь задачу», «создай мне задачу» —
-// БЕЗ текста задачи (с текстом это обычное «добавь задачу …», parseCreateTaskCommand). Telegram
+// Без текста задачи; необязательный суффикс страны остаётся метаданными пересылки. Telegram
 // присылает комментарий и пересланное двумя сообщениями, поэтому комментарий распознаём отдельно.
 const TASK_COMMENT_RE =
-  /^\s*(?:добавь(?:те)?|создай(?:те)?|заведи(?:те)?|постав[иь](?:те)?|закинь(?:те)?|кинь(?:те)?|сделай(?:те)?)\s+(?:(?:мне|себе)\s+)?(?:в\s+)?задач[уаи]\s*[.!]*\s*$/iu;
+  /^\s*(?:добавь(?:те)?|создай(?:те)?|заведи(?:те)?|постав[иь](?:те)?|закинь(?:те)?|кинь(?:те)?|сделай(?:те)?)\s+(?:(?:мне|себе)\s+)?(?:в\s+)?задач[уаи](?:\s+(?:в|по)\s+([^\n.!?]{1,80}?))?\s*[.!]*\s*$/iu;
+
+export function parseTaskComment(text: string): { countryHint: string | null } | null {
+  const match = text.match(TASK_COMMENT_RE);
+  return match ? { countryHint: match[1]?.trim() || null } : null;
+}
 
 export function isTaskComment(text: string): boolean {
-  return TASK_COMMENT_RE.test(text);
+  return parseTaskComment(text) !== null;
 }
