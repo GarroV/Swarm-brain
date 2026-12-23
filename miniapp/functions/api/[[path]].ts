@@ -49,12 +49,25 @@ export async function onRequest(ctx: Ctx): Promise<Response> {
     init.duplex = "half";
   }
 
-  const res = await fetch(target, init);
+  const taskDetail = request.method === "GET" && /^tasks\/[^/]+$/.test(path);
+  const incomingId = headers.get("X-Swarm-Request-Id") ?? "";
+  const requestId = /^[0-9a-f-]{36}$/.test(incomingId) ? incomingId : crypto.randomUUID();
+  if (taskDetail) headers.set("X-Swarm-Request-Id", requestId);
+  let res: Response;
+  try {
+    res = await fetch(target, init);
+  } catch (error) {
+    if (!taskDetail) throw error;
+    console.warn("task-detail", { requestId, stage: "proxy_transport", status: 502 });
+    return Response.json({ error: "Upstream unavailable" }, { status: 502, headers: { "X-Swarm-Request-Id": requestId } });
+  }
+  if (taskDetail && !res.ok) console.warn("task-detail", { requestId, stage: "proxy_response", status: res.status });
   const renewed = await renewSessionCookie(sessionToken, res.status, env.WEB_JWT_SECRET, miniApp);
 
   // Пересобираем ответ, потому что headers у ответа fetch иммутабельны. Тело передаём
   // потоком как есть — не буферизуем, чтобы не ломать стриминг.
   const out = new Response(res.body, res);
+  if (taskDetail) out.headers.set("X-Swarm-Request-Id", requestId);
   stripCors(out.headers);
   if (renewed) out.headers.append("Set-Cookie", renewed);
   return out;

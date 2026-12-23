@@ -1035,7 +1035,7 @@ export async function fetchQuickSearch(q: string): Promise<QuickSearchResult> {
   return apiFetch<QuickSearchResult>(`/search/quick?q=${encodeURIComponent(q)}`);
 }
 
-export async function fetchTask(id: string): Promise<Task> {
+export async function fetchTask(id: string, options?: { requestId: string; signal: AbortSignal }): Promise<Task> {
   if (DEV_MODE) {
     // Из mockTasks НАПРЯМУЮ, а не через fetchTasks(): списочный мок режет description под
     // прод-проекцию, а этот эндпоинт — ровно тот, кто отдаёт задачу ЦЕЛИКОМ (на сервере
@@ -1045,7 +1045,7 @@ export async function fetchTask(id: string): Promise<Task> {
     if (!t) throw new ApiError(404, "Not found");
     return { ...t };
   }
-  return apiFetch<Task>(`/tasks/${id}`);
+  return apiFetch<Task>(`/tasks/${id}`, options ? { cache: "no-store", signal: options.signal, headers: { "X-Swarm-Request-Id": options.requestId } } : undefined);
 }
 
 export async function createTask(input: CreateTaskInput): Promise<Task> {

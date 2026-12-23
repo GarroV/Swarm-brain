@@ -1,4 +1,5 @@
 "use client";
+import { isFullTask, loadTaskDetail, TaskHydrationError } from "@/lib/taskHydration";
 import { useState, useEffect, useMemo, useRef } from "react";
 import type { Task, TaskLink, Person, Project } from "@/types";
 import { TaskModalProperties, TaskHydrationNotice, TaskDescription, TaskOrigin, fieldCls, labelCls } from "@/components/tasks/taskModalPresentation";
@@ -148,6 +149,7 @@ export function TaskModal({ task: taskOpened, open, onClose, onSaved, prefill, m
   // Теперь любой вызывающий корректен по построению.
   const [hydrated, setHydrated] = useState<Task | null>(null);
   const [hydrateFailed, setHydrateFailed] = useState(false);
+  const [hydrateDiagnostic, setHydrateDiagnostic] = useState<string | null>(null);
   const [hydrateAttempt, setHydrateAttempt] = useState(0);
   const task = hydrated && taskProp && hydrated.id === taskProp.id ? hydrated : taskProp;
   const isEdit = !!task;
@@ -226,7 +228,7 @@ export function TaskModal({ task: taskOpened, open, onClose, onSaved, prefill, m
   // и стёр реальные значения. undefined = «не загружено» (null — это «пусто», законное значение).
   // Пока полная версия не доехала, запись запрещена, а форма выключена — иначе кнопки
   // переключались бы, ничего не сохраняя, и врали бы человеку и скринридеру.
-  const isPartial = isEdit && task?.description === undefined;
+  const isPartial = isEdit && !isFullTask(task, task?.id ?? "");
 
   // Догружаем ровно один раз на задачу: taskProp меняет идентичность при каждом обновлении
   // списка, поэтому сторожим по id, а не по ссылке. hydrateAttempt — ручной повтор из строки
@@ -236,10 +238,12 @@ export function TaskModal({ task: taskOpened, open, onClose, onSaved, prefill, m
     if (hydrated?.id === taskProp.id) return;
     let cancelled = false;
     setHydrateFailed(false);
-    fetchTask(taskProp.id)
+    setHydrateDiagnostic(null);
+    const controller = new AbortController();
+    loadTaskDetail(taskProp.id, fetchTask, controller.signal)
       .then((full) => { if (!cancelled) setHydrated(full); })
-      .catch(() => { if (!cancelled) setHydrateFailed(true); });
-    return () => { cancelled = true; };
+      .catch((error) => { if (!cancelled) { setHydrateFailed(true); setHydrateDiagnostic(error instanceof TaskHydrationError ? `${error.code} / ${error.requestId}` : null); } });
+    return () => { cancelled = true; controller.abort(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, taskProp?.id, taskProp?.description, hydrateAttempt]);
 
@@ -605,7 +609,7 @@ export function TaskModal({ task: taskOpened, open, onClose, onSaved, prefill, m
           {/* Отказ догрузки — ГРОМКИЙ. Раньше это был один тост и навсегда мёртвая форма:
               человек правил задачу, ничего не сохранялось, и никто ему об этом не говорил. */}
           {hydrateFailed && (
-            <TaskHydrationNotice setHydrateAttempt={setHydrateAttempt} />
+            <TaskHydrationNotice setHydrateAttempt={setHydrateAttempt} diagnostic={hydrateDiagnostic} />
           )}
           {/* Пока задача неполная, форма ВЫКЛЮЧЕНА: fieldset[disabled] гасит и поля, и кнопки.
               Иначе статус «нажимается», значение в форме меняется, PATCH не уходит — и интерфейс

@@ -162,5 +162,6 @@
   "meetings.purge.confirmTitle": "Delete this meeting forever?",
   "meetings.purge.confirmDescription": "The meeting, transcript, summary, tasks and audio will be erased from the system. This cannot be undone.",
   "meetings.purge.done": "Meeting deleted forever",
-  "meetings.purge.failed": "Could not delete the meeting forever"
+  "meetings.purge.failed": "Could not delete the meeting forever",
+  "tasks.detail.diagnostic": "Load diagnostic: {{code}}"
 }
