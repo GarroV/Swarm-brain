@@ -5,6 +5,7 @@
 // успех дороже ошибки — агент докладывает владельцу неправду и уходит дальше (issue #201).
 
 import { taskCountriesText } from "../../_shared/tasks/countries.ts";
+import { checklistLine } from "./checklist-tool.ts";
 
 export type ProjectTreeRow = {
   id: string;
@@ -106,6 +107,8 @@ export function formatTaskLine(t: {
   /** Родитель: сколько подзадач закрыто из всех, что видны спрашивающему. */
   subtasks?: { done: number; total: number } | null;
   hidden_from_hub?: boolean | null;
+  /** Чеклист (#1420): печатается прогресс «N из M». */
+  checklist?: unknown;
   /** Проект задачи (issue #626): имя, «без проекта» или null — проект зрителю не виден. */
   project_label?: string | null;
 }): string {
@@ -120,11 +123,12 @@ export function formatTaskLine(t: {
   const parent = t.parent_id
     ? `\n  ↳ подзадача задачи ${t.parent_title ? `«${t.parent_title}» (id: ${t.parent_id})` : t.parent_id}`
     : "";
+  const checklist = checklistLine(t.checklist);
   const kids = t.subtasks?.total ? `\n  Подзадачи: ${t.subtasks.done} из ${t.subtasks.total} закрыто` : "";
   // Флаг печатается только включённым: в выдаче он редок, и строка «не скрыта» у каждой задачи
   // была бы шумом. Без пометки агент не узнал бы, почему задачи нет на хабе (issue #562).
   const hidden = t.hidden_from_hub === true ? " 🙈 скрыта с хаба" : "";
-  return `• [${t.status}] ${t.title}${id}${pending}${hidden}\n  Исполнитель: ${who}${due}${ping}${country}${project}${parent}${kids}`;
+  return `• [${t.status}] ${t.title}${id}${pending}${hidden}\n  Исполнитель: ${who}${due}${ping}${country}${project}${checklist}${parent}${kids}`;
 }
 
 /**

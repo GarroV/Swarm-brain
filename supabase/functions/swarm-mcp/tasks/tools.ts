@@ -15,6 +15,7 @@ import { afterTaskComment } from "../../_shared/tasks/comment-fanout.ts";
 import { resolvePersonNames } from "../../_shared/users/display-name.ts";
 import { canAccessTask, taskAccessError } from "../../_shared/tasks/access.ts";
 import { mergeOwnLabels } from "../../_shared/tasks/labels.ts";
+import { checklistFromArgs } from "./checklist-tool.ts";
 import { subtaskLinkError } from "../../_shared/tasks/subtasks.ts";
 import { matchAssigneeInWorkspace } from "./assignee-match.ts";
 import { pingPatch } from "./ping.ts";
@@ -361,6 +362,7 @@ export async function toolUpdateTask(args: {
   remind_date?: string | null;
   parent_task_id?: string;
   hidden_from_hub?: boolean;
+  checklist?: unknown;
   requesting_user_id: number;
 }): Promise<string> {
   const task = await getVisibleTask(args.id, args.requesting_user_id);
@@ -413,6 +415,11 @@ export async function toolUpdateTask(args: {
     const ping = pingPatch(args.remind_date, args.requesting_user_id);
     if (!ping.ok) return `Ошибка: ${ping.error}`;
     Object.assign(fields, ping.fields);
+  }
+  if (args.checklist !== undefined) {
+    const cl = checklistFromArgs(args.checklist);
+    if (!cl.ok) return `Ошибка: ${cl.error}`;
+    fields.checklist = cl.items;
   }
   if (args.status !== undefined) fields.status = args.status;
   if (args.task_role !== undefined) fields.task_role = args.task_role;
