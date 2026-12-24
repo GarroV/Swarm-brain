@@ -25,24 +25,72 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(bin);
 }
 
-function importKey(): Promise<CryptoKey> {
-  const raw = Deno.env.get(KEY_ENV);
-  if (!raw) return Promise.reject(new Error(`${KEY_ENV} не задан: секреты пространств не зашифровать и не прочитать`));
+function importKey(envName: string = KEY_ENV): Promise<CryptoKey> {
+  const raw = Deno.env.get(envName);
+  if (!raw) return Promise.reject(new Error(`${envName} не задан: секреты пространств не зашифровать и не прочитать`));
   let bytes: Uint8Array<ArrayBuffer>;
   try {
     bytes = fromBase64(raw.trim());
   } catch {
-    return Promise.reject(new Error(`${KEY_ENV} не base64`));
+    return Promise.reject(new Error(`${envName} не base64`));
   }
   if (bytes.length !== KEY_BYTES) {
-    return Promise.reject(new Error(`${KEY_ENV} должен быть base64 от ${KEY_BYTES} байт (сейчас ${bytes.length})`));
+    return Promise.reject(new Error(`${envName} должен быть base64 от ${KEY_BYTES} байт (сейчас ${bytes.length})`));
   }
   return crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
+// ── Версии ключа (ротация, GarroV/backlog#1524) ───────────────────────────────────────────────
+// Версия 1 — прежний `WORKSPACE_SECRETS_KEY`, он не меняется никогда: им по-прежнему шифруются
+// ключи интеграций людей (`integration-keys.ts`, без версии в строке). Новые версии — отдельные
+// секреты `WORKSPACE_SECRETS_KEY_V2`, `_V3`…, активная версия для НОВЫХ записей — `WORKSPACE_SECRETS_KEY_ACTIVE`
+// (по умолчанию 1: пока не задана, поведение ровно прежнее). Строка несёт свою версию, поэтому
+// после смены активной версии старые строки читаются своим ключом и перешифровываются при обращении.
+
+const ACTIVE_ENV = "WORKSPACE_SECRETS_KEY_ACTIVE";
+const MAX_KEY_VERSION = 1000;
+
+/** Секрет с версией ключа, которым он зашифрован (колонка `key_version`; нет значения = 1). */
+export type VersionedSecret = SealedSecret & { key_version: number };
+
+/** Версия ключа для новых записей. Негодное значение — ошибка, а не тихий возврат на версию 1. */
+export function activeKeyVersion(): number {
+  const raw = (Deno.env.get(ACTIVE_ENV) ?? "").trim();
+  if (raw === "") return 1;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1 || n > MAX_KEY_VERSION) {
+    throw new Error(`${ACTIVE_ENV} должен быть целым от 1 до ${MAX_KEY_VERSION} (сейчас ${JSON.stringify(raw)})`);
+  }
+  return n;
+}
+
+const keyEnvFor = (version: number): string => (version === 1 ? KEY_ENV : `${KEY_ENV}_V${version}`);
+
+/** Зашифровать активной версией ключа; версия возвращается для записи в строку. */
+export async function sealSecretVersioned(plain: string, aad: string): Promise<VersionedSecret> {
+  const version = activeKeyVersion();
+  const sealed = await sealWith(await importKey(keyEnvFor(version)), plain, aad);
+  return { ...sealed, key_version: version };
+}
+
+/** Расшифровать ключом той версии, что записана в строке (нет значения — версия 1). */
+export function openSecretVersioned(
+  sealed: SealedSecret & { key_version?: number | null },
+  aad: string,
+): Promise<string> {
+  const version = sealed.key_version ?? 1;
+  if (!Number.isInteger(version) || version < 1) return Promise.reject(new Error("секрет: негодная версия ключа"));
+  return openWith(importKey(keyEnvFor(version)), sealed, aad);
+}
+
 /** Задан ли годный ключ шифрования (base64 от 32 байт). Без него секреты пространств недоступны. */
 export function secretsKeyConfigured(): boolean {
-  const raw = Deno.env.get(KEY_ENV);
+  let raw: string | undefined;
+  try {
+    raw = Deno.env.get(keyEnvFor(activeKeyVersion()));
+  } catch {
+    return false;
+  }
   if (!raw) return false;
   try {
     return fromBase64(raw.trim()).length === KEY_BYTES;
@@ -51,9 +99,7 @@ export function secretsKeyConfigured(): boolean {
   }
 }
 
-/** Зашифровать `plain`; `aad` = `<group_id>:<kind>`. */
-export async function sealSecret(plain: string, aad: string): Promise<SealedSecret> {
-  const key = await importKey();
+async function sealWith(key: CryptoKey, plain: string, aad: string): Promise<SealedSecret> {
   const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
   const enc = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv, additionalData: new TextEncoder().encode(aad) },
@@ -63,9 +109,8 @@ export async function sealSecret(plain: string, aad: string): Promise<SealedSecr
   return { ciphertext: toBase64(new Uint8Array(enc)), iv: toBase64(iv) };
 }
 
-/** Расшифровать. Подмена шифротекста/iv или чужой `aad` — ошибка, не пустое значение. */
-export async function openSecret(sealed: SealedSecret, aad: string): Promise<string> {
-  const key = await importKey();
+async function openWith(keyPromise: Promise<CryptoKey>, sealed: SealedSecret, aad: string): Promise<string> {
+  const key = await keyPromise;
   try {
     const dec = await crypto.subtle.decrypt(
       { name: "AES-GCM", iv: fromBase64(sealed.iv), additionalData: new TextEncoder().encode(aad) },
@@ -76,4 +121,14 @@ export async function openSecret(sealed: SealedSecret, aad: string): Promise<str
   } catch {
     throw new Error("секрет не расшифровывается: шифротекст повреждён, подменён или ключ шифрования сменился");
   }
+}
+
+/** Зашифровать `plain` ключом версии 1 (`WORKSPACE_SECRETS_KEY`); `aad` = `<group_id>:<kind>`. Версий нет — ключи интеграций. */
+export async function sealSecret(plain: string, aad: string): Promise<SealedSecret> {
+  return await sealWith(await importKey(), plain, aad);
+}
+
+/** Расшифровать ключом версии 1. Подмена шифротекста/iv или чужой `aad` — ошибка, не пустое значение. */
+export function openSecret(sealed: SealedSecret, aad: string): Promise<string> {
+  return openWith(importKey(), sealed, aad);
 }

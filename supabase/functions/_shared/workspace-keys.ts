@@ -11,7 +11,7 @@
 // Ключ наружу не отдаётся никогда: статус — только last4/дата; в ошибки и логи ключ не попадает.
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { openSecret, sealSecret, secretsKeyConfigured } from "./secret-box.ts";
+import { activeKeyVersion, openSecretVersioned, sealSecretVersioned, secretsKeyConfigured } from "./secret-box.ts";
 import type { UsageLabel } from "./model-usage.ts";
 import { classifyResponse, recordOutcome, type SendText } from "./ai-health.ts";
 
@@ -75,15 +75,23 @@ const aadOf = (groupId: string) => `${groupId}:${KIND}`;
 /** Таблицы нет: миграция ещё не накатана (Postgres 42P01 / PostgREST PGRST205). */
 const isMissingTable = (code: string | undefined) => code === "42P01" || code === "PGRST205";
 
-type SecretRow = { ciphertext: string; iv: string };
+type SecretRow = { ciphertext: string; iv: string; key_version?: number | null; revision?: string | null };
+
+/** Колонки строки: до миграции 20261224130000 колонки `key_version` нет (Postgres 42703). */
+const isMissingColumn = (code: string | undefined) => code === "42703" || code === "PGRST204";
 
 async function loadOwnKey(supabase: SupabaseClient, groupId: string): Promise<string | null> {
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("workspace_secrets")
-    .select("ciphertext, iv")
+    .select("ciphertext, iv, key_version, revision")
     .eq("group_id", groupId)
     .eq("kind", KIND)
     .maybeSingle();
+  if (error && isMissingColumn(error.code)) {
+    // Код приехал раньше миграции: строки той поры — версия 1 (ротации без колонки не бывает).
+    ({ data, error } = await supabase.from("workspace_secrets").select("ciphertext, iv")
+      .eq("group_id", groupId).eq("kind", KIND).maybeSingle());
+  }
   if (error) {
     // Раскатка рядом с общим ключом: код может приехать раньше миграции — тогда своих ключей нет и
     // пространство работает на ключе сервера. Любая другая ошибка базы — ошибка, не фолбэк.
@@ -94,7 +102,42 @@ async function loadOwnKey(supabase: SupabaseClient, groupId: string): Promise<st
     throw new Error(`workspace-keys: не прочитать ключ пространства (${error.code ?? "db"})`);
   }
   if (!data) return null;
-  return await openSecret(data as SecretRow, aadOf(groupId));
+  const row = data as SecretRow;
+  const key = await openSecretVersioned(row, aadOf(groupId));
+  await resealIfStale(supabase, groupId, row, key);
+  return key;
+}
+
+/**
+ * Ротация ключа шифрования (#1524): строка зашифрована не активной версией — перешифровываем при
+ * обращении. Запись условная (`key_version` и `revision` прежние): если соседний экземпляр уже перешифровал или
+ * человек успел сменить ключ, мы ничего не затираем. Сбой не роняет чтение: ключ уже расшифрован.
+ */
+async function resealIfStale(supabase: SupabaseClient, groupId: string, row: SecretRow, key: string): Promise<void> {
+  const from = row.key_version ?? 1;
+  // Ревизия — несекретный маркер строки (меняется на каждой записи); без неё условную замену не сделать.
+  if (!row.revision) return;
+  let active: number;
+  try {
+    active = activeKeyVersion();
+  } catch {
+    return;
+  }
+  if (from === active) return;
+  try {
+    const sealed = await sealSecretVersioned(key, aadOf(groupId));
+    const { error } = await supabase.from("workspace_secrets")
+      .update({
+        ciphertext: sealed.ciphertext,
+        iv: sealed.iv,
+        key_version: sealed.key_version,
+        revision: crypto.randomUUID(),
+      })
+      .eq("group_id", groupId).eq("kind", KIND).eq("key_version", from).eq("revision", row.revision);
+    if (error) console.error(`workspace-keys: не перешифровать ключ пространства (${error.code ?? "db"})`);
+  } catch (e) {
+    console.error(`workspace-keys: не перешифровать ключ пространства: ${e instanceof Error ? e.message : "ошибка"}`);
+  }
 }
 
 /**
@@ -312,8 +355,8 @@ export async function setOpenAIKey(
     throw new WorkspaceKeyError("storage_unavailable", "Key storage is not set up on the server yet.", 503);
   }
   await verifyWithOpenAI(key, fetchImpl);
-  const sealed = await sealSecret(key, aadOf(groupId));
-  const { error } = await supabase.from("workspace_secrets").upsert({
+  const sealed = await sealSecretVersioned(key, aadOf(groupId));
+  const record = {
     group_id: groupId,
     kind: KIND,
     ciphertext: sealed.ciphertext,
@@ -323,7 +366,18 @@ export async function setOpenAIKey(
     set_at: new Date().toISOString(),
     last_error: null,
     last_error_at: null,
-  }, { onConflict: "group_id,kind" });
+  };
+  // Версию ключа пишем всегда, и для 1 тоже: замена ключа на строке старой версии не должна
+  // оставить в ней прежний номер. Без колонок (код раньше миграции) повторяем без них — только
+  // если база прямо ответила, что колонки нет, и только для версии 1.
+  let { error } = await supabase.from("workspace_secrets")
+    .upsert({ ...record, key_version: sealed.key_version, revision: crypto.randomUUID() }, {
+      onConflict: "group_id,kind",
+    });
+  // Повтор без новых колонок — только на версии 1: запись версии > 1 без номера версии потеряла бы смысл.
+  if (error && isMissingColumn(error.code) && sealed.key_version === 1) {
+    ({ error } = await supabase.from("workspace_secrets").upsert(record, { onConflict: "group_id,kind" }));
+  }
   resetKeyCache(groupId);
   if (error) throw new Error(`workspace-keys: не сохранить ключ (${error.code ?? "db"})`);
   return await keyStatus(supabase, groupId);
