@@ -163,5 +163,13 @@
   "meetings.purge.confirmDescription": "Встреча, расшифровка, тезисы, задачи и запись звука будут стёрты из системы. Восстановить будет нельзя.",
   "meetings.purge.done": "Встреча удалена навсегда",
   "meetings.purge.failed": "Не удалось удалить встречу навсегда",
-  "tasks.detail.diagnostic": "Диагностика загрузки: {{code}}"
+  "tasks.detail.diagnostic": "Диагностика загрузки: {{code}}",
+  "tasks.checklist.title": "Чеклист",
+  "tasks.checklist.done": "Сделано",
+  "tasks.checklist.itemTitle": "Название пункта",
+  "tasks.checklist.itemPlaceholder": "Пункт",
+  "tasks.checklist.due": "Срок",
+  "tasks.checklist.itemDue": "Срок пункта",
+  "tasks.checklist.delete": "Удалить пункт",
+  "tasks.checklist.add": "Пункт"
 }

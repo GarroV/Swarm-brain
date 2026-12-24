@@ -1,7 +1,7 @@
 "use client";
 import type { ChecklistItem } from "@/types";
 import { RoyIcon } from "@/components/roy/icons";
-import { useDt } from "@/components/roy/nav";
+import { useT } from "@/components/roy/nav";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { CardSectionHeader } from "@/components/tasks/CardSectionMenu";
 import { addItem, isOverdue, patchItem, progress, removeItem } from "@/lib/taskChecklist";
@@ -21,7 +21,7 @@ export function ChecklistToggle(
     disabled?: boolean;
   },
 ) {
-  const dt = useDt();
+  const t = useT();
   if (items.length > 0) return null;
   return (
     <button
@@ -33,7 +33,7 @@ export function ChecklistToggle(
       style={{ fontSize: 12.5 }}
     >
       <RoyIcon name="check" size={14} strokeWidth={1.8} />
-      {dt("Чеклист", "Checklist")}
+      {t("tasks.checklist.title")}
     </button>
   );
 }
@@ -46,14 +46,14 @@ export function TaskChecklistList(
     disabled?: boolean;
   },
 ) {
-  const dt = useDt();
+  const t = useT();
   if (items.length === 0) return null;
   const { done, total } = progress(items);
   const today = todayIso();
   return (
     <div data-checklist>
       <CardSectionHeader
-        title={dt("Чеклист", "Checklist")}
+        title={t("tasks.checklist.title")}
         count={total > 0 ? `${done}/${total}` : undefined}
       />
       <ul className="space-y-1">
@@ -64,7 +64,7 @@ export function TaskChecklistList(
               checked={item.done}
               disabled={disabled}
               onChange={(e) => onChange(patchItem(items, item.id, { done: e.target.checked }))}
-              aria-label={dt("Сделано", "Done")}
+              aria-label={t("tasks.checklist.done")}
               className="size-4 shrink-0 accent-[var(--primary)]"
             />
             <input
@@ -77,8 +77,8 @@ export function TaskChecklistList(
                   onChange(addItem(items, newId()));
                 }
               }}
-              placeholder={dt("Пункт", "Item")}
-              aria-label={dt("Название пункта", "Item title")}
+              placeholder={t("tasks.checklist.itemPlaceholder")}
+              aria-label={t("tasks.checklist.itemTitle")}
               maxLength={300}
               className={`min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-mute ${
                 item.done ? "text-ink-mute line-through" : "text-ink"
@@ -90,15 +90,15 @@ export function TaskChecklistList(
                 variant="pill"
                 value={item.due_date ?? ""}
                 onChange={(iso) => onChange(patchItem(items, item.id, { due_date: iso || null }))}
-                placeholder={dt("Срок", "Due")}
-                ariaLabel={dt("Срок пункта", "Item due date")}
+                placeholder={t("tasks.checklist.due")}
+                ariaLabel={t("tasks.checklist.itemDue")}
               />
             </span>
             <button
               type="button"
               disabled={disabled}
               onClick={() => onChange(removeItem(items, item.id))}
-              aria-label={dt("Удалить пункт", "Delete item")}
+              aria-label={t("tasks.checklist.delete")}
               className="grid size-[22px] shrink-0 place-items-center rounded-full text-ink-mute transition-colors hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
             >
               <RoyIcon name="x" size={13} strokeWidth={2} />
@@ -114,7 +114,7 @@ export function TaskChecklistList(
         style={{ fontSize: 12.5 }}
       >
         <RoyIcon name="plus" size={13} strokeWidth={2} />
-        {dt("Пункт", "Item")}
+        {t("tasks.checklist.itemPlaceholder")}
       </button>
     </div>
   );
