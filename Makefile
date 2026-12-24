@@ -10,7 +10,7 @@ SB         := C:/projects/swarm-staging
 # Инициализация (демо-дефолт Supabase для приватного staging): см. docs/DEPLOY.md.
 STAGING_PGPW := $(shell cat $(HOME)/.swarm/staging_pgpw 2>/dev/null)
 
-.PHONY: themes-walk help smoke-staging smoke-prod staging-sync-functions staging-migrate staging-psql staging-ps staging-up staging-down deploy-plan deploy migrate-plan migrate who notice notice-off freeze unfreeze freeze-status
+.PHONY: themes-walk help smoke-staging smoke-prod staging-sync-functions staging-migrate staging-psql staging-ps staging-up staging-down deploy-plan deploy migrate-plan migrate who notice notice-off freeze unfreeze freeze-status pages-check
 
 check: ## Единый прогон проверок доски инициатив (формат, линт, типы, тесты, покрытие, мёртвый код, границы)
 	@./scripts/check
@@ -86,6 +86,10 @@ deploy-plan:
 
 deploy:
 	@./scripts/deploy-window.sh go
+
+# Веб на проде собран из текущего main? (Pages может молча не запустить сборку, backlog#1614)
+pages-check:
+	@./scripts/pages-check.sh
 
 # Миграции на свой сервер через шлюз (scripts/migrate-server.sh, docs/DEPLOY.md).
 migrate-plan:
