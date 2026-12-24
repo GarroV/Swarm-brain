@@ -46,6 +46,16 @@ function fmtTs(sec: number): string {
   return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 }
 
+// Подпись нераспознанного фрагмента (#363): дорожка и интервал; конец неизвестен — «с MM:SS».
+function gapLabel(
+  g: { track: "sys" | "mic"; start: number; end: number | null },
+  dt: (ru: string, en: string) => string,
+): string {
+  const who = g.track === "mic" ? dt("микрофон", "microphone") : dt("собеседник", "other side");
+  const range = g.end === null ? dt(`с ${fmtTs(g.start)}`, `from ${fmtTs(g.start)}`) : `${fmtTs(g.start)}–${fmtTs(g.end)}`;
+  return `${who} ${range}`;
+}
+
 // Время суток сегмента = старт записи + смещение сегмента (сек). started_at в UTC →
 // toLocaleTimeString переводит в локальную зону браузера. Фолбэк на MM:SS, если старта нет.
 function fmtClock(startISO: string | null, sec: number, locale: string): string {
@@ -261,6 +271,7 @@ export function MeetingReview({ id, onClose, onChanged }: Props) {
   const segments = meeting.transcript?.segments ?? [];
   const hasTranscript = segments.length > 0;
   const poorRecognition = !published && meeting.transcript?.quality?.flag === "poor";
+  const skippedGaps = !published ? meeting.transcript?.quality?.skipped_gaps ?? [] : [];
   // Пустая строка тезисов = НЕ готово (модель вернула пусто). Раньше `!== null` считал "" готовым → голый «—».
   const notesReady = !!meeting.draft_notes_md;
   const recordingNow = !published && !notesReady && meeting.recording_now === true;
@@ -305,6 +316,13 @@ export function MeetingReview({ id, onClose, onChanged }: Props) {
         {poorRecognition && (
           <p className="mb-2 text-sm" style={{ color: "var(--pri-high)" }}>
             {dt("⚠️ Запись распознана плохо — тезисы могут быть неточными, сверяйтесь со стенограммой.", "⚠️ The recording was transcribed poorly — the summary may be inaccurate, check it against the transcript.")}
+          </p>
+        )}
+        {skippedGaps.length > 0 && (
+          <p className="mb-2 text-sm" style={{ color: "var(--pri-high)" }}>
+            {dt("⚠️ Часть записи не распознана: ", "⚠️ Part of the recording was not transcribed: ")}
+            {skippedGaps.map((g) => gapLabel(g, dt)).join("; ")}
+            {dt(" — в тезисах этих фрагментов нет.", " — the summary does not cover them.")}
           </p>
         )}
         <TezisyReader text={meeting.draft_notes_md ?? ""}

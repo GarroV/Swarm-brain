@@ -7,6 +7,7 @@ import {
   MIN_SEGMENTS_FOR_VERDICT,
   qualityOfTranscript,
   repeatShare,
+  skippedGaps,
 } from "./transcript-quality.ts";
 import { refineWhisperReply } from "./whisper-segments.ts";
 
@@ -89,4 +90,35 @@ Deno.test("qualityOfTranscript берёт уверенность только г
   }]);
   assert(q.flag === "poor");
   assertEquals(q.low_conf_share, 1);
+});
+
+Deno.test("skippedGaps: отравленная часть — фрагмент, огрызок короче минимума Whisper — нет", () => {
+  const gaps = skippedGaps([
+    { track: "sys", offset: 0, done: true },
+    { track: "sys", offset: 600, done: false, skipped: "poison: 4 attempts failed, last error: x" },
+    { track: "sys", offset: 1200, done: true },
+    { track: "mic", offset: 0, done: false, skipped: "too_short: 0.067s < 0.1s (min for Whisper)" },
+    { track: "mic", offset: 900, done: false, skipped: "poison: 4 attempts failed, last error: y" },
+  ]);
+  assertEquals(gaps, [
+    { track: "sys", start: 600, end: 1200 },
+    { track: "mic", start: 900, end: null },
+  ]);
+});
+
+Deno.test("skippedGaps: известный фрагмент короче порога не показываем", () => {
+  assertEquals(
+    skippedGaps([
+      { track: "sys", offset: 0, done: false, skipped: "poison: 4 attempts failed" },
+      { track: "sys", offset: 2, done: true },
+    ]),
+    [],
+  );
+});
+
+Deno.test("qualityOfTranscript кладёт нераспознанные фрагменты в оценку", () => {
+  const q = qualityOfTranscript("m1", [{ text: "привет всем" }], [
+    { track: "sys", offset: 0, done: false, skipped: "poison: 4 attempts failed" },
+  ]);
+  assertEquals(q.skipped_gaps, [{ track: "sys", start: 0, end: null }]);
 });
