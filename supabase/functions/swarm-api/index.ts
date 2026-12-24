@@ -86,7 +86,7 @@ import {
   updateProject,
 } from "../_shared/tasks/projects.ts";
 import { parseProjectFields } from "./project-fields.ts";
-import { parseLinks } from "../_shared/tasks/links.ts";
+import { parseListFields } from "../_shared/tasks/list-fields.ts";
 import { COUNTRY_NAMES, detectQueryCountry } from "../_shared/countries.ts";
 import {
   applyGeneralSentinel,
@@ -1253,16 +1253,16 @@ async function routeRequest(req: Request): Promise<Response> {
       }
       // Ссылки рисуются как <a href>, поэтому схема проверяется явным списком: `javascript:`
       // — это выполнение чужого кода, а не адрес. Отказ с номером негодной ссылки.
-      let links;
+      let lists;
       try {
-        links = parseLinks(body.links);
+        lists = parseListFields(body);
       } catch (e) {
         return apiErr(400, e instanceof Error ? e.message : String(e), origin);
       }
 
       const input: TaskInput = {
         title: body.title as string,
-        links,
+        ...lists,
         description: (body.description as string | null) ?? null,
         ...countriesFields(body),
         task_role: (body.task_role as string | null) ?? null,
@@ -1345,16 +1345,10 @@ async function routeRequest(req: Request): Promise<Response> {
       if (body.description !== undefined) {
         fields.description = body.description as string | null;
       }
-      if ("links" in body) {
-        try {
-          fields.links = parseLinks(body.links);
-        } catch (e) {
-          return apiErr(
-            400,
-            e instanceof Error ? e.message : String(e),
-            origin,
-          );
-        }
+      try {
+        Object.assign(fields, parseListFields(body));
+      } catch (e) {
+        return apiErr(400, e instanceof Error ? e.message : String(e), origin);
       }
       Object.assign(fields, countriesFields(body));
       if (body.task_role !== undefined) fields.task_role = body.task_role as string | null;

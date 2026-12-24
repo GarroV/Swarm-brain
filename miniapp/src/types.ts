@@ -70,6 +70,16 @@ export type Task = {
    * описании, — чтобы их можно было открыть, не открывая карточку. Списочный GET их не отдаёт.
    */
   links?: TaskLink[];
+  /** Чеклист (как и `links`, только в карточке, списочный GET его не отдаёт). */
+  checklist?: ChecklistItem[];
+};
+
+/** Пункт чеклиста задачи. Схема и проверки — `_shared/tasks/checklist.ts`. */
+export type ChecklistItem = {
+  id: string;
+  title: string;
+  done: boolean;
+  due_date: string | null;
 };
 
 /** Ссылка задачи. Схема и проверки — `_shared/tasks/links.ts` (только http/https). */

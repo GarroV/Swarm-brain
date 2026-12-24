@@ -1,4 +1,4 @@
-import type { TaskLink } from "@/types";
+import type { ChecklistItem, TaskLink } from "@/types";
 import type { TaskFile, TaskFileLimits } from "../taskFiles";
 
 export type CreateTaskInput = {
@@ -46,6 +46,8 @@ export type CreateTaskInput = {
    * задачи, иначе пустой список затрёт реальные ссылки.
    */
   links?: TaskLink[];
+  /** Чеклист задачи; те же правила, что у `links`: слать только с догруженной по id задачей. */
+  checklist?: ChecklistItem[];
 };
 
 export type UpdateTaskInput = Partial<CreateTaskInput> & {

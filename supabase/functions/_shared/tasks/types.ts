@@ -100,6 +100,8 @@ export type TaskInput = {
   hidden_from_hub?: boolean;
   /** Ссылки на материалы: массив {title, url}. Разбор и проверка схемы — `links.ts`. */
   links?: { title: string | null; url: string }[];
+  /** Чеклист: пункты {id, title, done, due_date}. Разбор и проверка схемы — `checklist.ts`. */
+  checklist?: { id: string; title: string; done: boolean; due_date: string | null }[];
 };
 
 // ── Спринты ───────────────────────────────────────────────────────────────────
