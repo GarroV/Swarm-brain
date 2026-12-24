@@ -1,6 +1,8 @@
 import { LEGACY_HOST, PRIMARY_HOST } from "../src/lib/prodHosts";
 
-// Cloudflare Pages: перехватчик ВСЕХ запросов (в проекте нет _routes.json — функции видят и статику).
+// Cloudflare Pages: перехватчик запросов страниц и API. Статика (`/_next/*`, иконки, `sw.js`, `/market/*`)
+// исключена в `public/_routes.json`: иначе каждый файл сайта считался запросом Functions и ел дневной
+// лимит Workers аккаунта (issue GarroV/backlog#2415). Новый статический каталог в `public/` — добавить туда же.
 // Переезд на swarm-team.app (issue #753): прежний адрес отвечает 301 на тот же путь нового.
 // Выключатель — переменная LEGACY_REDIRECT=on в дашборде Pages: включается в один заход со сменой
 // домена у бота (BotFather /setdomain), без пересборки.
