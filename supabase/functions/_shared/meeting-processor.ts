@@ -19,7 +19,8 @@ import { verifiedTranscriptOrigin } from "./meeting-transcript-origin-db.ts";
 
 import { withUsageLabel } from "./model-usage.ts";
 import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { type ConfidenceCount, poorRecognitionNote, qualityOfTranscript, type TranscriptQuality } from "./transcript-quality.ts";
+import { type ConfidenceCount, qualityOfTranscript, type TranscriptQuality } from "./transcript-quality.ts";
+import { poorRecognitionNote } from "./transcript-quality.ts";
 import { refineWhisperReply, type WhisperReply } from "./whisper-segments.ts";
 import { langCode, type LangVotePart, partsNeedingRetranscribe, resolveMeetingLang } from "./meeting-lang.ts";
 import { buildTezisyUserMessage, TEZISY_PROMPT } from "./tezisy-prompt.ts";
