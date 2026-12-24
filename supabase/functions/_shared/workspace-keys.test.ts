@@ -388,11 +388,11 @@ Deno.test("кэш ключа пространства живёт не дольш
 // ── Ротация ключа шифрования (backlog#1524) ───────────────────────────────────────────────
 const ENC_KEY_V2 = btoa(String.fromCharCode(...new Uint8Array(32).fill(21)));
 
-Deno.test("ротация: без ACTIVE всё как раньше — версия 1, колонка key_version в запись не пишется", () =>
+Deno.test("ротация: без ACTIVE всё как раньше — версия 1, номер версии записывается явно", () =>
   withEnv({ ...BASE, WORKSPACE_SECRETS_KEY_ACTIVE: undefined }, async () => {
     const db = makeFakeDb({ workspaces: [{ id: "cee" }] });
     await setOpenAIKey(db.client, "cee", WS_KEY, ACTOR, okFetch);
-    assertEquals("key_version" in db.tables.workspace_secrets[0], false);
+    assertEquals(db.tables.workspace_secrets[0].key_version, 1);
     assertEquals(await getOpenAIKey(db.client, "cee"), WS_KEY);
   }));
 
@@ -436,4 +436,45 @@ Deno.test("ротация: негодный ACTIVE — хранилище нед
   withEnv({ ...BASE, WORKSPACE_SECRETS_KEY_ACTIVE: "abc" }, () => {
     assertEquals(secretsKeyConfigured(), false);
     return Promise.resolve();
+  }));
+
+Deno.test("ротация: замена ключа на строке версии 2 при active=1 записывает версию 1 и читается", () =>
+  withEnv({ ...BASE, WORKSPACE_SECRETS_KEY_V2: ENC_KEY_V2, WORKSPACE_SECRETS_KEY_ACTIVE: "2" }, async () => {
+    const db = makeFakeDb({ workspaces: [{ id: "cee" }] });
+    await setOpenAIKey(db.client, "cee", WS_KEY, ACTOR, okFetch);
+    assertEquals(db.tables.workspace_secrets[0].key_version, 2);
+    Deno.env.set("WORKSPACE_SECRETS_KEY_ACTIVE", "1");
+    const NEW_KEY = "sk-workspace-2222222222222222";
+    await setOpenAIKey(db.client, "cee", NEW_KEY, ACTOR, okFetch);
+    assertEquals(db.tables.workspace_secrets[0].key_version, 1);
+    resetKeyCache();
+    assertEquals(await getOpenAIKey(db.client, "cee"), NEW_KEY);
+  }));
+
+Deno.test("ротация: перешифровка не затирает строку, изменившуюся после чтения", () =>
+  withEnv({ ...BASE, WORKSPACE_SECRETS_KEY_ACTIVE: undefined, WORKSPACE_SECRETS_KEY_V2: undefined }, async () => {
+    const db = makeFakeDb({ workspaces: [{ id: "cee" }] });
+    await setOpenAIKey(db.client, "cee", WS_KEY, ACTOR, okFetch);
+    Deno.env.set("WORKSPACE_SECRETS_KEY_V2", ENC_KEY_V2);
+    Deno.env.set("WORKSPACE_SECRETS_KEY_ACTIVE", "2");
+    resetKeyCache();
+    // Между чтением и записью строку заменили (другой экземпляр): подменяем шифротекст в update-условии.
+    const row = db.tables.workspace_secrets[0];
+    row.key_version = 1; // как default колонки в настоящей базе
+    const realFrom = db.client.from.bind(db.client);
+    // deno-lint-ignore no-explicit-any
+    (db.client as any).from = (t: string) => {
+      const q = realFrom(t);
+      const origUpdate = q.update.bind(q);
+      // deno-lint-ignore no-explicit-any
+      (q as any).update = (v: any) => {
+        row.ciphertext = "ДРУГОЙ";
+        return origUpdate(v);
+      };
+      return q;
+    };
+    await getOpenAIKey(db.client, "cee");
+    const after = db.tables.workspace_secrets[0];
+    assertEquals(after.ciphertext, "ДРУГОЙ");
+    assertEquals(after.key_version, 1);
   }));

@@ -78,7 +78,7 @@ const isMissingTable = (code: string | undefined) => code === "42P01" || code ==
 type SecretRow = { ciphertext: string; iv: string; key_version?: number | null };
 
 /** Колонки строки: до миграции 20261224130000 колонки `key_version` нет (Postgres 42703). */
-const isMissingColumn = (code: string | undefined) => code === "42703";
+const isMissingColumn = (code: string | undefined) => code === "42703" || code === "PGRST204";
 
 async function loadOwnKey(supabase: SupabaseClient, groupId: string): Promise<string | null> {
   let { data, error } = await supabase
@@ -126,7 +126,8 @@ async function resealIfStale(supabase: SupabaseClient, groupId: string, row: Sec
     const sealed = await sealSecretVersioned(key, aadOf(groupId));
     const { error } = await supabase.from("workspace_secrets")
       .update({ ciphertext: sealed.ciphertext, iv: sealed.iv, key_version: sealed.key_version })
-      .eq("group_id", groupId).eq("kind", KIND).eq("key_version", from);
+      .eq("group_id", groupId).eq("kind", KIND).eq("key_version", from)
+      .eq("ciphertext", row.ciphertext).eq("iv", row.iv);
     if (error) console.error(`workspace-keys: не перешифровать ключ пространства (${error.code ?? "db"})`);
   } catch (e) {
     console.error(`workspace-keys: не перешифровать ключ пространства: ${e instanceof Error ? e.message : "ошибка"}`);
@@ -349,19 +350,25 @@ export async function setOpenAIKey(
   }
   await verifyWithOpenAI(key, fetchImpl);
   const sealed = await sealSecretVersioned(key, aadOf(groupId));
-  const { error } = await supabase.from("workspace_secrets").upsert({
+  const record = {
     group_id: groupId,
     kind: KIND,
     ciphertext: sealed.ciphertext,
     iv: sealed.iv,
-    // Версию пишем только когда она не 1: до миграции колонки нет, а на версии 1 хватает default.
-    ...(sealed.key_version === 1 ? {} : { key_version: sealed.key_version }),
     last4: key.slice(-4),
     set_by: actorTid,
     set_at: new Date().toISOString(),
     last_error: null,
     last_error_at: null,
-  }, { onConflict: "group_id,kind" });
+  };
+  // Версию ключа пишем всегда, и для 1 тоже: замена ключа на строке старой версии не должна
+  // оставить в ней прежний номер. Без колонки (код раньше миграции) повторяем без неё — только
+  // если база прямо ответила, что колонки нет.
+  let { error } = await supabase.from("workspace_secrets")
+    .upsert({ ...record, key_version: sealed.key_version }, { onConflict: "group_id,kind" });
+  if (error && isMissingColumn(error.code)) {
+    ({ error } = await supabase.from("workspace_secrets").upsert(record, { onConflict: "group_id,kind" }));
+  }
   resetKeyCache(groupId);
   if (error) throw new Error(`workspace-keys: не сохранить ключ (${error.code ?? "db"})`);
   return await keyStatus(supabase, groupId);
