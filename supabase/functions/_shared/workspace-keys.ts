@@ -75,7 +75,7 @@ const aadOf = (groupId: string) => `${groupId}:${KIND}`;
 /** Таблицы нет: миграция ещё не накатана (Postgres 42P01 / PostgREST PGRST205). */
 const isMissingTable = (code: string | undefined) => code === "42P01" || code === "PGRST205";
 
-type SecretRow = { ciphertext: string; iv: string; key_version?: number | null };
+type SecretRow = { ciphertext: string; iv: string; key_version?: number | null; revision?: string | null };
 
 /** Колонки строки: до миграции 20261224130000 колонки `key_version` нет (Postgres 42703). */
 const isMissingColumn = (code: string | undefined) => code === "42703" || code === "PGRST204";
@@ -83,7 +83,7 @@ const isMissingColumn = (code: string | undefined) => code === "42703" || code =
 async function loadOwnKey(supabase: SupabaseClient, groupId: string): Promise<string | null> {
   let { data, error } = await supabase
     .from("workspace_secrets")
-    .select("ciphertext, iv, key_version")
+    .select("ciphertext, iv, key_version, revision")
     .eq("group_id", groupId)
     .eq("kind", KIND)
     .maybeSingle();
@@ -110,11 +110,13 @@ async function loadOwnKey(supabase: SupabaseClient, groupId: string): Promise<st
 
 /**
  * Ротация ключа шифрования (#1524): строка зашифрована не активной версией — перешифровываем при
- * обращении. Запись условная (`key_version` прежний): если соседний экземпляр уже перешифровал или
+ * обращении. Запись условная (`key_version` и `revision` прежние): если соседний экземпляр уже перешифровал или
  * человек успел сменить ключ, мы ничего не затираем. Сбой не роняет чтение: ключ уже расшифрован.
  */
 async function resealIfStale(supabase: SupabaseClient, groupId: string, row: SecretRow, key: string): Promise<void> {
   const from = row.key_version ?? 1;
+  // Ревизия — несекретный маркер строки (меняется на каждой записи); без неё условную замену не сделать.
+  if (!row.revision) return;
   let active: number;
   try {
     active = activeKeyVersion();
@@ -125,9 +127,13 @@ async function resealIfStale(supabase: SupabaseClient, groupId: string, row: Sec
   try {
     const sealed = await sealSecretVersioned(key, aadOf(groupId));
     const { error } = await supabase.from("workspace_secrets")
-      .update({ ciphertext: sealed.ciphertext, iv: sealed.iv, key_version: sealed.key_version })
-      .eq("group_id", groupId).eq("kind", KIND).eq("key_version", from)
-      .eq("ciphertext", row.ciphertext).eq("iv", row.iv);
+      .update({
+        ciphertext: sealed.ciphertext,
+        iv: sealed.iv,
+        key_version: sealed.key_version,
+        revision: crypto.randomUUID(),
+      })
+      .eq("group_id", groupId).eq("kind", KIND).eq("key_version", from).eq("revision", row.revision);
     if (error) console.error(`workspace-keys: не перешифровать ключ пространства (${error.code ?? "db"})`);
   } catch (e) {
     console.error(`workspace-keys: не перешифровать ключ пространства: ${e instanceof Error ? e.message : "ошибка"}`);
@@ -362,11 +368,14 @@ export async function setOpenAIKey(
     last_error_at: null,
   };
   // Версию ключа пишем всегда, и для 1 тоже: замена ключа на строке старой версии не должна
-  // оставить в ней прежний номер. Без колонки (код раньше миграции) повторяем без неё — только
-  // если база прямо ответила, что колонки нет.
+  // оставить в ней прежний номер. Без колонок (код раньше миграции) повторяем без них — только
+  // если база прямо ответила, что колонки нет, и только для версии 1.
   let { error } = await supabase.from("workspace_secrets")
-    .upsert({ ...record, key_version: sealed.key_version }, { onConflict: "group_id,kind" });
-  if (error && isMissingColumn(error.code)) {
+    .upsert({ ...record, key_version: sealed.key_version, revision: crypto.randomUUID() }, {
+      onConflict: "group_id,kind",
+    });
+  // Повтор без новых колонок — только на версии 1: запись версии > 1 без номера версии потеряла бы смысл.
+  if (error && isMissingColumn(error.code) && sealed.key_version === 1) {
     ({ error } = await supabase.from("workspace_secrets").upsert(record, { onConflict: "group_id,kind" }));
   }
   resetKeyCache(groupId);

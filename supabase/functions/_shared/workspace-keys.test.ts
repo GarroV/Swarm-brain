@@ -401,6 +401,7 @@ Deno.test("ротация: после смены активной версии �
     const db = makeFakeDb({ workspaces: [{ id: "cee" }] });
     await setOpenAIKey(db.client, "cee", WS_KEY, ACTOR, okFetch);
     db.tables.workspace_secrets[0].key_version = 1; // как default колонки в настоящей базе
+    db.tables.workspace_secrets[0].revision ??= "r0";
     const before = db.tables.workspace_secrets[0].ciphertext;
     Deno.env.set("WORKSPACE_SECRETS_KEY_V2", ENC_KEY_V2);
     Deno.env.set("WORKSPACE_SECRETS_KEY_ACTIVE", "2");
@@ -461,6 +462,7 @@ Deno.test("ротация: перешифровка не затирает стр
     // Между чтением и записью строку заменили (другой экземпляр): подменяем шифротекст в update-условии.
     const row = db.tables.workspace_secrets[0];
     row.key_version = 1; // как default колонки в настоящей базе
+    row.revision ??= "r0";
     const realFrom = db.client.from.bind(db.client);
     // deno-lint-ignore no-explicit-any
     (db.client as any).from = (t: string) => {
@@ -469,6 +471,7 @@ Deno.test("ротация: перешифровка не затирает стр
       // deno-lint-ignore no-explicit-any
       (q as any).update = (v: any) => {
         row.ciphertext = "ДРУГОЙ";
+        row.revision = "r-other"; // соседний экземпляр записал строку после нашего чтения
         return origUpdate(v);
       };
       return q;
@@ -477,4 +480,38 @@ Deno.test("ротация: перешифровка не затирает стр
     const after = db.tables.workspace_secrets[0];
     assertEquals(after.ciphertext, "ДРУГОЙ");
     assertEquals(after.key_version, 1);
+  }));
+
+Deno.test("ротация: без колонок миграции запись версии 1 повторяется без них, версии 2 — ошибка и ничего не записано", () =>
+  withEnv({ ...BASE, WORKSPACE_SECRETS_KEY_V2: ENC_KEY_V2, WORKSPACE_SECRETS_KEY_ACTIVE: undefined }, async () => {
+    const db = makeFakeDb({ workspaces: [{ id: "cee" }] });
+    const realFrom = db.client.from.bind(db.client);
+    // deno-lint-ignore no-explicit-any
+    (db.client as any).from = (t: string) => {
+      const q = realFrom(t);
+      const origUpsert = q.upsert.bind(q);
+      // deno-lint-ignore no-explicit-any
+      (q as any).upsert = (v: any, o: any) =>
+        "key_version" in v ? Promise.resolve({ data: null, error: { code: "42703" } }) : origUpsert(v, o);
+      return q;
+    };
+    await setOpenAIKey(db.client, "cee", WS_KEY, ACTOR, okFetch);
+    assertEquals(db.tables.workspace_secrets.length, 1, "версия 1 без колонок записана");
+    Deno.env.set("WORKSPACE_SECRETS_KEY_ACTIVE", "2");
+    await clearOpenAIKey(db.client, "cee");
+    await assertRejects(() => setOpenAIKey(db.client, "cee", WS_KEY, ACTOR, okFetch), Error, "не сохранить");
+    assertEquals(db.tables.workspace_secrets.length, 0, "версия 2 без колонки не записана");
+  }));
+
+Deno.test("ротация: строка без ревизии (база до миграции) читается, но не перешифровывается", () =>
+  withEnv({ ...BASE, WORKSPACE_SECRETS_KEY_ACTIVE: undefined, WORKSPACE_SECRETS_KEY_V2: undefined }, async () => {
+    const db = makeFakeDb({ workspaces: [{ id: "cee" }] });
+    await setOpenAIKey(db.client, "cee", WS_KEY, ACTOR, okFetch);
+    const before = db.tables.workspace_secrets[0].ciphertext;
+    delete db.tables.workspace_secrets[0].revision;
+    Deno.env.set("WORKSPACE_SECRETS_KEY_V2", ENC_KEY_V2);
+    Deno.env.set("WORKSPACE_SECRETS_KEY_ACTIVE", "2");
+    resetKeyCache();
+    assertEquals(await getOpenAIKey(db.client, "cee"), WS_KEY);
+    assertEquals(db.tables.workspace_secrets[0].ciphertext, before);
   }));
