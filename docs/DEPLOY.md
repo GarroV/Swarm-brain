@@ -60,7 +60,7 @@ Contabo, self-hosted Supabase в `/srv/swarm/supabase` (issue #915; перест
 **Что ещё не переделано** (список — в issue #919): кнопки секретов
 (`bot-webhook-secret.yml`, `scriba-agent-token.yml`, `files-signing-key.yml`,
 `decimus-secrets.yml`), `storage-migrate.yml`, а также `bot-webhook-secret.sh`,
-`smoke.sh` по-прежнему адресованы облачному проекту. Ниже в этом файле всё, что говорит про
+`smoke.sh` по-прежнему адресованы облачному проекту. Кнопки `scriba-agent-token.yml`, `decimus-secrets.yml` и `storage-migrate.yml` сейчас **падают сразу первым шагом** с пояснением (а не пишут в мёртвый проект), пока их не переведут на шлюз раскатки или не удалят — решает владелец (GarroV/backlog#1516, #1518, #1520). Ниже в этом файле всё, что говорит про
 `supabase functions deploy`, `db push`, `SUPABASE_ACCESS_TOKEN` и Management API, — история до
 13.10.2026, если не оговорено иначе.
 
