@@ -13,7 +13,7 @@ import {
   setOpenAIKey,
   WorkspaceKeyError,
 } from "./workspace-keys.ts";
-import { sealSecret } from "./secret-box.ts";
+import { sealSecret, secretsKeyConfigured } from "./secret-box.ts";
 
 const ENC_KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(9)));
 const SERVER_KEY = "sk-server-000000000000000000";
@@ -383,4 +383,57 @@ Deno.test("кэш ключа пространства живёт не дольш
     } finally {
       Date.now = realNow;
     }
+  }));
+
+// ── Ротация ключа шифрования (backlog#1524) ───────────────────────────────────────────────
+const ENC_KEY_V2 = btoa(String.fromCharCode(...new Uint8Array(32).fill(21)));
+
+Deno.test("ротация: без ACTIVE всё как раньше — версия 1, колонка key_version в запись не пишется", () =>
+  withEnv({ ...BASE, WORKSPACE_SECRETS_KEY_ACTIVE: undefined }, async () => {
+    const db = makeFakeDb({ workspaces: [{ id: "cee" }] });
+    await setOpenAIKey(db.client, "cee", WS_KEY, ACTOR, okFetch);
+    assertEquals("key_version" in db.tables.workspace_secrets[0], false);
+    assertEquals(await getOpenAIKey(db.client, "cee"), WS_KEY);
+  }));
+
+Deno.test("ротация: после смены активной версии старая строка читается и перешифровывается при обращении", () =>
+  withEnv({ ...BASE, WORKSPACE_SECRETS_KEY_ACTIVE: undefined, WORKSPACE_SECRETS_KEY_V2: undefined }, async () => {
+    const db = makeFakeDb({ workspaces: [{ id: "cee" }] });
+    await setOpenAIKey(db.client, "cee", WS_KEY, ACTOR, okFetch);
+    db.tables.workspace_secrets[0].key_version = 1; // как default колонки в настоящей базе
+    const before = db.tables.workspace_secrets[0].ciphertext;
+    Deno.env.set("WORKSPACE_SECRETS_KEY_V2", ENC_KEY_V2);
+    Deno.env.set("WORKSPACE_SECRETS_KEY_ACTIVE", "2");
+    resetKeyCache();
+    assertEquals(await getOpenAIKey(db.client, "cee"), WS_KEY);
+    const row = db.tables.workspace_secrets[0];
+    assertEquals(row.key_version, 2);
+    assert(row.ciphertext !== before, "шифротекст должен смениться");
+    // Старый ключ больше не нужен: строка читается одной версией 2.
+    Deno.env.delete("WORKSPACE_SECRETS_KEY");
+    resetKeyCache();
+    assertEquals(await getOpenAIKey(db.client, "cee"), WS_KEY);
+  }));
+
+Deno.test("ротация: новая запись при активной версии 2 пишет key_version=2", () =>
+  withEnv({ ...BASE, WORKSPACE_SECRETS_KEY_V2: ENC_KEY_V2, WORKSPACE_SECRETS_KEY_ACTIVE: "2" }, async () => {
+    const db = makeFakeDb({ workspaces: [{ id: "cee" }] });
+    await setOpenAIKey(db.client, "cee", WS_KEY, ACTOR, okFetch);
+    assertEquals(db.tables.workspace_secrets[0].key_version, 2);
+    assertEquals(await getOpenAIKey(db.client, "cee"), WS_KEY);
+  }));
+
+Deno.test("ротация: нет ключа нужной версии — ошибка, а не молчаливый ключ сервера", () =>
+  withEnv({ ...BASE, WORKSPACE_SECRETS_KEY_ACTIVE: undefined, WORKSPACE_SECRETS_KEY_V2: undefined }, async () => {
+    const db = makeFakeDb({ workspaces: [{ id: "cee" }] });
+    await setOpenAIKey(db.client, "cee", WS_KEY, ACTOR, okFetch);
+    db.tables.workspace_secrets[0].key_version = 2;
+    resetKeyCache();
+    await assertRejects(() => getOpenAIKey(db.client, "cee"), Error, "WORKSPACE_SECRETS_KEY_V2");
+  }));
+
+Deno.test("ротация: негодный ACTIVE — хранилище недоступно, а не тихая версия 1", () =>
+  withEnv({ ...BASE, WORKSPACE_SECRETS_KEY_ACTIVE: "abc" }, () => {
+    assertEquals(secretsKeyConfigured(), false);
+    return Promise.resolve();
   }));
