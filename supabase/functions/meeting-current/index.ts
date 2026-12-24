@@ -18,7 +18,6 @@ import { accessToken, listEvents } from "../_shared/google-calendar.ts";
 // «Эту встречу уже пишут» (issue #821) — то же правило живой записи, что у арбитра записей.
 import { loadBotTouched, loadRecordingSignals } from "../_shared/bot-recording.ts";
 import { meetingOpenUrl } from "../_shared/meeting-open-url.ts";
-import { isAutoStartWrite, loadAutoStart, parseAutoStartBody, saveAutoStart } from "./auto-start.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -47,7 +46,7 @@ function meetingOf(ev: GEvent, link: ConferenceCall | ConferenceInfo) {
 }
 
 // «Встречи нет» и почему. Оба поля: `meetings` — новый рекордер (D027), `meeting` — раскатанный.
-// `extra` — `recorded_now` и `auto_start` для рекордера человека (issue #821, #219).
+// `extra` — `recorded_now` для рекордера человека (issue #821).
 function none(reason: string, extra: Record<string, unknown> = {}): Response {
   return json({ meetings: [], meeting: null, reason, ...extra });
 }
@@ -79,17 +78,6 @@ Deno.serve(async (req: Request) => {
     throw e;
   }
 
-  // Запись флага из меню рекордера (#219): тот же агентский токен, что у GET. Бот настройку
-  // человека не меняет. Единственный источник — сервер, локальной копии у рекордера нет.
-  if (isAutoStartWrite(req.method, new URL(req.url).pathname)) {
-    if (identity.kind === "bot") return json({ error: "Forbidden" }, 403);
-    const parsed = parseAutoStartBody(await req.json().catch(() => null));
-    if (!parsed.ok) return json({ error: parsed.error }, 400);
-    const failure = await saveAutoStart(supabase, identity.telegramId, parsed.value);
-    if (failure) return json({ error: failure }, 500);
-    return json({ auto_start: parsed.value });
-  }
-
   // Бот видит только событие своего пропуска (T165): пропуск задания — это событие и ничего
   // больше из календаря человека, пропуск приглашения — календаря не открывает вовсе.
   const grant = identity.kind === "bot" ? identity.grant ?? null : null;
@@ -103,8 +91,6 @@ Deno.serve(async (req: Request) => {
   // в том числе без календаря: бота на звонок могли позвать руками.
   const { data: who } = await supabase.from("allowed_users").select("email")
     .eq("telegram_id", identity.telegramId).maybeSingle();
-  // `auto_start` (#219) — настройка человека «рекордер сам начинает запись по календарю»; тоже в
-  // каждом ответе человеку, в том числе без календаря. Ошибка чтения флага эндпоинт не валит.
   const whoEmail = (who as { email?: string | null } | null)?.email ?? null;
   const nowIso = new Date().toISOString();
   // Боту эти списки не отдаются: его пропуск открывает одно событие, а не встречи человека.
@@ -113,7 +99,6 @@ Deno.serve(async (req: Request) => {
     // Встречи, на которые бот приходил/приходит, пишет он или нет (#1278): рекордеру — чтобы не
     // привязывать звонок человека к встрече, где бот стоит у двери.
     bot_touched: await loadBotTouched(supabase, identity.telegramId, whoEmail, nowIso),
-    auto_start: await loadAutoStart(supabase, identity.telegramId),
   };
 
   const { data } = await supabase.from("user_integrations")
