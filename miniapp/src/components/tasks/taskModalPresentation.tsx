@@ -177,6 +177,13 @@ export function TaskModalProperties({ NONE, isEdit, task, status, setStatus, due
                       {projectOptions.tops.map((o) => (
                         <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>
                       ))}
+                      {/* Пустой список не должен выглядеть поломкой (GarroV/backlog#1094): в выбор идут
+                          только свои проекты, и у кого их нет, кроме «Без проекта» нет ничего. */}
+                      {projectOptions.tops.length === 0 && (
+                        <SelectItem value="__no_projects__" disabled>
+                          {dt("У вас пока нет проектов — создайте проект на доске", "You have no projects yet — create one on the board")}
+                        </SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
                   {topProjectId && (subsOfTop.length > 0 || subProjectId) && (
