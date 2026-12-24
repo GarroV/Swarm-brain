@@ -5,19 +5,8 @@ Deno.test("PATCH /me: пустой набор — полей нет", () => {
   assertEquals(parseMePatch({}), { fields: {} });
 });
 
-Deno.test("PATCH /me: recorder_auto_start принимает boolean, в том числе false (#219)", () => {
-  assertEquals(parseMePatch({ recorder_auto_start: true }), { fields: { recorder_auto_start: true } });
-  assertEquals(parseMePatch({ recorder_auto_start: false }), { fields: { recorder_auto_start: false } });
-});
-
-Deno.test("PATCH /me: recorder_auto_start не boolean — отказ (строка, число, null не включают запись молча)", () => {
-  for (const v of ["false", "true", 0, 1, null, [], {}]) {
-    assertEquals(
-      parseMePatch({ recorder_auto_start: v }),
-      { error: "recorder_auto_start must be boolean" },
-      `должно отклоняться: ${JSON.stringify(v)}`,
-    );
-  }
+Deno.test("PATCH /me: recorder_auto_start больше не принимается — поле игнорируется (backlog#1598)", () => {
+  assertEquals(parseMePatch({ recorder_auto_start: false }), { fields: {} });
 });
 
 Deno.test("PATCH /me: прежние поля не изменились — role, markets, ui_backdrop", () => {

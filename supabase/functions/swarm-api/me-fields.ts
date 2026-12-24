@@ -48,12 +48,6 @@ export function parseMePatch(body: Record<string, unknown>): MePatch {
     if (sc !== null && !UI_SCHEMES.includes(sc as string)) return { error: "Unknown ui_scheme" };
     fields.ui_scheme = sc;
   }
-  // Авто-старт записи рекордером по календарю (#219). Только boolean: строка «false» или 0
-  // молча включили бы запись встреч, поэтому всё иное — 400.
-  if ("recorder_auto_start" in body) {
-    if (typeof body.recorder_auto_start !== "boolean") return { error: "recorder_auto_start must be boolean" };
-    fields.recorder_auto_start = body.recorder_auto_start;
-  }
   return { fields };
 }
 

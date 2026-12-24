@@ -620,7 +620,7 @@ async function routeRequest(req: Request): Promise<Response> {
   if (req.method === "GET" && routePath === "/me") {
     const [{ data: profile }, { data: allowedUser }] = await Promise.all([
       supabase.from("user_profiles").select(
-        "first_name, last_name, role, markets, ui_backdrop, ui_scheme, recorder_auto_start",
+        "first_name, last_name, role, markets, ui_backdrop, ui_scheme",
       ).eq("telegram_id", telegram_id).maybeSingle(),
       supabase.from("allowed_users").select("username, email, telegram_chat_id").eq(
         "telegram_id",
@@ -633,7 +633,6 @@ async function routeRequest(req: Request): Promise<Response> {
       role?: string;
       markets?: string[];
       ui_backdrop?: string | null;
-      recorder_auto_start?: boolean | null;
     } | null;
     const au = allowedUser as
       | { username?: string | null; email?: string | null; telegram_chat_id?: number | null }
@@ -654,8 +653,6 @@ async function routeRequest(req: Request): Promise<Response> {
         role: p?.role ?? null,
         markets: p?.markets ?? [],
         ...meUiPrefs(p),
-        // Рекордер сам начинает запись по календарю (#219); по умолчанию включено (решение 18.09.2026).
-        recorder_auto_start: p?.recorder_auto_start !== false,
         is_admin: isAdmin,
         is_demo: isDemo,
         // Telegram привязан: номер и есть Telegram (> 0) или привязан из веба (#92).
