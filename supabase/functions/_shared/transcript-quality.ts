@@ -117,7 +117,9 @@ export function qualityOfTranscript(
   parts: ReadonlyArray<{ done: boolean; conf?: ConfidenceCount } & Partial<GapPart>>,
 ): TranscriptQuality {
   const q = assessTranscript(segments.map((s) => s.text), parts.flatMap((p) => (p.done && p.conf ? [p.conf] : [])));
-  const gaps = skippedGaps(parts.filter((p): p is typeof p & GapPart => p.track !== undefined && p.offset !== undefined));
+  const gaps = skippedGaps(
+    parts.filter((p): p is typeof p & GapPart => p.track !== undefined && p.offset !== undefined),
+  );
   if (gaps.length > 0) {
     q.skipped_gaps = gaps;
     console.warn(`meeting-processor: ${meetingId} — не распознано фрагментов: ${gaps.length}`);
