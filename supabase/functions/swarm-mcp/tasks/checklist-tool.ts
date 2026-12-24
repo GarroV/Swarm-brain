@@ -40,7 +40,9 @@ export function checklistFromArgs(raw: unknown): { ok: true; items: ChecklistIte
 /** « | чеклист: 3 из 5» для строки задачи; пусто, если пунктов нет. Пункты без названия не считаются. */
 export function checklistLine(items: unknown): string {
   if (!Array.isArray(items) || items.length === 0) return "";
-  const real = (items as Array<{ title?: unknown; done?: unknown }>).filter((i) => typeof i.title === "string" && i.title.trim());
+  const real = (items as Array<{ title?: unknown; done?: unknown }>).filter((i) =>
+    typeof i.title === "string" && i.title.trim()
+  );
   if (real.length === 0) return "";
   return ` | чеклист: ${real.filter((i) => i.done === true).length} из ${real.length}`;
 }
