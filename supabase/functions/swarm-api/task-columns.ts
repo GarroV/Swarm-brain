@@ -53,6 +53,8 @@ export const TASK_LIST_COLUMNS = [
   "recur_interval",
   "recur_weekdays",
   "recur_setpos",
+  // чеклист (#1420): строке задачи нужен счётчик «3/5»; пустой — 2 байта
+  "checklist",
   // нужен серверу для вычисляемого created_by_name, клиент читает уже имя
   "created_by_telegram_id",
 ].join(",");

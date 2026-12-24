@@ -1,7 +1,8 @@
 "use client";
 import { isFullTask, loadTaskDetail, TaskHydrationError } from "@/lib/taskHydration";
 import { useState, useEffect, useMemo, useRef } from "react";
-import type { Task, TaskLink, Person, Project } from "@/types";
+import type { ChecklistItem, Task, TaskLink, Person, Project } from "@/types";
+import { ChecklistToggle, TaskChecklistList } from "@/components/tasks/TaskChecklistField";
 import { TaskModalProperties, TaskHydrationNotice, TaskDescription, TaskOrigin, fieldCls, labelCls } from "@/components/tasks/taskModalPresentation";
 import { useCardSections } from "@/components/tasks/useCardSections";
 import { displayName } from "@/lib/utils";
@@ -160,6 +161,7 @@ export function TaskModal({ task: taskOpened, open, onClose, onSaved, prefill, m
   const [status, setStatus] = useState("open");
   const [description, setDescription] = useState("");
   const [links, setLinks] = useState<TaskLink[]>([]);
+  const [checklist, setChecklist] = useState<ChecklistItem[]>([]);
   // Пока в описании есть сохранённый текст — показываем его как read-only с кликабельными
   // ссылками (linkify); textarea появляется по клику. Пустое описание — сразу editable.
   const [descEditing, setDescEditing] = useState(true);
@@ -270,12 +272,14 @@ export function TaskModal({ task: taskOpened, open, onClose, onSaved, prefill, m
     // Ссылок нет в списочной проекции: у недогруженной задачи здесь undefined, и пустой
     // список НЕ отправляется (isPartial глушит автосейв целиком — см. ниже).
     const initialLinks = task?.links ?? [];
+    const initialChecklist = task?.checklist ?? [];
     const initialProject = task?.project_id ?? prefill?.project_id ?? projectId ?? null;
 
     setTitle(initialTitle);
     setStatus(initialStatus);
     setDescription(initialDescription);
     setLinks(initialLinks);
+    setChecklist(initialChecklist);
     setDescEditing(!initialDescription.trim());
     setDueDate(initialDue);
     setRemindDate(initialRemind);
@@ -307,6 +311,7 @@ export function TaskModal({ task: taskOpened, open, onClose, onSaved, prefill, m
       selProject: initialProject,
       labelIds: initialLabels,
       links: initialLinks,
+      checklist: initialChecklist,
     });
 
     fetchPeople().then(setPeople).catch(() => {});
@@ -375,7 +380,7 @@ export function TaskModal({ task: taskOpened, open, onClose, onSaved, prefill, m
 
   // Текущий снапшот формы (для сравнения с сохранённым) — те же ключи, что в useEffect open.
   const formSnapshot = () =>
-    JSON.stringify({ title, description, status, dueDate, remindDate, recur, countries, taskRole, assigneeId, coIds, selProject, labelIds, links });
+    JSON.stringify({ title, description, status, dueDate, remindDate, recur, countries, taskRole, assigneeId, coIds, selProject, labelIds, links, checklist });
 
   // Собрать PATCH из текущих значений формы. null → сохранять нечего/нельзя (пустое название).
   const buildPatch = (): UpdateTaskInput | null => {
@@ -396,6 +401,7 @@ export function TaskModal({ task: taskOpened, open, onClose, onSaved, prefill, m
       status,
       project_id: selProject,
       links,
+      checklist,
     };
     // Исполнителя шлём только если поменяли — иначе правка других полей затёрла бы назначение,
     // которое нельзя было префиллить (имя без telegram_id).
@@ -430,7 +436,7 @@ export function TaskModal({ task: taskOpened, open, onClose, onSaved, prefill, m
     }, AUTOSAVE_DELAY);
     return () => clearTimeout(h);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, isEdit, isPartial, title, description, status, dueDate, remindDate, recur, countries, taskRole, assigneeId, coIds, selProject, labelIds, links]);
+  }, [open, isEdit, isPartial, title, description, status, dueDate, remindDate, recur, countries, taskRole, assigneeId, coIds, selProject, labelIds, links, checklist]);
 
   // Досрочно сохраняем pending-изменения (пока debounce не успел сработать) — перед закрытием
   // и перед переходом к связанной задаче.
@@ -470,6 +476,7 @@ export function TaskModal({ task: taskOpened, open, onClose, onSaved, prefill, m
         title: title.trim(),
         description: description.trim() || null,
         links,
+        checklist,
         due_date: dueDate || null,
         remind_date: remindDate || null,
         recur_freq: recur?.freq ?? null,
@@ -725,6 +732,8 @@ export function TaskModal({ task: taskOpened, open, onClose, onSaved, prefill, m
                 «Ссылки» встают ровно туда, где была пиктограмма. */}
             {links.length > 0 && <div data-card-block="links">{sections.linksSection}</div>}
             {sections.bar}
+            <ChecklistToggle items={checklist} onChange={setChecklist} />
+            <TaskChecklistList items={checklist} onChange={setChecklist} />
 
             <TaskDescription
               descEditing={descEditing}

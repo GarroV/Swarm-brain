@@ -1,5 +1,6 @@
 // Определения инструментов MCP — только данные, без обработчиков и клиента базы: тест аннотаций и tools/list
 // грузят их, не втягивая в покрытие модули с логикой. Обработчики — в tools.ts.
+import { CHECKLIST_ARG_SCHEMA } from "./checklist-tool.ts";
 import { PROJECT_TEXTS } from "./project-texts.ts";
 
 export const TASK_TOOL_DEFINITIONS = [
@@ -183,6 +184,7 @@ export const TASK_TOOL_DEFINITIONS = [
           description:
             "true — не показывать задачу в публичной дорожной карте хаба проектов (даже если доска опубликована); false — вернуть.",
         },
+        checklist: CHECKLIST_ARG_SCHEMA,
         requesting_user_id: { type: "number", description: "Твой Telegram user ID — обязателен для проверки доступа" },
       },
       required: ["id", "requesting_user_id"],

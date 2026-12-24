@@ -165,7 +165,15 @@ export const dictionaries = {
     "meetings.purge.confirmDescription": "The meeting, transcript, summary, tasks and audio will be erased from the system. This cannot be undone.",
     "meetings.purge.done": "Meeting deleted forever",
     "meetings.purge.failed": "Could not delete the meeting forever",
-    "tasks.detail.diagnostic": "Load diagnostic: {{code}}"
+    "tasks.detail.diagnostic": "Load diagnostic: {{code}}",
+    "tasks.checklist.title": "Checklist",
+    "tasks.checklist.done": "Done",
+    "tasks.checklist.itemTitle": "Item title",
+    "tasks.checklist.itemPlaceholder": "Item",
+    "tasks.checklist.due": "Due",
+    "tasks.checklist.itemDue": "Item due date",
+    "tasks.checklist.delete": "Delete item",
+    "tasks.checklist.add": "Item"
   },
   "ru": {
     "settings.scribaNotifications.title": "Уведомления Scriba в Telegram",
@@ -332,6 +340,14 @@ export const dictionaries = {
     "meetings.purge.confirmDescription": "Встреча, расшифровка, тезисы, задачи и запись звука будут стёрты из системы. Восстановить будет нельзя.",
     "meetings.purge.done": "Встреча удалена навсегда",
     "meetings.purge.failed": "Не удалось удалить встречу навсегда",
-    "tasks.detail.diagnostic": "Диагностика загрузки: {{code}}"
+    "tasks.detail.diagnostic": "Диагностика загрузки: {{code}}",
+    "tasks.checklist.title": "Чеклист",
+    "tasks.checklist.done": "Сделано",
+    "tasks.checklist.itemTitle": "Название пункта",
+    "tasks.checklist.itemPlaceholder": "Пункт",
+    "tasks.checklist.due": "Срок",
+    "tasks.checklist.itemDue": "Срок пункта",
+    "tasks.checklist.delete": "Удалить пункт",
+    "tasks.checklist.add": "Пункт"
   }
 } as const;

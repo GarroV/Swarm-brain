@@ -163,5 +163,13 @@
   "meetings.purge.confirmDescription": "The meeting, transcript, summary, tasks and audio will be erased from the system. This cannot be undone.",
   "meetings.purge.done": "Meeting deleted forever",
   "meetings.purge.failed": "Could not delete the meeting forever",
-  "tasks.detail.diagnostic": "Load diagnostic: {{code}}"
+  "tasks.detail.diagnostic": "Load diagnostic: {{code}}",
+  "tasks.checklist.title": "Checklist",
+  "tasks.checklist.done": "Done",
+  "tasks.checklist.itemTitle": "Item title",
+  "tasks.checklist.itemPlaceholder": "Item",
+  "tasks.checklist.due": "Due",
+  "tasks.checklist.itemDue": "Item due date",
+  "tasks.checklist.delete": "Delete item",
+  "tasks.checklist.add": "Item"
 }

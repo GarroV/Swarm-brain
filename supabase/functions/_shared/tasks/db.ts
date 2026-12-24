@@ -72,6 +72,7 @@ export async function createTask(
     // Пустой массив, а не null: колонка объявлена not null, и «ссылок нет» — это пустой
     // список, по которому фронт сразу рисует поле, не проверяя на null.
     links: input.links ?? [],
+    checklist: input.checklist ?? [],
   }).select().single();
   if (error) throw new Error(error.message);
   return data as Task;

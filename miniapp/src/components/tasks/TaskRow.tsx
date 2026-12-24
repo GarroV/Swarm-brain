@@ -9,6 +9,7 @@ import { RoyIcon, type RoyIconName } from "@/components/roy/icons";
 import { useDt } from "@/components/roy/nav";
 import { isDone, isOverdue } from "@/lib/smartLists";
 import { recurrenceBadge } from "@/lib/recurrenceLabels";
+import { progress as checklistProgress } from "@/lib/taskChecklist";
 
 function fmtDue(iso: string | null, locale: string): string | null {
   if (!iso) return null;
@@ -45,6 +46,7 @@ export function TaskRow({ task, onToggle, showAssignee = true, now = new Date(),
   // Цикличность: показываем всегда, когда есть — по карточке должно быть видно, что
   // галочка не закроет задачу, а перенесёт её на следующий раз.
   const recur = recurrenceBadge(task, task.due_date, task.recur_anchor_dom);
+  const checklist = checklistProgress(task.checklist ?? []);
   const high = task.priority === "high";
   const fromMeeting = Boolean(task.meeting_id);
   const hasAssignee = showAssignee && (task.assignees?.length ?? 0) > 0;
@@ -112,6 +114,16 @@ export function TaskRow({ task, onToggle, showAssignee = true, now = new Date(),
             >
               <RoyIcon name="bell" size={10} />
               {ping}
+            </span>
+          )}
+          {checklist.total > 0 && (
+            <span
+              className="inline-flex items-center gap-1 font-semibold text-ink-soft bg-surface-2 border border-line-2"
+              style={{ fontSize: 10.5, borderRadius: 6, padding: "1px 6px" }}
+              title={dt("Чеклист: сделано пунктов", "Checklist: items done")}
+            >
+              <RoyIcon name="check" size={10} />
+              {checklist.done}/{checklist.total}
             </span>
           )}
           {recur && (
