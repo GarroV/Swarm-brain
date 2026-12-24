@@ -27,6 +27,23 @@ export interface TranscriptQuality {
   low_conf_share: number | null;
   flag: "ok" | "poor";
   reasons: QualityReason[];
+  /** Фрагменты, которые не распознаны (часть пропущена poison-guard'ом, #363); поля нет — всё распознано. */
+  skipped_gaps?: SkippedGap[];
+}
+/** Нераспознанный фрагмент дорожки: секунды от начала записи; end null — конец части неизвестен. */
+export interface SkippedGap {
+  track: "sys" | "mic";
+  start: number;
+  end: number | null;
+}
+// Короче этого пропущенный фрагмент не показываем: огрызок при остановке записи — не потеря содержания.
+export const MIN_REPORTED_GAP_SECONDS = 5;
+/** Часть, как её видит оценка: что пропущено и где лежит. */
+export interface GapPart {
+  track: "sys" | "mic";
+  offset: number;
+  done: boolean;
+  skipped?: string;
 }
 /** Счётчики уверенности, собранные по частям при транскрибации (Part.conf). */
 export interface ConfidenceCount {
@@ -74,13 +91,39 @@ export function assessTranscript(texts: readonly string[], conf: readonly Confid
   };
 }
 
+/**
+ * Фрагменты, выпавшие из стенограммы: часть не распознана (poison), а не просто короче минимума Whisper.
+ * Конец фрагмента — начало следующей части той же дорожки; у последней он неизвестен (null) и
+ * показывается всегда: длину не проверить. Известные короче MIN_REPORTED_GAP_SECONDS отбрасываются.
+ */
+export function skippedGaps(parts: readonly GapPart[]): SkippedGap[] {
+  const gaps: SkippedGap[] = [];
+  for (const track of ["sys", "mic"] as const) {
+    const own = parts.filter((p) => p.track === track).sort((a, b) => a.offset - b.offset);
+    own.forEach((p, i) => {
+      if (p.done || !p.skipped || p.skipped.startsWith("too_short")) return;
+      const end = own[i + 1]?.offset ?? null;
+      if (end !== null && end - p.offset < MIN_REPORTED_GAP_SECONDS) return;
+      gaps.push({ track, start: p.offset, end });
+    });
+  }
+  return gaps;
+}
+
 /** Оценка итоговой стенограммы по готовым частям; плохая запись — одна строка в логе (#75). */
 export function qualityOfTranscript(
   meetingId: string,
   segments: ReadonlyArray<{ text: string }>,
-  parts: ReadonlyArray<{ done: boolean; conf?: ConfidenceCount }>,
+  parts: ReadonlyArray<{ done: boolean; conf?: ConfidenceCount } & Partial<GapPart>>,
 ): TranscriptQuality {
   const q = assessTranscript(segments.map((s) => s.text), parts.flatMap((p) => (p.done && p.conf ? [p.conf] : [])));
+  const gaps = skippedGaps(
+    parts.filter((p): p is typeof p & GapPart => p.track !== undefined && p.offset !== undefined),
+  );
+  if (gaps.length > 0) {
+    q.skipped_gaps = gaps;
+    console.warn(`meeting-processor: ${meetingId} — не распознано фрагментов: ${gaps.length}`);
+  }
   if (q.flag === "poor") {
     console.warn(
       `meeting-processor: ${meetingId} — запись распознана плохо (${

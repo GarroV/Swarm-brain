@@ -611,7 +611,7 @@ export type AgentMeeting = {
     model?: string;
     segments?: TranscriptSegment[];
     manual_merge_origin?: { meeting_id?: string | null; started_at?: string | null; claim_owner?: number | null; recorders?: Array<{ telegram_id: number }> | null } | null;
-    quality?: { version: number; flag: "ok" | "poor"; reasons: ("repeats" | "low_confidence")[]; repeat_share: number; low_conf_share: number | null };
+    quality?: { version: number; flag: "ok" | "poor"; reasons: ("repeats" | "low_confidence")[]; repeat_share: number; low_conf_share: number | null; skipped_gaps?: { track: "sys" | "mic"; start: number; end: number | null }[] };
   } | null;
   recorders: RecorderRef[] | null;
   // Совладельцы черновика — участники встречи с аккаунтом SWARM (решение 2026-09-25). Видят и
