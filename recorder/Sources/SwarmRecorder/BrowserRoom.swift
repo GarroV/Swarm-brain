@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import RecorderKit
 
 extension MeetingIdentity {
     // Известные браузеры: bundleID → имя приложения для AppleScript. Safari — особый (front document).
@@ -12,6 +13,9 @@ extension MeetingIdentity {
         "ru.yandex.desktop.yandex-browser": "Yandex"
     ]
     private static let safariBundle = "com.apple.Safari"
+    // Один AppleScript за раз: пока висит системный запрос на управление браузером, повторный
+    // вызов от таймера не должен породить второй диалог (#479). Занято → nil → «неизвестно».
+    private static let scriptGate = ScriptGate()
 
     // Идентичность ad-hoc-звонка из URL активной вкладки фронтового браузера (когда события
     // календаря нет). Ключ комнаты одинаков у участников по одной ссылке → дедуп. Требует
@@ -40,7 +44,9 @@ extension MeetingIdentity {
             return nil
         }
         var err: NSDictionary?
-        let out = NSAppleScript(source: script)?.executeAndReturnError(&err)
+        guard let out = scriptGate.run({ NSAppleScript(source: script)?.executeAndReturnError(&err) }) else {
+            return nil   // предыдущий запрос ещё не вернулся
+        }
         if err != nil {
             NSLog("SwarmRecorder: не прочитать URL/заголовок браузера (\(bundleID)) — нет Automation-доступа?")
             return nil
@@ -100,7 +106,8 @@ extension MeetingIdentity {
         end tell
         """
         var err: NSDictionary?
-        guard let out = NSAppleScript(source: script)?.executeAndReturnError(&err), err == nil else { return nil }
+        guard let out = scriptGate.run({ NSAppleScript(source: script)?.executeAndReturnError(&err) }) ?? nil,
+              err == nil else { return nil }
         return out.booleanValue
     }
 

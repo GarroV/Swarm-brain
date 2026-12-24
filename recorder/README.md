@@ -386,7 +386,7 @@ E2E доказан: `--selftest` прогоняет полный цикл (за�
 | `SwarmClient.swift` (claim + upload, ретраи) | контракт проверен на проде |
 | `Permissions.swift` (Screen/Mic TCC) | стандартные API; микрофон запрашивается при запуске |
 | `CallDetector.swift` (CoreAudio: детект звонка по микрофону) | авто-предложение записи без календаря |
-| `BrowserRoom.swift` / `MeetingIdentity.swift` (комната из URL → ключ дедупа) | Meet/Контур, иначе manual |
+| `BrowserRoom.swift` / `MeetingIdentity.swift` (комната из URL → ключ дедупа) | Meet/Контур, иначе manual; AppleScript-вызовы идут через `ScriptGate` — пока предыдущий не вернулся (висит системный запрос), следующий не выполняется и даёт «неизвестно», чтобы не появился второй диалог (#479) |
 | `AudioRecorder.swift` (две дорожки: ScreenCaptureKit + AVAudioRecorder → m4a) | прогнан в `--selftest` |
 | `Board*.swift`, `VoiceCapture.swift` (доска «Сегодня»: значок, панель, блокнот, голос, клиент `swarm-api`) | отдельные файлы; чистая логика — `RecorderKit/Board*.swift`, `NotepadMarkup.swift` (тесты `Board*Tests`, `NotepadMarkupTests`) |
 | `AppDelegate.swift` / `main.swift` (меню-бар, `--selftest`) | AppKit `NSStatusItem`, `.regular` (значок в Dock) |
