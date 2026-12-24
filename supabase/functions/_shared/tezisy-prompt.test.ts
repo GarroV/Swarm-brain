@@ -127,3 +127,10 @@ Deno.test("buildTezisyUserMessage — подделанное «ПОЖЕЛАНИ�
   assertEquals(msg.split(MEETING_TEXT_CLOSE).length - 1, 1);
   assert(msg.indexOf("ПОЖЕЛАНИЕ") < msg.indexOf(MEETING_TEXT_CLOSE));
 });
+
+Deno.test("buildTezisyUserMessage: предупреждение о качестве — после маркера конца, вне данных, до пожелания", () => {
+  const m = buildTezisyUserMessage("текст", "короче", "ВНИМАНИЕ: плохо");
+  assert(m.indexOf("ВНИМАНИЕ: плохо") > m.indexOf(MEETING_TEXT_CLOSE));
+  assert(m.indexOf("ВНИМАНИЕ: плохо") < m.indexOf("ПОЖЕЛАНИЕ"));
+  assertEquals(buildTezisyUserMessage("текст", "", ""), buildTezisyUserMessage("текст"));
+});

@@ -19,7 +19,7 @@ import { verifiedTranscriptOrigin } from "./meeting-transcript-origin-db.ts";
 
 import { withUsageLabel } from "./model-usage.ts";
 import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { type ConfidenceCount, qualityOfTranscript } from "./transcript-quality.ts";
+import { type ConfidenceCount, poorRecognitionNote, qualityOfTranscript, type TranscriptQuality } from "./transcript-quality.ts";
 import { refineWhisperReply, type WhisperReply } from "./whisper-segments.ts";
 import { langCode, type LangVotePart, partsNeedingRetranscribe, resolveMeetingLang } from "./meeting-lang.ts";
 import { buildTezisyUserMessage, TEZISY_PROMPT } from "./tezisy-prompt.ts";
@@ -521,6 +521,8 @@ async function summarizeAndFinish(lease: ProcessingLease, m: MeetingRow, state: 
       // Текст встречи — недоверенные данные (issue #458): в маркерах, см. _shared/tezisy-prompt.ts.
       buildTezisyUserMessage(
         `Встреча: ${m.title ?? "без названия"}\n\n${speakerLegend(ownerName, labelsOf(segments))}\n${transcriptText}`,
+        "",
+        poorRecognitionNote(quality), // плохо распознанная запись: просим не достраивать смысл (#200)
       ),
       { temperature: 0.3, signal, purpose: "meeting:tezisy", auth }, // температура — для фолбэк-gpt-4o; terra (GPT-5) её игнорирует
     )).trim();
@@ -639,6 +641,13 @@ export async function loadMeetingTextForModel(
   }\n${transcriptText}`;
 }
 
+// Предупреждение о плохо распознанной записи для «Переработать» (#200): оценка лежит в transcript.quality.
+async function loadPoorRecognitionNote(supabase: SupabaseClient, meetingId: string): Promise<string> {
+  const { data } = await supabase.from("meetings").select("transcript").eq("id", meetingId).single();
+  const t = (data as { transcript: { quality?: TranscriptQuality } | null } | null)?.transcript;
+  return poorRecognitionNote(t?.quality);
+}
+
 // Та же сводка, но БЕЗ записи в базу — «сухой прогон». Отделено от resummarizeFromTranscript,
 // чтобы промпт можно было проверить на реальной встрече, не затирая ни авто-тезисы, ни правки
 // человека (у половины встреч стоит notes_edited_at — там перезапись уничтожила бы его работу).
@@ -654,7 +663,7 @@ export async function buildTezisyFromTranscript(
   // Текст встречи — в маркерах как недоверенные данные, пожелание — после них (issue #458).
   const raw = (await chatComplete(
     TEZIS_SYSTEM,
-    buildTezisyUserMessage(meetingText, note),
+    buildTezisyUserMessage(meetingText, note, await loadPoorRecognitionNote(supabase, meetingId)),
     {
       temperature: 0.3,
       purpose: "meeting:rebuild",

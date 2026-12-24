@@ -5,6 +5,7 @@ import {
   assessTranscript,
   countConfidence,
   MIN_SEGMENTS_FOR_VERDICT,
+  poorRecognitionNote,
   qualityOfTranscript,
   repeatShare,
   skippedGaps,
@@ -121,4 +122,14 @@ Deno.test("qualityOfTranscript кладёт нераспознанные фра�
     { track: "sys", offset: 0, done: false, skipped: "poison: 4 attempts failed" },
   ]);
   assertEquals(q.skipped_gaps, [{ track: "sys", start: 0, end: null }]);
+});
+
+Deno.test("poorRecognitionNote: для плохой записи просит не достраивать смысл, для нормальной — пусто", () => {
+  const poor = assessTranscript(Array(60).fill("мы здесь делаем все что угодно"));
+  assert(poor.flag === "poor");
+  const note = poorRecognitionNote(poor);
+  assert(note.includes("распознана плохо") && note.includes("повторов") && note.includes("НЕТ_ТЕЗИСОВ"));
+  assertEquals(poorRecognitionNote(assessTranscript(speech(100))), "");
+  assertEquals(poorRecognitionNote(undefined), "");
+  assertEquals(poorRecognitionNote(null), "");
 });

@@ -108,11 +108,14 @@ export function wrapMeetingText(text: string): string {
 
 // User-сообщение тезисов: недоверенный текст встречи в маркерах, пожелание человека (кнопка
 // «Переработать» — доверенное) — после маркера конца, вне данных.
-export function buildTezisyUserMessage(meetingText: string, note = ""): string {
+// qualityNote — наше предупреждение о плохо распознанной записи (poorRecognitionNote), тоже вне данных.
+export function buildTezisyUserMessage(meetingText: string, note = "", qualityNote = ""): string {
   const wrapped = wrapMeetingText(meetingText);
+  const quality = qualityNote.trim();
+  const base = quality ? `${wrapped}\n\n${quality}` : wrapped;
   const trimmed = note.trim();
-  if (!trimmed) return wrapped;
-  return `${wrapped}\n\nПОЖЕЛАНИЕ пользователя к ЭТОЙ переработке тезисов — учти его в ПЕРВУЮ очередь: ${trimmed}`;
+  if (!trimmed) return base;
+  return `${base}\n\nПОЖЕЛАНИЕ пользователя к ЭТОЙ переработке тезисов — учти его в ПЕРВУЮ очередь: ${trimmed}`;
 }
 
 export const TEZISY_CORE = "Ты помощник команды. Сделай тезисы встречи СТРОГО по тексту — ничего не выдумывай.\n" +
