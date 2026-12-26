@@ -81,6 +81,11 @@ export function useIsDemo(): boolean {
   return !!ctx?.me?.is_demo;
 }
 
+/** Имя системы продаж в подписях источника данных: в демо — нейтральное, без бренда сети. */
+export function useSalesSource(): string {
+  return useIsDemo() ? "POS" : "Dodo IS";
+}
+
 /** Язык интерфейса для форматтеров дат (`lib/calendar`): то же правило, что у `useDt`.
  *  Вне RoyApp (нет контекста) — RU, как и у `useDt`. */
 export function useLang(): "ru" | "en" {

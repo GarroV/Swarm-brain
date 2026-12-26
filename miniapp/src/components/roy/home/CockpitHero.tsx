@@ -1,7 +1,7 @@
 "use client";
 import { performancePeriodLabel, type PerformanceCountry, type PerformanceMetric } from "@/lib/performance";
 import { countryName } from "@/lib/countries";
-import { useDt } from "../nav";
+import { useDt, useSalesSource } from "../nav";
 import { COCKPIT_METRIC_LABELS, cockpitUnit, type CockpitComparison } from "./cockpitFormat";
 import { CockpitDelta, CockpitMetricStatus, CockpitValue } from "./CockpitMetric";
 import { CockpitChart } from "./CockpitChart";
@@ -10,7 +10,7 @@ import styles from "./cockpit.module.css";
 type Props = { code: string; country?: PerformanceCountry; metric: PerformanceMetric; comparison: CockpitComparison; onRevenue: () => void; loading: boolean };
 
 export function CockpitHero({ code, country, metric, comparison, onRevenue, loading }: Props) {
-  const dt = useDt(), row = country?.metrics[metric];
+  const dt = useDt(), src = useSalesSource(), row = country?.metrics[metric];
   return <section className={styles.hero} id="home-cockpit-metric" aria-busy={loading}>
     <div className={styles.heroHeading}>
       <div><span className={styles.eyebrow}>{code} · {dt("Показатели страны", "Country performance")}</span><h2>{dt(countryName(code), country?.name ?? code)}</h2></div>
@@ -29,6 +29,6 @@ export function CockpitHero({ code, country, metric, comparison, onRevenue, load
         currentLabel={country ? performancePeriodLabel(country.periods.current) : ""} previousLabel={country ? performancePeriodLabel(country.periods[comparison]) : ""}
         empty={dt("Дневные данные ещё не загружены", "Daily data has not loaded yet")} />
     </div>
-    <p className={styles.source}>{dt("Dodo IS · завершённые дни", "Dodo IS · completed days")}{country && ` · ${country.timezone}`}</p>
+    <p className={styles.source}>{dt(`${src} · завершённые дни`, `${src} · completed days`)}{country && ` · ${country.timezone}`}</p>
   </section>;
 }
