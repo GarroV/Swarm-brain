@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useDt } from "../nav";
+import { useDt, useSalesSource } from "../nav";
 import { fetchPerformance, PERFORMANCE_METRICS, performanceDirection, performanceNumber, type MetricValue, type PerformanceData, type PerformanceMetric, type PerformanceValues } from "@/lib/performance";
 
 const LABELS: Record<PerformanceMetric, [string, string]> = {
@@ -28,7 +28,7 @@ function Delta({ metric, value }: { metric: PerformanceMetric; value: MetricValu
 }
 
 function Cells({ values, comparison, lang }: { values: PerformanceValues; comparison: "mom" | "yoy"; lang: string }) {
-  const dt = useDt();
+  const dt = useDt(), src = useSalesSource();
   return PERFORMANCE_METRICS.map((metric) => {
     const row = values[metric];
     const value = row.current;
@@ -37,7 +37,7 @@ function Cells({ values, comparison, lang }: { values: PerformanceValues; compar
     const cover = value.coverage;
     const title = [
       `${dt("Предыдущий период", "Previous period")}: ${valueText(metric, previous, lang)}`,
-      cover?.scope === "source_country" ? dt("Итог страны из Dodo IS", "Country total from Dodo IS") : cover ? `${dt("Покрытие пиццерий", "Pizzeria coverage")}: ${cover.covered_units ?? "?"}/${cover.expected_units ?? "?"}` : "",
+      cover?.scope === "source_country" ? dt(`Итог страны из ${src}`, `Country total from ${src}`) : cover ? `${dt("Покрытие пиццерий", "Pizzeria coverage")}: ${cover.covered_units ?? "?"}/${cover.expected_units ?? "?"}` : "",
       value.loaded_at ? `${dt("Обновлено", "Updated")}: ${new Date(value.loaded_at).toLocaleString(lang)}` : "",
     ].filter(Boolean).join(" · ");
     return <td key={metric} className="whitespace-nowrap border-t border-line px-3 py-2 align-top" title={title}>
