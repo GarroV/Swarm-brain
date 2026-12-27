@@ -1,6 +1,6 @@
 "use client";
 import { performanceDirection, performanceNumber, type MetricValue, type PerformanceMetric } from "@/lib/performance";
-import { useDt } from "../nav";
+import { useDt, useSalesSource } from "../nav";
 import { cockpitComparable, cockpitUnit, cockpitValue } from "./cockpitFormat";
 import styles from "./cockpit.module.css";
 
@@ -27,13 +27,13 @@ export function CockpitDelta({ metric, current, previous, full = false }: { metr
 }
 
 export function CockpitMetricStatus({ value, compact = false }: { value?: MetricValue; compact?: boolean }) {
-  const dt = useDt();
+  const dt = useDt(), src = useSalesSource();
   if (!value || performanceNumber(value.value) === null || value.status === "unavailable") return <span className={styles.unavailable}>{dt("Нет подтверждённых данных", "No confirmed data")}</span>;
   const cover = value.coverage;
   return <span className={styles.metricStatus}>
     {value.status === "partial" && <span className={styles.warning}>{dt("Часть данных", "Partial data")}{cover && ` · ${cover.covered_units ?? "?"}/${cover.expected_units ?? "?"}`}</span>}
     {value.stale && <span className={styles.warning}>{dt("Данные давно не обновлялись", "Data is outdated")}</span>}
     {!compact && value.loaded_at && <span>{dt("Обновлено", "Updated")}: {Number.isFinite(Date.parse(value.loaded_at)) ? new Date(value.loaded_at).toLocaleString(dt("ru-RU", "en-GB"), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—"}</span>}
-    {!compact && cover?.scope === "source_country" && <span>{dt("Итог страны из Dodo IS", "Country total from Dodo IS")}</span>}
+    {!compact && cover?.scope === "source_country" && <span>{dt(`Итог страны из ${src}`, `Country total from ${src}`)}</span>}
   </span>;
 }
