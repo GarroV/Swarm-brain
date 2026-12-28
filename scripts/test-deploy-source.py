@@ -38,12 +38,16 @@ class SourceTests(unittest.TestCase):
         shutil.copyfile(ROOT / "scripts/lib/migrations-gate.sh", scripts / "lib/migrations-gate.sh")
         (scripts / "lib/swarm-server.sh").write_text('''swarm_server() {
   [ "$1" = functions ] || return 99
+  [ -z "${TIME_ONLY_TRACE:-}" ] || [ -f "$TIME_ONLY_TRACE" ] || return 98
   cat >/dev/null
   printf 'functions\\n' >> "$DEPLOY_CALLS"
 }
 ''')
         (scripts / "deploy-notice.sh").write_text("#!/bin/bash\nexit 0\n")
         (scripts / "deploy-notice.sh").chmod(0o755)
+        activity = scripts / "deploy-activity.sh"
+        activity.write_text('#!/bin/bash\n[ -z "${TIME_ONLY_TRACE:-}" ] || echo activity >> "$TIME_ONLY_TRACE"\nexit "${ACTIVITY_STATUS:-0}"\n')
+        activity.chmod(0o755)
         self.probe = self.repo / "supabase/functions/probe/index.ts"
         self.probe.parent.mkdir(parents=True)
         self.probe.write_text("export const value = 0;\n")
@@ -64,6 +68,54 @@ class SourceTests(unittest.TestCase):
         env = dict(os.environ, FORCE="1", SKIP_ACTIVITY_CHECK="1", DEPLOY_CALLS=str(self.calls))
         return subprocess.run(["/bin/bash", str(repo / "scripts/deploy-window.sh"), "go"],
                               cwd=repo, env=env, text=True, capture_output=True)
+
+    def run_time_only(self, status=0, **flags):
+        tools = self.base / "bin"
+        tools.mkdir(exist_ok=True)
+        date = tools / "date"
+        date.write_text('#!/bin/bash\nif [ "$*" = "+%H" ]; then echo 12; else /bin/date "$@"; fi\n')
+        date.chmod(0o755)
+        env = dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"],
+                   ALLOW_DAYTIME_DEPLOY="1", FORCE="0", SKIP_ACTIVITY_CHECK="0", MIGRATIONS_OK="0",
+                   ACTIVITY_STATUS=str(status), DEPLOY_CALLS=str(self.calls),
+                   TIME_ONLY_TRACE=str(self.base / "activity-calls"))
+        env.update(flags)
+        return subprocess.run(["/bin/bash", "scripts/deploy-window.sh", "go"],
+                              cwd=self.repo, env=env, capture_output=True, text=True)
+
+    def test_time_only_overrides_hours_and_checks_activity_before_transport(self):
+        result = self.run_time_only()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((self.base / "activity-calls").read_text(), "activity\n")
+        self.assertEqual(self.calls.read_text(), "functions\n")
+
+    def test_daytime_still_requires_explicit_time_flag(self):
+        self.assert_rejected(self.run_time_only(ALLOW_DAYTIME_DEPLOY="0"))
+        self.assertFalse((self.base / "activity-calls").exists())
+
+    def test_time_only_preserves_recent_people_gate(self):
+        self.assert_rejected(self.run_time_only(1))
+
+    def test_time_only_preserves_recording_processing_and_unknown_gate(self):
+        for state, status in [("recording", 2), ("processing", 2), ("unknown", 3)]:
+            with self.subTest(state=state):
+                self.assert_rejected(self.run_time_only(status))
+
+    def test_time_only_rejects_combined_gate_overrides(self):
+        for flag in ["FORCE", "SKIP_ACTIVITY_CHECK", "MIGRATIONS_OK"]:
+            with self.subTest(flag=flag):
+                self.assert_rejected(self.run_time_only(**{flag: "1"}))
+
+    def test_time_only_preserves_migration_gate(self):
+        migration = self.repo / "supabase/migrations/20261228000000_fixture.sql"
+        migration.parent.mkdir(parents=True)
+        migration.write_text("select 1;\n")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-qm", "fixture migration")
+        git(self.repo, "push", "-q", "origin", "main")
+        result = self.run_time_only()
+        self.assert_rejected(result)
+        self.assertFalse((self.base / "activity-calls").exists(), "migration gate must run before final activity")
 
     def assert_rejected(self, result):
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)

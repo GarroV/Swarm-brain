@@ -617,3 +617,5 @@ deno test -A supabase/functions/_shared/tasks/sprint-closed-carry.test.ts
 собираются в прежние публичные CSS-переменные с исходными fallback-метриками.
 
 **Anthropic text provider (28.12.2026):** admin workspace text-provider, encrypted workspace_secrets, explicit provider/model, no implicit fallback; STT/embeddings OpenAI. [Настройка и выпуск](reference/anthropic-text-provider.md).
+
+**Дневной выпуск (28.12.2026):** ALLOW_DAYTIME_DEPLOY=1 обходит только часы; source/migration/activity gates обязательны, FORCE и другие override-комбинации запрещены. [Контракт](DEPLOY.md#дневной-выпуск-без-обхода-остальных-gates).

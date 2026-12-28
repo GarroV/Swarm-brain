@@ -529,3 +529,19 @@ CI/GitHub Actions (solo-dev); публичный вход для Telegram-webhoo
 [deploy/server/edge-runtime/README.md](../deploy/server/edge-runtime/README.md) (#1129).
 Штатная заливка функций его не заменяет. Host bundle и публичный smoke не являются
 standalone TypeScript typecheck; граница проверки описана в CHECKS.md рядом с snapshot.
+
+## Дневной выпуск без обхода остальных gates
+
+После отдельного разрешения дневного выпуска оператор на чистом актуальном
+origin/main использует `ALLOW_DAYTIME_DEPLOY=1 ./scripts/deploy-window.sh go`.
+Флаг обходит только часы 23:00–06:59. ACT1 (недавние пользователи), ACT2 (запись
+или обработка), ACT3 (неизвестное состояние) и migration/source gates сохраняются.
+Проверка активности выполняется после проверки миграций непосредственно перед
+отправкой архива штатному шлюзу с backup/rollback. Новый lock/recorder protocol
+не вводится. Флаг несовместим с FORCE, SKIP_ACTIVITY_CHECK и MIGRATIONS_OK;
+старый FORCE сохраняет прежнюю расширенную семантику для существующих операторов.
+
+Адресные проверки — шесть time-only cases в scripts/test-deploy-source.py:
+часы, недавние пользователи, recording/processing, неизвестность, миграции и
+несовместимые override-комбинации. В тестах транспорт и часы заменены локальными
+fixture, production и реальные записи не затрагиваются.

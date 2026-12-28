@@ -3798,3 +3798,11 @@ Windows-приложение и его отдельная линия выпус�
 исключает неявное наследование сервера, в том числе после disable/delete.
 Own workspace primary никогда не заимствует серверный reserve. Маска серверного
 секрета не передаётся workspace-admin. Настройка/доступ — в runbook текстовых каналов.
+
+### Time-only release path (28.12.2026)
+
+`scripts/deploy-window.sh go` поддерживает `ALLOW_DAYTIME_DEPLOY=1` только для
+явно разрешённого дневного выпуска. Флаг запрещает совместное использование
+FORCE/SKIP_ACTIVITY_CHECK/MIGRATIONS_OK, сохраняет source/migration/ACT1/ACT2/ACT3
+и ставит activity-check непосредственно перед functions mutation. Прежние
+флаги работают как раньше без time-only. Контракт и проверки — docs/DEPLOY.md.
