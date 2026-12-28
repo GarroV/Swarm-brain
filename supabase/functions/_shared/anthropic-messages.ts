@@ -73,18 +73,23 @@ export function anthropicRequest(request: ChatRequest, model: string): Record<st
       ? { type: "tool", name: request.tool_choice.function.name }
       : {
         type: request.tool_choice === "required"
-          ? (["claude-sonnet-5-6", "claude-opus-5-6", "claude-fable-5-2"].includes(model) ? "auto" : "any")
+          ? (["claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"].includes(model) ? "auto" : "any")
           : request.tool_choice === "none"
           ? "none"
           : "auto",
       };
   }
   if (
-    ["claude-sonnet-5-6", "claude-opus-5-6", "claude-fable-5-2"].includes(model) &&
+    ["claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"].includes(model) &&
     typeof request.tool_choice === "object"
   ) throw new TextProviderError("unsupported_tool_choice", 400);
   if (request.response_format?.type === "json_schema") {
     result.output_config = { format: { type: "json_schema", schema: request.response_format.json_schema?.schema } };
+  }
+  // Sonnet/Opus 5.5 думают по умолчанию на high; размышления идут в тот же max_tokens и обрывали бы
+  // длинные тезисы. medium — проверено живым вызовом 28.12.2026 (инструменты + auto).
+  if (["claude-sonnet-5-5", "claude-opus-5-5"].includes(model)) {
+    result.output_config = { ...(result.output_config ?? {}), effort: "medium" };
   }
   if (request.response_format?.type === "json_object") {
     // Existing object callers retain their domain validators. Do not pretend an arbitrary object is a strict schema.
