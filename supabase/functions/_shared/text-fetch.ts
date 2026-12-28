@@ -83,7 +83,7 @@ export async function textFetch(
     provider: "anthropic",
     source: "workspace",
   });
-  const data = await res.json() as AnthropicMessage;
+  const data = await res.json().catch(() => null) as AnthropicMessage;
   let normalized;
   try {
     normalized = normalizedAnthropic(data);

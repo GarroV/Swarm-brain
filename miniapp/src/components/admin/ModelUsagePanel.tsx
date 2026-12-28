@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { RangePicker } from "@/components/ui/RangePicker";
-import { useDt, useLang } from "@/components/roy/nav";
+import { useDt, useLang, useT } from "@/components/roy/nav";
 import { fetchModelUsage, type ModelUsage, type UsageCall } from "@/lib/api";
 import { presetRange, type DateRange } from "@/lib/dateRange";
 import { fmtShort } from "@/lib/calendar";
@@ -155,6 +155,7 @@ function Journal({ calls, purposeName, title }: {
   calls: UsageCall[]; purposeName: (k: string) => string; title: (id: string | null) => string;
 }) {
   const dt = useDt();
+  const t = useT();
   const lang = useLang();
   const [shown, setShown] = useState(JOURNAL_PAGE);
   return (
@@ -174,7 +175,10 @@ function Journal({ calls, purposeName, title }: {
                 </td>
                 <td className="whitespace-nowrap py-1.5 pr-3 text-ink">{purposeName(c.purpose)}</td>
                 <td className="max-w-[260px] truncate py-1.5 pr-3 text-ink-soft">{title(c.meeting_id)}</td>
-                <td className="whitespace-nowrap py-1.5 pr-3 font-mono text-ink-mute">{c.model}</td>
+                <td className="whitespace-nowrap py-1.5 pr-3 font-mono text-ink-mute" title={c.group_id ?? undefined}>
+                  {c.provider ? `${c.provider} / ` : ""}{c.model}
+                  {c.source && <span className="block text-[11px]">{c.source === "workspace" ? t("admin.textProvider.source.workspace") : t("admin.textProvider.source.server")}</span>}
+                </td>
                 <td className="whitespace-nowrap py-1.5 text-right font-mono text-ink-soft">{c.usd === null ? "?" : usd(c.usd)}</td>
               </tr>
             ))}
