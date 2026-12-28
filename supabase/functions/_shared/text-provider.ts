@@ -106,7 +106,10 @@ async function channelStatus(db: SupabaseClient, groupId: string, selection: Tex
     model: channel === "primary"
       ? selection.model ?? TEXT_MODELS.openai
       : selection.reserve_model ?? TEXT_MODELS.anthropic,
-    source: channel === "primary" && selection.provider === "legacy" && !data ? "server" : "workspace",
+    source: channel === "primary" && selection.provider === "legacy" &&
+        (!data || Deno.env.get("WORKSPACE_OWN_KEYS")?.trim().toLowerCase() === "off")
+      ? "server"
+      : "workspace",
     last4: data?.last4 ?? null,
     checked_at: data?.checked_at ?? null,
     check_status: data?.check_status ?? null,
