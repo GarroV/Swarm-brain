@@ -41,9 +41,9 @@ Deno.test("detail fails closed when recording origin verification fails", async 
   await assertRejects(
     () =>
       readMeetingDetail({
-        recorderNames: async () => [],
-        duplicate: async () => null,
-        oneOnOne: async () => null,
+        recorderNames: () => Promise.resolve([]),
+        duplicate: () => Promise.resolve(null),
+        oneOnOne: () => Promise.resolve(null),
         origin: () => Promise.reject(new Error("Recording origin verification unavailable")),
         recordingNow: false,
       }),
