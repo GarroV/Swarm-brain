@@ -19,7 +19,7 @@
 ## Наблюдаемые отличия и неизменяемая граница
 
 Установленный snapshot сохраняет memory 150 MB, wall 400000 ms, requestAbsent 60000 ms,
-CPU override только для market-ingest (soft 20000 / hard 30000 ms), передаваемый
+CPU override для market-ingest и (с 28.12.2026) meeting-process (soft 20000 / hard 30000 ms), передаваемый
 SUPABASE_FUNCTION_SLUG и три повтора при WorkerAlreadyRetired. Байты не форматировались,
 настройки и авторизация не менялись.
 
@@ -35,6 +35,10 @@ SUPABASE_FUNCTION_SLUG и три повтора при WorkerAlreadyRetired. Б�
 сверить SHA установленного файла и канона, сохранить private backup, проверить literal
 material и отдельно рассмотреть upstream diff. Автоматически устанавливать этот snapshot
 или запускать update.sh в рамках версионирования не требуется.
+
+## Выпуск 28.12.2026
+
+Добавлен CPU override для `meeting-process` (тот же soft 20000 / hard 30000 ms, что у market-ingest): шаг встречи с резервами STT/текста гиб по стандартному лимиту. Установлен по процедуре ниже; SHA256 нового файла: `78868b97dc8b96d791d95400c6ba29015782f75891f3bc45cdfabfa804dbd217` (13440 bytes, 406 строк). Прежний SHA выше остаётся provenance исходного snapshot.
 
 ## Сравнение и обновление
 
