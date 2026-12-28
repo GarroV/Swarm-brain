@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
-import { makeFakeDb } from "./workspace-keys.fake.ts";
+import { makeFakeDb } from "../_shared/workspace-keys.fake.ts";
 import {
   checkProviderKey,
   configureTextProvider,
@@ -9,8 +9,8 @@ import {
   resolveTextProvider,
   TextProviderError,
   textProviderStatus,
-} from "./text-provider.ts";
-import { handleAdminRoutes } from "../swarm-api/admin.ts";
+} from "../_shared/text-provider.ts";
+import { handleAdminRoutes } from "./admin.ts";
 const secret = "test-aaaaaaaaaaaaaaaaaaaa0001";
 const okFetch = ((url, init) => {
   assertEquals(String(url), "https://api.anthropic.com/v1/models");
