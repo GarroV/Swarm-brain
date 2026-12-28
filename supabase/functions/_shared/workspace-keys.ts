@@ -1,3 +1,4 @@
+import { type CheckStatus, reserveEnabled, resolveReserveProvider, resolveTextProvider } from "./text-provider.ts";
 // Ключ к нейронке у пространства (#233). Потребители берут ключ через `getOpenAIKey` /
 // `resolveOpenAIKey`; пока в `workspace_secrets` нет строк, это ровно ключ сервера OPENAI_API_KEY.
 //
@@ -202,9 +203,10 @@ export async function noteOpenAIResponse(
   supabase: SupabaseClient,
   groupId: string | null | undefined,
   resolved: ResolvedKey,
-  res: { status: number; clone?: () => Response },
+  res: { status: number; clone?: () => Response; headers?: Headers },
   send?: SendText,
 ): Promise<void> {
+  if ((res as Response).headers?.get("x-swarm-text-provider") === "anthropic") return;
   if (res.status === 401 && resolved.source === "workspace" && groupId) {
     await reportKeyRejected(supabase, groupId);
   }
@@ -239,6 +241,11 @@ export async function noteOpenAIFailure(
  */
 export type KeyHandle = {
   key: string;
+  source?: OpenAIKeySource;
+  textConfig?: () => ReturnType<typeof resolveTextProvider>;
+  reserveConfig?: () => ReturnType<typeof resolveReserveProvider>;
+  reserveEnabled?: () => Promise<boolean>;
+  noteTextOutcome?: (status: CheckStatus) => Promise<void>;
   /** Пространство, чей ключ взят, — попадает в строку расхода (`model_usage.group_id`); пусто — служебный вызов. */
   groupId?: string | null;
   noteResponse(res: { status: number; clone?: () => Response }): Promise<void>;
@@ -255,7 +262,21 @@ export async function openAIKeyHandle(
   const resolved = await resolveOpenAIKey(supabase, groupId);
   return {
     key: resolved.key ?? "",
+    source: resolved.source,
     groupId,
+    textConfig: () => resolveTextProvider(supabase, groupId),
+    reserveConfig: () => resolveReserveProvider(supabase, groupId, resolved.source),
+    reserveEnabled: () => reserveEnabled(supabase, groupId, resolved.source),
+    noteTextOutcome: async (status) => {
+      if (!groupId) return;
+      const config = await resolveReserveProvider(supabase, groupId);
+      if (!config) return;
+      await supabase.from("workspace_secrets").update({
+        check_status: status,
+        last_error: status === "accepted" ? null : status,
+        last_error_at: status === "accepted" ? null : new Date().toISOString(),
+      }).eq("group_id", groupId).eq("kind", config.provider);
+    },
     noteResponse: (res) => noteOpenAIResponse(supabase, groupId, resolved, res),
     noteError: () => noteOpenAIFailure(supabase, groupId, resolved),
   };
@@ -264,6 +285,7 @@ export async function openAIKeyHandle(
 /** Подпись расхода вызова: зачем звали и в каком пространстве (голая строка-ключ — без пространства). */
 export const usageOf = (k: KeyLike, purpose: string): UsageLabel => ({
   purpose,
+  ...(typeof k !== "string" && k.source ? { source: k.source } : {}),
   groupId: typeof k === "string" ? undefined : k.groupId ?? undefined,
 });
 
@@ -329,6 +351,7 @@ async function verifyWithOpenAI(key: string, fetchImpl: typeof fetch): Promise<v
   try {
     res = await fetchImpl(OPENAI_MODELS_URL, {
       method: "GET",
+      redirect: "error",
       headers: { Authorization: `Bearer ${key}` },
       signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
     });

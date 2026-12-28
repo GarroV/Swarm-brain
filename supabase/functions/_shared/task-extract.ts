@@ -1,5 +1,6 @@
+import { textFetch } from "./text-fetch.ts";
 import { normalizeExtractedDueDate, todayIso } from "./llm-date.ts";
-import { externalFetch, VIA_OPENAI_LONG } from "./external-fetch.ts";
+import { VIA_OPENAI_LONG } from "./external-fetch.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { openAIKeyHandle, usageOf } from "./workspace-keys.ts";
 import { UNTRUSTED_DATA_RULE, wrapUntrustedForModel } from "./untrusted-prompt.ts";
@@ -77,7 +78,7 @@ export async function callExtractor(
   stream: boolean,
 ): Promise<Response> {
   const key = await openAIKeyHandle(auth.supabase, auth.groupId);
-  const res = await externalFetch("https://api.openai.com/v1/chat/completions", {
+  const res = await textFetch(key, "https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

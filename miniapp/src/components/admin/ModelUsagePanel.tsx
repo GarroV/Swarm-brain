@@ -8,6 +8,7 @@ import { fmtShort } from "@/lib/calendar";
 import { shiftRange, type UsageGrain } from "@/lib/usageBuckets";
 import { matches, OTHER, usageView, type CubeSlice, type UsageFilter } from "@/lib/usageCube";
 import { ModelUsageChart, usd } from "./ModelUsageChart";
+import { UsageModelLabel } from "./UsageModelLabel";
 
 // «Расход модели» в админке (issue #311, владелец 02.10.2026: «заведи это все в админскую
 // панель»). Данные — GET /admin/model-usage (только суперадмин). Вызовы модели без цены в сумму
@@ -174,7 +175,9 @@ function Journal({ calls, purposeName, title }: {
                 </td>
                 <td className="whitespace-nowrap py-1.5 pr-3 text-ink">{purposeName(c.purpose)}</td>
                 <td className="max-w-[260px] truncate py-1.5 pr-3 text-ink-soft">{title(c.meeting_id)}</td>
-                <td className="whitespace-nowrap py-1.5 pr-3 font-mono text-ink-mute">{c.model}</td>
+                <td className="whitespace-nowrap py-1.5 pr-3 font-mono text-ink-mute" title={c.group_id ?? undefined}>
+                  <UsageModelLabel provider={c.provider} model={c.model} source={c.source} />
+                </td>
                 <td className="whitespace-nowrap py-1.5 text-right font-mono text-ink-soft">{c.usd === null ? "?" : usd(c.usd)}</td>
               </tr>
             ))}

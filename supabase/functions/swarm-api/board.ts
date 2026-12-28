@@ -32,7 +32,7 @@ import { createTask, listTasksWithTotal } from "../_shared/tasks/db.ts";
 import { todayInTz } from "../_shared/tasks/recurrence.ts";
 import { COUNTRY_NAMES } from "../_shared/countries.ts";
 import { parseBoardConfig, RECORDER_BOARD_KEY } from "../_shared/board-config.ts";
-import { transcribeShortClip } from "../_shared/short-transcribe.ts";
+import { type ShortTranscript, transcribeShortClip } from "../_shared/short-transcribe.ts";
 import { normalizeVoiceTask } from "../_shared/voice-task.ts";
 import { parseVoiceTask } from "../_shared/voice-task-llm.ts";
 import { resolvePersonNames } from "../_shared/users/display-name.ts";
@@ -214,9 +214,11 @@ async function handleVoice(ctx: BoardContext, req: Request): Promise<Response> {
 
   const auth = { supabase, groupId };
   let heard: string;
+  let stt: ShortTranscript;
   try {
     // Аудио живёт только в памяти этого запроса: ни Storage, ни база его не получают.
-    ({ text: heard } = await transcribeShortClip(auth, audio, `voice.${ext}`, { lang }));
+    stt = await transcribeShortClip(auth, audio, `voice.${ext}`, { lang });
+    heard = stt.text;
   } catch (e) {
     console.error("[tasks/voice] расшифровка не удалась:", e instanceof Error ? e.message : String(e));
     return err("transcription_unavailable", origin);
@@ -258,6 +260,7 @@ async function handleVoice(ctx: BoardContext, req: Request): Promise<Response> {
           due_date: task.due_date,
         },
         heard,
+        stt: stt.provenance ?? { provider: "openai", model: stt.model, role: "primary" },
       },
       201,
       origin,

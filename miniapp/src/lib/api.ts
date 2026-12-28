@@ -1,5 +1,6 @@
 import { createTaskLifecycleApi } from "./taskLifecycleApi";
 import { createScribaNotificationsApi } from "./scribaNotificationsApi";
+import { createTextProviderApi } from "./textProviderApi";
 import { requestMeetingsPage, mockMeetingsPage, loadPendingMeetingPages } from "./meetingsPageRequest";
 import { mockMaps, mockAggregators, mockInspections, mockInspectionDetail, mockQuality } from "./homeQualityDemo";
 import type { CreateTaskInput, UpdateTaskInput, TaskFilters, TaskLabel, TaskFilesList } from "./api-types/tasks";
@@ -3863,6 +3864,7 @@ export async function disconnectGoogle(): Promise<void> {
 }
 
 export const { fetchScribaNotifications, setScribaNotifications } = createScribaNotificationsApi(apiFetch, DEV_MODE);
+export const { fetchTextProvider, saveTextProvider, checkTextProvider, deleteTextProvider } = createTextProviderApi(apiFetch, DEV_MODE);
 let mockAutojoin = false;
 
 /**
@@ -4285,46 +4287,7 @@ function mockModelUsage(from: string, to: string): ModelUsage {
   };
 }
 
-// ── Ключ к нейронке пространства и мастер-админы (#233, этап 3) ──────────────
-// Ключ write-only: сервер отдаёт только статус (last4, когда задан, последняя ошибка), сам ключ — никогда.
-export type WorkspaceKeyStatus = {
-  source: "workspace" | "server";
-  last4: string | null;
-  set_at: string | null;
-  set_by: number | null;
-  last_error: string | null;
-  last_error_at: string | null;
-  /** Режим сервера: при `false` ключи пространств выключены и работает только общий ключ сервера. */
-  own_keys_enabled: boolean;
-  /** Есть ли у сервера общий ключ — на нём работает пространство без своего ключа. */
-  server_key_available: boolean;
-  /** Можно ли сохранить ключ пространства (на сервере задан `WORKSPACE_SECRETS_KEY`, миграция накатана). */
-  storage_available: boolean;
-};
-
-const SERVER_KEY_STATUS: WorkspaceKeyStatus = {
-  source: "server", last4: null, set_at: null, set_by: null, last_error: null, last_error_at: null,
-  own_keys_enabled: true, server_key_available: true, storage_available: true,
-};
-
-export async function fetchWorkspaceKeyStatus(wsId: string): Promise<WorkspaceKeyStatus> {
-  if (DEV_MODE) return SERVER_KEY_STATUS;
-  return apiFetch<WorkspaceKeyStatus>(`/admin/workspaces/${encodeURIComponent(wsId)}/openai-key`);
-}
-
-export async function setWorkspaceKey(wsId: string, key: string): Promise<WorkspaceKeyStatus> {
-  if (DEV_MODE) return { ...SERVER_KEY_STATUS, source: "workspace", last4: key.slice(-4), set_at: new Date().toISOString() };
-  return apiFetch<WorkspaceKeyStatus>(`/admin/workspaces/${encodeURIComponent(wsId)}/openai-key`, {
-    method: "PUT",
-    body: JSON.stringify({ key }),
-  });
-}
-
-export async function clearWorkspaceKey(wsId: string): Promise<WorkspaceKeyStatus> {
-  if (DEV_MODE) return SERVER_KEY_STATUS;
-  return apiFetch<WorkspaceKeyStatus>(`/admin/workspaces/${encodeURIComponent(wsId)}/openai-key`, { method: "DELETE" });
-}
-
+// ── Мастер-админы (#233) ───────────────────────────────────────────────────
 export type MasterAdmin = {
   telegram_id: number;
   added_by: number | null;

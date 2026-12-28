@@ -33,7 +33,7 @@ async function loadRows(
   for (let from = 0; from < MAX_ROWS; from += PAGE) {
     let query = supabase.from("model_usage")
       .select(
-        `created_at, kind, model, purpose, meeting_id, prompt_tokens, completion_tokens, audio_seconds, ${USAGE_COST_COLUMNS}`,
+        `created_at, kind, model, provider, key_source, group_id, cached_tokens, cache_creation_tokens, purpose, meeting_id, prompt_tokens, completion_tokens, audio_seconds, ${USAGE_COST_COLUMNS}`,
       )
       .gte("created_at", since).lt("created_at", until);
     if (groupId !== null) query = query.eq("group_id", groupId);

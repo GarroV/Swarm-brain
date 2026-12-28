@@ -12,6 +12,7 @@ export type FakeDb = {
 };
 
 const KEYS: Record<string, string[]> = {
+  workspace_text_provider: ["group_id"],
   workspace_secrets: ["group_id", "kind"],
   master_admins: ["telegram_id"],
   workspaces: ["id"],
@@ -26,6 +27,7 @@ export function makeFakeDb(
 ): FakeDb {
   const tables: Record<string, Row[]> = {
     workspaces: [],
+    workspace_text_provider: [],
     workspace_secrets: [],
     master_admins: [],
     master_admin_events: [],

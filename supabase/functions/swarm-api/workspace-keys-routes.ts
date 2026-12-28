@@ -9,6 +9,14 @@
 //     только мастер-админ (мастер заводит пространства и назначает их админов; решение 19.10.2026).
 // Ключ в ответах и логах не появляется никогда: ни в статусе, ни в ошибках.
 
+import {
+  configureTextProvider,
+  recheckTextProvider,
+  removeTextProvider,
+  textChannel,
+  TextProviderError,
+  textProviderStatus,
+} from "../_shared/text-provider.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { clearOpenAIKey, keyStatus, setOpenAIKey, WorkspaceKeyError } from "../_shared/workspace-keys.ts";
 import { keyIssues, stalledMeetings } from "../_shared/ai-health.ts";
@@ -44,6 +52,36 @@ export async function handleWorkspaceKeysRoutes(
   resolveNames: ResolveNames = () => Promise.resolve(new Map()),
 ): Promise<Response | null> {
   try {
+    const textMatch = routePath.match(/^\/admin\/workspaces\/([^/]+)\/text-provider(\/check)?$/);
+    if (textMatch) {
+      const wsId = textMatch[1];
+      if (!actor.telegramId) return apiErr(401, "Unauthorized", origin);
+      if (!canManageWorkspace(actor, wsId)) return apiErr(404, "Workspace not found", origin);
+      const { data } = await supabase.from("workspaces").select("id").eq("id", wsId).maybeSingle();
+      if (!data) return apiErr(404, "Workspace not found", origin);
+      try {
+        if (textMatch[2] && req.method === "POST") {
+          return json(
+            await recheckTextProvider(supabase, wsId, textChannel(await readBody(req) ?? {}), deps.fetchImpl),
+            200,
+            origin,
+          );
+        }
+        if (!textMatch[2] && req.method === "GET") return json(await textProviderStatus(supabase, wsId), 200, origin);
+        if (!textMatch[2] && req.method === "DELETE") {
+          return json(await removeTextProvider(supabase, wsId, textChannel(await readBody(req) ?? {})), 200, origin);
+        }
+        if (!textMatch[2] && req.method === "PUT") {
+          const body = await readBody(req);
+          if (!body) return apiErr(400, "Invalid JSON", origin);
+          return json(await configureTextProvider(supabase, wsId, body, actor.telegramId, deps.fetchImpl), 200, origin);
+        }
+        return apiErr(405, "Method not allowed", origin);
+      } catch (e) {
+        if (e instanceof TextProviderError) return apiErr(e.status, e.code, origin, e.code);
+        throw e;
+      }
+    }
     const keyMatch = routePath.match(KEY_ROUTE);
     if (keyMatch) return await handleKeyRoute(supabase, req, keyMatch[1], actor, origin, deps);
     if (routePath === HEALTH_ROUTE && req.method === "GET") return await handleHealthRoute(supabase, actor, origin);

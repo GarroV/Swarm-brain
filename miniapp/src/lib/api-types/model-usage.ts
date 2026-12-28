@@ -33,6 +33,11 @@ export type ModelUsage = {
 };
 
 export type UsageCall = {
+  provider?: string;
+  source?: string | null;
+  group_id?: string | null;
+  cached_tokens?: number | null;
+  cache_creation_tokens?: number | null;
   at: string;
   purpose: string;
   model: string;

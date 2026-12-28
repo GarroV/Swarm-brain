@@ -1,3 +1,4 @@
+import { textFetch } from "../_shared/text-fetch.ts";
 import { addKnowledge, type AddKnowledgeArgs } from "./knowledge-add.ts";
 import { reportPrivacyFields } from "../_shared/entries/report-privacy.ts";
 import { toolGetEmployeeReport } from "./tasks/employee-report.ts";
@@ -65,7 +66,6 @@ import {
   toolPublishDraftMeeting,
   toolUpdateDraftMeeting,
 } from "./meetings.ts";
-
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
@@ -169,7 +169,7 @@ async function chatComplete(
   if (opts.temperature !== undefined) body.temperature = opts.temperature;
   if (opts.json) body.response_format = { type: "json_object" };
   const key = await openAIKeyHandle(supabase, groupId);
-  const res = await externalFetch("https://api.openai.com/v1/chat/completions", {
+  const res = await textFetch(key, "https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key.key}` },
     body: JSON.stringify(body),

@@ -92,8 +92,9 @@ Deno.test("MCP report flow: token roles, discovery, direct calls, spoof rejectio
         completed_at: "2026-10-21T00:00:00Z",
         due_date: "2026-10-22",
       }];
-    } else if (table === "workspace_secrets" || table === "ai_key_health") rows = [];
-    else {
+    } else if (table === "workspace_secrets" || table === "workspace_text_provider" || table === "ai_key_health") {
+      rows = [];
+    } else {
       unexpected.push(String(table));
       throw new Error(`Unexpected fixture request ${table}`);
     }

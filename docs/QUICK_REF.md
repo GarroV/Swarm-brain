@@ -6,6 +6,12 @@
 
 # Swarm Brain — Quick Reference
 
+**STT резерв Officina (28.12.2026, по умолчанию выключен):** части встреч, диктовка задач и voice бота остаются
+на OpenAI, при разрешённом availability/quota отказе — resumable Officina job.
+Включение: выделенный `OFFICINA_STT_TOKEN` + UUID пространств в
+`OFFICINA_STT_GROUP_IDS`; ключ Swarm пока не подтверждён. Контракт, ограничения
+таймкодов, checkpoints, проверки и rollback — [ARCHITECTURE §Резерв STT Officina](ARCHITECTURE.md#резерв-stt-officina-28122026-подготовлен-включение-требует-отдельного-ключа).
+
 **Scriba, ошибка проверки входа (14.12.2026):** технический `probeCrashed` больше не означает слетевший Google-вход.
 Подтверждённый отказ и ошибка проверки хранятся отдельно; старый ложный `broken` мигрирует при чтении.
 `SCRIBA_MEETING_NETWORK_POOL` резервирует изолированные сети встреч вне общего пула Docker.
@@ -609,3 +615,7 @@ deno test -A supabase/functions/_shared/tasks/sprint-closed-carry.test.ts
 через `next/font/local` из `miniapp/src/fonts/`. Файлы WOFF2 и OFL закреплены
 в репозитории; `manifest.json` хранит происхождение и SHA-256. Unicode-сабсеты
 собираются в прежние публичные CSS-переменные с исходными fallback-метриками.
+
+**Anthropic text provider (28.12.2026):** admin workspace text-provider, encrypted workspace_secrets, explicit provider/model, no implicit fallback; STT/embeddings OpenAI. [Настройка и выпуск](reference/anthropic-text-provider.md).
+
+**Дневной выпуск (28.12.2026):** ALLOW_DAYTIME_DEPLOY=1 обходит только часы; source/migration/activity gates обязательны, FORCE и другие override-комбинации запрещены. [Контракт](DEPLOY.md#дневной-выпуск-без-обхода-остальных-gates).
