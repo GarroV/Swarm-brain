@@ -3791,3 +3791,10 @@ Windows-приложение и его отдельная линия выпус�
 ### Явный текстовый провайдер (28.12.2026)
 
 `_shared/text-provider.ts` хранит выбор в `workspace_text_provider` и секрет в прежнем `workspace_secrets`; `text-fetch.ts` маршрутизирует все текстовые callsites через native `anthropic-messages.ts` или прежний OpenAI. STT/embeddings остаются отдельным OpenAI путём. Удаление сохраняет disabled, возврат legacy требует подтверждения. Миграция `20261228180000_workspace_text_provider.sql` аддитивна. Контракт, права, стоимость, ограничения SSE и безопасный откат: [runbook](reference/anthropic-text-provider.md).
+
+Серверный reserve для legacy/server primary: `ANTHROPIC_API_KEY`,
+`ANTHROPIC_RESERVE_MODEL`, явный `ANTHROPIC_RESERVE_ENABLED=on` и
+`ANTHROPIC_RESERVE_GROUP_IDS` canary allowlist. Наличие любой tenant-selection
+исключает неявное наследование сервера, в том числе после disable/delete.
+Own workspace primary никогда не заимствует серверный reserve. Маска серверного
+секрета не передаётся workspace-admin. Настройка/доступ — в runbook текстовых каналов.

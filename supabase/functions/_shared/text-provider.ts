@@ -64,10 +64,33 @@ export async function resolveTextProvider(db: SupabaseClient, groupId?: string |
   if (!groupId || !selection.model) throw new TextProviderError("provider_unavailable");
   return await credential(db, groupId, "openai", selection.model);
 }
-export async function resolveReserveProvider(db: SupabaseClient, groupId?: string | null) {
+// Server reserve is opt-in and allowlisted for canary workspaces. An explicit tenant row always overrides it.
+async function inheritsServerReserve(db: SupabaseClient, groupId: string | null | undefined, primarySource: string) {
+  if (!groupId || primarySource !== "server" || Deno.env.get("ANTHROPIC_RESERVE_ENABLED") !== "on") return false;
+  const groups = (Deno.env.get("ANTHROPIC_RESERVE_GROUP_IDS") ?? "").split(",").map((value) => value.trim());
+  if (!groups.includes(groupId)) return false;
+  const { data, error } = await db.from("workspace_text_provider").select("group_id").eq("group_id", groupId)
+    .maybeSingle();
+  if (error) throw new TextProviderError("storage_unavailable", 503);
+  return !data;
+}
+export async function reserveEnabled(db: SupabaseClient, groupId: string | null | undefined, primarySource: string) {
+  return (await textSelection(db, groupId)).reserve_enabled || await inheritsServerReserve(db, groupId, primarySource);
+}
+export async function resolveReserveProvider(db: SupabaseClient, groupId?: string | null, primarySource = "workspace") {
   const selection = await textSelection(db, groupId);
-  if (!selection.reserve_enabled || !groupId) return null;
-  return await credential(db, groupId, "anthropic", selection.reserve_model ?? TEXT_MODELS.anthropic);
+  if (selection.reserve_enabled && groupId) {
+    return await credential(db, groupId, "anthropic", selection.reserve_model ?? TEXT_MODELS.anthropic);
+  }
+  if (!await inheritsServerReserve(db, groupId, primarySource)) return null;
+  const key = Deno.env.get("ANTHROPIC_API_KEY")?.trim();
+  if (!key) throw new TextProviderError("key_missing");
+  return {
+    provider: "anthropic" as const,
+    model: Deno.env.get("ANTHROPIC_RESERVE_MODEL")?.trim() || TEXT_MODELS.anthropic,
+    key,
+    source: "server" as const,
+  };
 }
 async function channelStatus(db: SupabaseClient, groupId: string, selection: TextSelection, channel: Channel) {
   const kind = channel === "primary" ? "openai" : "anthropic";
@@ -94,10 +117,23 @@ async function channelStatus(db: SupabaseClient, groupId: string, selection: Tex
 }
 export async function textProviderStatus(db: SupabaseClient, groupId: string) {
   const selection = await textSelection(db, groupId);
+  const primary = await channelStatus(db, groupId, selection, "primary");
+  const reserve = await channelStatus(db, groupId, selection, "reserve");
+  const inherited = await inheritsServerReserve(db, groupId, primary.source);
   return {
-    primary: await channelStatus(db, groupId, selection, "primary"),
-    reserve: await channelStatus(db, groupId, selection, "reserve"),
-    reserve_enabled: selection.reserve_enabled,
+    primary,
+    reserve: inherited
+      ? {
+        ...reserve,
+        provider: "anthropic",
+        source: "server",
+        model: Deno.env.get("ANTHROPIC_RESERVE_MODEL")?.trim() || TEXT_MODELS.anthropic,
+        last4: null,
+        checked_at: null,
+        check_status: null,
+      }
+      : reserve,
+    reserve_enabled: inherited || selection.reserve_enabled,
   };
 }
 export async function checkProviderKey(

@@ -6,7 +6,7 @@ import {
   type ChatRequest,
   normalizedAnthropic,
 } from "./anthropic-messages.ts";
-import { providerFailure, TextProviderError } from "./text-provider.ts";
+import { providerFailure, type TextProvider, TextProviderError } from "./text-provider.ts";
 import { recordModelUsage } from "./model-usage.ts";
 import { assertModelAllowed } from "./model-scope.ts";
 const response = (body: unknown, status = 200) =>
@@ -35,7 +35,8 @@ export async function textFetch(
     usage: { ...opts.usage, ...(config ? { source: "workspace", provider: "openai" } : {}) },
   };
   let primary: Response | undefined;
-  let native = config?.provider === "anthropic" ? config : null;
+  let native: { provider: TextProvider; model: string; key: string; source: "workspace" | "server" } | null =
+    config?.provider === "anthropic" ? config : null;
   if (!native) {
     try {
       primary = await externalFetch(url, primaryInit, primaryOpts);
@@ -81,7 +82,7 @@ export async function textFetch(
   await (opts.recordUsageFn ?? recordModelUsage)(endpoint, nativeInit, res, {
     ...opts.usage,
     provider: "anthropic",
-    source: "workspace",
+    source: configNative.source,
   });
   const data = await res.json().catch(() => null) as AnthropicMessage;
   let normalized;

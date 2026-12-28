@@ -166,3 +166,27 @@ Deno.test("admin HTTP configure/check/replace/remove readbacks are masked", asyn
   assertEquals((await call("DELETE", { channel: "reserve" })).reserve.provider, "disabled");
   assertEquals(checks, 3);
 });
+
+Deno.test("server reserve: allowlisted server primary only; tenant disable/delete always wins", async () => {
+  const db = setup();
+  const { reserveEnabled } = await import("../_shared/text-provider.ts");
+  Deno.env.set("ANTHROPIC_RESERVE_ENABLED", "on");
+  Deno.env.set("ANTHROPIC_RESERVE_GROUP_IDS", "synthetic");
+  Deno.env.set("ANTHROPIC_API_KEY", "test-aaaaaaaaaaaaaaaaaaaa0003");
+  try {
+    assertEquals(await reserveEnabled(db.client, "synthetic", "server"), true);
+    assertEquals((await resolveReserveProvider(db.client, "synthetic", "server"))?.source, "server");
+    assertEquals(await resolveReserveProvider(db.client, "foreign", "server"), null);
+    assertEquals(await resolveReserveProvider(db.client, "synthetic", "workspace"), null);
+    const status = await textProviderStatus(db.client, "synthetic");
+    assertEquals(status.reserve.source, "server");
+    assertEquals(status.reserve.last4, null);
+    await removeTextProvider(db.client, "synthetic", "reserve");
+    assertEquals(await reserveEnabled(db.client, "synthetic", "server"), false);
+    assertEquals(await resolveReserveProvider(db.client, "synthetic", "server"), null);
+  } finally {
+    for (const name of ["ANTHROPIC_RESERVE_ENABLED", "ANTHROPIC_RESERVE_GROUP_IDS", "ANTHROPIC_API_KEY"]) {
+      Deno.env.delete(name);
+    }
+  }
+});

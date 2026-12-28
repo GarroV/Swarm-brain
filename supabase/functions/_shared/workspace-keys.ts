@@ -1,4 +1,4 @@
-import { type CheckStatus, resolveReserveProvider, resolveTextProvider, textSelection } from "./text-provider.ts";
+import { type CheckStatus, reserveEnabled, resolveReserveProvider, resolveTextProvider } from "./text-provider.ts";
 // Ключ к нейронке у пространства (#233). Потребители берут ключ через `getOpenAIKey` /
 // `resolveOpenAIKey`; пока в `workspace_secrets` нет строк, это ровно ключ сервера OPENAI_API_KEY.
 //
@@ -265,8 +265,8 @@ export async function openAIKeyHandle(
     source: resolved.source,
     groupId,
     textConfig: () => resolveTextProvider(supabase, groupId),
-    reserveConfig: () => resolveReserveProvider(supabase, groupId),
-    reserveEnabled: async () => (await textSelection(supabase, groupId)).reserve_enabled,
+    reserveConfig: () => resolveReserveProvider(supabase, groupId, resolved.source),
+    reserveEnabled: () => reserveEnabled(supabase, groupId, resolved.source),
     noteTextOutcome: async (status) => {
       if (!groupId) return;
       const config = await resolveReserveProvider(supabase, groupId);

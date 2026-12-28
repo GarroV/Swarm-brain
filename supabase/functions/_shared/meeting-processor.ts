@@ -1,5 +1,5 @@
 import { textFetch } from "./text-fetch.ts";
-import { resolveTextProvider, textSelection } from "./text-provider.ts";
+import { reserveEnabled, resolveTextProvider } from "./text-provider.ts";
 import { openAIKeyHandle, usageOf } from "./workspace-keys.ts";
 import { labelsOf, micOwnerId, resolveOwnerName } from "./meeting-speaker-context.ts";
 import { type RecordingOrigin, transcriptRecordingOrigin } from "./meeting-transcript-origin.ts";
@@ -248,7 +248,11 @@ export async function chatComplete(system: string, user: string, opts: ChatOpts)
     if (opts.signal?.aborted) throw opts.signal.reason ?? e;
     // Основная модель упала — не теряем тезисы: пробуем запасную (только если основная была gpt-5).
     if (
-      !(await textSelection(opts.auth.supabase, opts.auth.groupId)).reserve_enabled &&
+      !(await reserveEnabled(
+        opts.auth.supabase,
+        opts.auth.groupId,
+        (await resolveOpenAIKey(opts.auth.supabase, opts.auth.groupId)).source,
+      )) &&
       !(await resolveTextProvider(opts.auth.supabase, opts.auth.groupId)) && isGpt5(model) &&
       TEZIS_FALLBACK_MODEL !== model
     ) {
