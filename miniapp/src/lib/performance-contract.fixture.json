@@ -1,0 +1,453 @@
+{
+  "as_of": "2026-11-01",
+  "countries": [
+    {
+      "cc": "BG",
+      "name": "Bulgaria",
+      "as_of": "2026-11-01",
+      "timezone": "Europe/Sofia",
+      "timezone_fallback": false,
+      "periods": {
+        "current": {
+          "from": "2026-11-01",
+          "to": "2026-11-01"
+        },
+        "mom": {
+          "from": "2026-10-01",
+          "to": "2026-10-01"
+        },
+        "yoy": {
+          "from": "2025-11-01",
+          "to": "2025-11-01"
+        }
+      },
+      "metrics": {
+        "revenue": {
+          "unit": "currency",
+          "current": {
+            "value": "123",
+            "status": "partial",
+            "coverage": {
+              "covered_units": null,
+              "expected_units": null
+            },
+            "loaded_at": null,
+            "stale": true,
+            "source": "dodois",
+            "reason": "unknown_coverage",
+            "currency": "EUR",
+            "aggregation": "sum"
+          },
+          "mom": {
+            "value": "100",
+            "status": "partial",
+            "coverage": {
+              "covered_units": null,
+              "expected_units": null
+            },
+            "loaded_at": null,
+            "stale": true,
+            "source": "dodois",
+            "reason": "unknown_coverage",
+            "currency": "EUR",
+            "aggregation": "sum",
+            "delta": null,
+            "delta_pct": null,
+            "comparison_status": "partial"
+          },
+          "yoy": {
+            "value": "80",
+            "status": "partial",
+            "coverage": {
+              "covered_units": null,
+              "expected_units": null
+            },
+            "loaded_at": null,
+            "stale": true,
+            "source": "dodois",
+            "reason": "unknown_coverage",
+            "currency": "EUR",
+            "aggregation": "sum",
+            "delta": null,
+            "delta_pct": null,
+            "comparison_status": "partial"
+          }
+        },
+        "orders": {
+          "unit": "count",
+          "current": {
+            "value": null,
+            "status": "unavailable",
+            "coverage": null,
+            "loaded_at": null,
+            "stale": null
+          },
+          "mom": {
+            "value": null,
+            "status": "unavailable",
+            "coverage": null,
+            "loaded_at": null,
+            "stale": null,
+            "delta": null,
+            "delta_pct": null,
+            "comparison_status": "unavailable"
+          },
+          "yoy": {
+            "value": null,
+            "status": "unavailable",
+            "coverage": null,
+            "loaded_at": null,
+            "stale": null,
+            "delta": null,
+            "delta_pct": null,
+            "comparison_status": "unavailable"
+          }
+        },
+        "delivery_seconds": {
+          "unit": "seconds",
+          "current": {
+            "value": null,
+            "status": "unavailable",
+            "coverage": null,
+            "loaded_at": null,
+            "stale": null
+          },
+          "mom": {
+            "value": null,
+            "status": "unavailable",
+            "coverage": null,
+            "loaded_at": null,
+            "stale": null,
+            "delta": null,
+            "delta_pct": null,
+            "comparison_status": "unavailable"
+          },
+          "yoy": {
+            "value": null,
+            "status": "unavailable",
+            "coverage": null,
+            "loaded_at": null,
+            "stale": null,
+            "delta": null,
+            "delta_pct": null,
+            "comparison_status": "unavailable"
+          }
+        },
+        "restaurant_cooking_seconds": {
+          "unit": "seconds",
+          "current": {
+            "value": null,
+            "status": "unavailable",
+            "coverage": null,
+            "loaded_at": null,
+            "stale": null
+          },
+          "mom": {
+            "value": null,
+            "status": "unavailable",
+            "coverage": null,
+            "loaded_at": null,
+            "stale": null,
+            "delta": null,
+            "delta_pct": null,
+            "comparison_status": "unavailable"
+          },
+          "yoy": {
+            "value": null,
+            "status": "unavailable",
+            "coverage": null,
+            "loaded_at": null,
+            "stale": null,
+            "delta": null,
+            "delta_pct": null,
+            "comparison_status": "unavailable"
+          }
+        },
+        "stops_seconds": {
+          "unit": "seconds",
+          "current": {
+            "value": null,
+            "status": "unavailable",
+            "coverage": null,
+            "loaded_at": null,
+            "stale": null
+          },
+          "mom": {
+            "value": null,
+            "status": "unavailable",
+            "coverage": null,
+            "loaded_at": null,
+            "stale": null,
+            "delta": null,
+            "delta_pct": null,
+            "comparison_status": "unavailable"
+          },
+          "yoy": {
+            "value": null,
+            "status": "unavailable",
+            "coverage": null,
+            "loaded_at": null,
+            "stale": null,
+            "delta": null,
+            "delta_pct": null,
+            "comparison_status": "unavailable"
+          }
+        },
+        "stops_count": {
+          "unit": "count",
+          "current": {
+            "value": null,
+            "status": "unavailable",
+            "coverage": null,
+            "loaded_at": null,
+            "stale": null
+          },
+          "mom": {
+            "value": null,
+            "status": "unavailable",
+            "coverage": null,
+            "loaded_at": null,
+            "stale": null,
+            "delta": null,
+            "delta_pct": null,
+            "comparison_status": "unavailable"
+          },
+          "yoy": {
+            "value": null,
+            "status": "unavailable",
+            "coverage": null,
+            "loaded_at": null,
+            "stale": null,
+            "delta": null,
+            "delta_pct": null,
+            "comparison_status": "unavailable"
+          }
+        },
+        "certificates_count": {
+          "unit": "count",
+          "current": {
+            "value": null,
+            "status": "unavailable",
+            "coverage": null,
+            "loaded_at": null,
+            "stale": null
+          },
+          "mom": {
+            "value": null,
+            "status": "unavailable",
+            "coverage": null,
+            "loaded_at": null,
+            "stale": null,
+            "delta": null,
+            "delta_pct": null,
+            "comparison_status": "unavailable"
+          },
+          "yoy": {
+            "value": null,
+            "status": "unavailable",
+            "coverage": null,
+            "loaded_at": null,
+            "stale": null,
+            "delta": null,
+            "delta_pct": null,
+            "comparison_status": "unavailable"
+          }
+        }
+      },
+      "daily": {
+        "current": [
+          {
+            "date": "2026-11-01",
+            "metrics": {
+              "revenue": {
+                "value": "123",
+                "status": "partial",
+                "coverage": {
+                  "covered_units": null,
+                  "expected_units": null
+                },
+                "loaded_at": null,
+                "stale": true,
+                "source": "dodois",
+                "reason": "unknown_coverage",
+                "currency": "EUR",
+                "aggregation": "sum"
+              },
+              "orders": {
+                "value": null,
+                "status": "unavailable",
+                "coverage": null,
+                "loaded_at": null,
+                "stale": null
+              },
+              "delivery_seconds": {
+                "value": null,
+                "status": "unavailable",
+                "coverage": null,
+                "loaded_at": null,
+                "stale": null
+              },
+              "restaurant_cooking_seconds": {
+                "value": null,
+                "status": "unavailable",
+                "coverage": null,
+                "loaded_at": null,
+                "stale": null
+              },
+              "stops_seconds": {
+                "value": null,
+                "status": "unavailable",
+                "coverage": null,
+                "loaded_at": null,
+                "stale": null
+              },
+              "stops_count": {
+                "value": null,
+                "status": "unavailable",
+                "coverage": null,
+                "loaded_at": null,
+                "stale": null
+              },
+              "certificates_count": {
+                "value": null,
+                "status": "unavailable",
+                "coverage": null,
+                "loaded_at": null,
+                "stale": null
+              }
+            }
+          }
+        ],
+        "mom": [
+          {
+            "date": "2026-10-01",
+            "metrics": {
+              "revenue": {
+                "value": "100",
+                "status": "partial",
+                "coverage": {
+                  "covered_units": null,
+                  "expected_units": null
+                },
+                "loaded_at": null,
+                "stale": true,
+                "source": "dodois",
+                "reason": "unknown_coverage",
+                "currency": "EUR",
+                "aggregation": "sum"
+              },
+              "orders": {
+                "value": null,
+                "status": "unavailable",
+                "coverage": null,
+                "loaded_at": null,
+                "stale": null
+              },
+              "delivery_seconds": {
+                "value": null,
+                "status": "unavailable",
+                "coverage": null,
+                "loaded_at": null,
+                "stale": null
+              },
+              "restaurant_cooking_seconds": {
+                "value": null,
+                "status": "unavailable",
+                "coverage": null,
+                "loaded_at": null,
+                "stale": null
+              },
+              "stops_seconds": {
+                "value": null,
+                "status": "unavailable",
+                "coverage": null,
+                "loaded_at": null,
+                "stale": null
+              },
+              "stops_count": {
+                "value": null,
+                "status": "unavailable",
+                "coverage": null,
+                "loaded_at": null,
+                "stale": null
+              },
+              "certificates_count": {
+                "value": null,
+                "status": "unavailable",
+                "coverage": null,
+                "loaded_at": null,
+                "stale": null
+              }
+            }
+          }
+        ],
+        "yoy": [
+          {
+            "date": "2025-11-01",
+            "metrics": {
+              "revenue": {
+                "value": "80",
+                "status": "partial",
+                "coverage": {
+                  "covered_units": null,
+                  "expected_units": null
+                },
+                "loaded_at": null,
+                "stale": true,
+                "source": "dodois",
+                "reason": "unknown_coverage",
+                "currency": "EUR",
+                "aggregation": "sum"
+              },
+              "orders": {
+                "value": null,
+                "status": "unavailable",
+                "coverage": null,
+                "loaded_at": null,
+                "stale": null
+              },
+              "delivery_seconds": {
+                "value": null,
+                "status": "unavailable",
+                "coverage": null,
+                "loaded_at": null,
+                "stale": null
+              },
+              "restaurant_cooking_seconds": {
+                "value": null,
+                "status": "unavailable",
+                "coverage": null,
+                "loaded_at": null,
+                "stale": null
+              },
+              "stops_seconds": {
+                "value": null,
+                "status": "unavailable",
+                "coverage": null,
+                "loaded_at": null,
+                "stale": null
+              },
+              "stops_count": {
+                "value": null,
+                "status": "unavailable",
+                "coverage": null,
+                "loaded_at": null,
+                "stale": null
+              },
+              "certificates_count": {
+                "value": null,
+                "status": "unavailable",
+                "coverage": null,
+                "loaded_at": null,
+                "stale": null
+              }
+            }
+          }
+        ]
+      },
+      "lfl": [],
+      "loads": [],
+      "units": []
+    }
+  ]
+}
