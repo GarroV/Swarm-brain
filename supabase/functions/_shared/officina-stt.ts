@@ -1,6 +1,7 @@
 // Existing OFFICINA public SDK wire contract; fixed endpoint, no redirects/retries.
-import { Client } from "npm:@modelcontextprotocol/sdk@1.32.1/client/index.js";
-import { StreamableHTTPClientTransport } from "npm:@modelcontextprotocol/sdk@1.32.1/client/streamableHttp.js";
+// MCP SDK грузится лениво, только когда резерв реально зовут: статический импорт тяжёлого npm-пакета
+// при каждом холодном старте meeting-process выедал лимит CPU, и обработчик гиб до начала работы (28.12.2026).
+import type { Client } from "npm:@modelcontextprotocol/sdk@1.32.1/client/index.js";
 import { type OfficinaPort, type ReserveState, reserveUuid, SttFailure } from "./stt-reserve.ts";
 
 const BASE = "https://officina.vasiliy-garro.workers.dev";
@@ -115,6 +116,10 @@ export class OfficinaStt implements OfficinaPort {
   async call(name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<Record<string, unknown>> {
     signal.throwIfAborted();
     if (!this.client) {
+      const [{ Client }, { StreamableHTTPClientTransport }] = await Promise.all([
+        import("npm:@modelcontextprotocol/sdk@1.32.1/client/index.js"),
+        import("npm:@modelcontextprotocol/sdk@1.32.1/client/streamableHttp.js"),
+      ]);
       this.client = new Client({ name: "swarm-stt-reserve", version: "1.0.0" });
       await this.client.connect(
         new StreamableHTTPClientTransport(new URL(BASE + "/mcp"), {
