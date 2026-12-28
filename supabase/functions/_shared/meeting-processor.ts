@@ -33,7 +33,7 @@ import { rivalOwnershipPatch, settleRival } from "./meeting-rival.ts";
 import { recordedByOf } from "./recorded-by.ts";
 import { claimLeaseUntil } from "./meeting-lease.ts";
 import { isLeaseLost, LEASE_STALE_MS, ProcessingLease, rethrowIfLeaseLost } from "./meeting-processing-lease.ts";
-import { isPartPending, MAX_PART_ATTEMPTS, registerPartFailure, skipIfTooShort } from "./audio-part-guard.ts";
+import { isPartPending, registerPartFailure, skipIfTooShort } from "./audio-part-guard.ts";
 import { externalFetch } from "./external-fetch.ts";
 import { notifyPerson } from "./notify-person.ts";
 import { noteOpenAIFailure, noteOpenAIResponse, resolveOpenAIKey } from "./workspace-keys.ts";
@@ -752,15 +752,10 @@ async function meetingStep(
           await requeueLost(supabase, meetingId, state);
           return { claimed: true, done: true };
         }
-        if (state.parts.some((p) => !p.done && p.sttReserve && p.attempts >= MAX_PART_ATTEMPTS)) {
-          await markFailed(lease, m, state);
-          return await finishAndPromote(supabase, meetingId);
-        }
-        if (batch.some((p) => !p.done && p.sttReserve)) return { claimed: true, done: false };
-      }
-      if (state.parts.some((p) => !p.done && p.sttReserve && p.attempts >= MAX_PART_ATTEMPTS)) {
-        await markFailed(lease, m, state);
-        return await finishAndPromote(supabase, meetingId);
+        // Кусок, который резерв не смог расшифровать за MAX_PART_ATTEMPTS, пропускается poison-guard так же,
+        // как на основном канале: встреча идёт дальше с остальными кусками (28.12.2026: OFFICINA падала
+        // на почти пустых кусках по 5 КБ и валила всю встречу). Провал — только если не вышло ни одного куска.
+        if (batch.some((p) => !p.done && !p.skipped && p.sttReserve)) return { claimed: true, done: false };
       }
       const recoverable = state.parts.filter((p) => isPartPending(p));
       if (recoverable.length > 0) return { claimed: true, done: false }; // ещё есть части — продолжит следующий тик
