@@ -348,6 +348,9 @@ Deno.serve(async (req: Request) => {
   // Остальные функции живут на стандартных лимитах.
   const cpuLimits: Record<string, { cpuTimeSoftLimitMs: number; cpuTimeHardLimitMs: number }> = {
     "market-ingest": { cpuTimeSoftLimitMs: 20_000, cpuTimeHardLimitMs: 30_000 },
+    // meeting-process: шаг встречи с резервами (OFFICINA STT, Claude) не укладывался в стандартный
+    // лимит CPU, воркер гиб на середине шага (28.12.2026).
+    "meeting-process": { cpuTimeSoftLimitMs: 20_000, cpuTimeHardLimitMs: 30_000 },
   }
   // Keep the wall clock above the 150s request idle timeout configured in Compose.
   const workerTimeoutMs = 400_000
