@@ -1,4 +1,5 @@
 import { mcpApiFetch } from "./api";
+import { requestPerformance } from "./performance-request";
 
 export const PERFORMANCE_METRICS = ["revenue", "orders", "delivery_seconds", "restaurant_cooking_seconds", "stops_seconds", "certificates_count"] as const;
 export type PerformanceMetric = typeof PERFORMANCE_METRICS[number];
@@ -21,10 +22,8 @@ export type PerformanceCountry = {
 };
 export type PerformanceData = { as_of: string | null; countries: PerformanceCountry[] };
 
-export function fetchPerformance(countries: string[], asOf?: string): Promise<PerformanceData> {
-  const params = new URLSearchParams({ countries: [...new Set(countries)].sort().join(",") });
-  if (asOf) params.set("as_of", asOf);
-  return mcpApiFetch(`/performance?${params}`);
+export function fetchPerformance(countries: string[], asOf?: string, signal?: AbortSignal): Promise<PerformanceData> {
+  return requestPerformance(countries, asOf, { signal }, mcpApiFetch);
 }
 
 export { performanceDirection, performanceNumber, performancePeriodLabel } from "./performance-format";

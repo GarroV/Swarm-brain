@@ -65,15 +65,16 @@ export function PerformanceWidget({ codes }: { codes: string[] }) {
   const resourceKey = `${key}|${month}|${attempt}`;
   useEffect(() => {
     let alive = true;
+    const controller = new AbortController();
     const [year, number] = month.split("-").map(Number);
     const last = new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
     const current = new Date().toISOString().slice(0, 7);
     const asOf = month === current ? undefined : last;
-    fetchPerformance(key.split(","), asOf).then(
+    fetchPerformance(key.split(","), asOf, controller.signal).then(
       (data) => { if (alive) setState({ key: resourceKey, data, failed: false }); },
       () => { if (alive) setState({ key: resourceKey, data: null, failed: true }); },
     );
-    return () => { alive = false; };
+    return () => { alive = false; controller.abort(); };
   }, [key, month, resourceKey]);
   const loading = state.key !== resourceKey;
   const countries = loading ? [] : state.data?.countries ?? [];
