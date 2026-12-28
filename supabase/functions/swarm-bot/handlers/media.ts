@@ -1,3 +1,4 @@
+import { encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
 import { textFetch } from "../../_shared/text-fetch.ts";
 import { fileLink, generateSummary, registerUploadedFile, saveEntry, uploadToStorage } from "../lib/storage.ts"; // generateSummary used for multi-chunk docs only
 import { getTelegramFileUrl, sendMessage } from "../lib/telegram.ts";
@@ -7,12 +8,7 @@ import { TgMessage } from "../lib/types.ts";
 import { transcribeBotClip } from "../../_shared/short-transcribe.ts";
 // @ts-ignore - esm.sh module
 import * as XLSX from "https://esm.sh/xlsx@0.18.5";
-import {
-  externalFetch,
-  VIA_OPENAI_CHAT,
-  VIA_TELEGRAM_FILE,
-  VIA_USER_LINK,
-} from "../../_shared/external-fetch.ts";
+import { externalFetch, VIA_OPENAI_CHAT, VIA_TELEGRAM_FILE, VIA_USER_LINK } from "../../_shared/external-fetch.ts";
 import { escapeHtml, sanitizeModelHtml } from "../../_shared/telegram-html.ts";
 
 // Файл залит, но текста из него не достали (не разобрался формат / пусто). Запись всё равно
@@ -47,6 +43,14 @@ async function transcribeAudio(fileId: string, groupId: string) {
 
 async function describeImage(fileId: string, groupId: string): Promise<string> {
   const tgUrl = await getTelegramFileUrl(fileId);
+  // Forward image bytes, never a Telegram download URL containing the bot credential.
+  const image = await externalFetch(tgUrl, { redirect: "error" }, VIA_TELEGRAM_FILE);
+  if (!image.ok) throw new Error("image_unavailable");
+  const mime = image.headers.get("content-type")?.split(";")[0] ?? "image/jpeg";
+  if (!["image/jpeg", "image/png", "image/gif", "image/webp"].includes(mime)) throw new Error("unsupported_image");
+  const bytes = new Uint8Array(await image.arrayBuffer());
+  if (bytes.length > 20000000) throw new Error("image_too_large");
+  const imageUrl = `data:${mime};base64,${encodeBase64(bytes)}`;
   const key = await openAIKeyHandle(supabase, groupId);
   const res = await textFetch(key, "https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -61,7 +65,7 @@ async function describeImage(fileId: string, groupId: string): Promise<string> {
             text:
               "Опиши подробно содержимое этого изображения на русском языке. Если есть текст — выпиши его полностью.",
           },
-          { type: "image_url", image_url: { url: tgUrl } },
+          { type: "image_url", image_url: { url: imageUrl } },
         ],
       }],
       max_tokens: 1000,
