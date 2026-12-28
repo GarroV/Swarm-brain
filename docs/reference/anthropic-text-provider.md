@@ -117,3 +117,7 @@ files/jobs/transcript scopes сам по себе не подтверждает 
 BFF: необходим отдельный поддерживаемый service route и enabled machine actor.
 Личные профили и чужие ключи не являются таким доступом. OFFICINA_STT_GROUP_IDS
 содержит только подтверждённые UUID Swarm, а не principal/scopes Officina.
+
+При переезде пользователя настройки workspace_text_provider остаются в исходном
+пространстве вместе с workspace_secrets; выбор/opt-out и ключи не копируются человеку
+или целевому пространству. Реестр member-move проверяет наличие этого решения.

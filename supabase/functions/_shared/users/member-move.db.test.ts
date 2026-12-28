@@ -51,6 +51,7 @@ const GROUP_ID_TABLES = [
   "tasks",
   "telegram_outbox",
   "workspace_secrets",
+  "workspace_text_provider",
 ];
 
 // Строки фикстуры по таблицам: всё, что лежит в двух тестовых пространствах.

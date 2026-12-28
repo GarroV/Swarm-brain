@@ -3806,3 +3806,7 @@ Own workspace primary никогда не заимствует серверны�
 FORCE/SKIP_ACTIVITY_CHECK/MIGRATIONS_OK, сохраняет source/migration/ACT1/ACT2/ACT3
 и ставит activity-check непосредственно перед functions mutation. Прежние
 флаги работают как раньше без time-only. Контракт и проверки — docs/DEPLOY.md.
+
+Workspace text provider — настройка пространства: при member move остаётся на месте
+вместе с workspace_secrets; ни ключ, ни выбор, ни reserve opt-out не следуют за пользователем.
+HTTP route fixtures Granola и MCP учитывают новый text-fetch port и чтение workspace_text_provider.

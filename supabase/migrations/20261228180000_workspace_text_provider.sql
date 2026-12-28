@@ -1,3 +1,5 @@
+-- Member move policy: workspace_text_provider remains with its workspace, like workspace_secrets.
+-- Moving a user never copies credentials, selection or reserve opt-out into the destination workspace.
 -- Additive: preserve all previous OpenAI ciphertext, AAD, grants and selections.
 alter table public.workspace_secrets drop constraint if exists workspace_secrets_kind_check;
 alter table public.workspace_secrets add constraint workspace_secrets_kind_check check (kind in ('openai', 'anthropic'));

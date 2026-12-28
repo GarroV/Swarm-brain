@@ -10,7 +10,7 @@ const end = index.indexOf("  // ── POST /feedback", start);
 if (start < 0 || end < start) throw new Error("Granola import route boundary changed");
 const moduleSource = [
   "export async function run(ports) {",
-  "const { req, routePath, supabase, telegram_id, groupId, origin, externalFetch,",
+  "const { req, routePath, supabase, telegram_id, groupId, origin, externalFetch, textFetch,",
   "openIntegrationKey, openAIKeyHandle, extractEntryMeta, applyGeneralSentinel,",
   "embed, buildEmbeddingInput, usageOf, wrapUntrustedForModel, findDuplicateMeeting,",
   "VIA_GRANOLA, VIA_OPENAI_CHAT, UNTRUSTED_DATA_RULE, isDemo, userEmail,",
@@ -89,6 +89,11 @@ function fixture(options: Fixture = {}) {
           return Promise.resolve(json({ choices: [{ message: { content: "Synthetic summary" } }] }));
         }
         throw new Error("Unexpected fixture request");
+      },
+      textFetch: (_key: unknown, url: string) => {
+        calls.push(url);
+        assertEquals(url, "https://api.openai.com/v1/chat/completions");
+        return Promise.resolve(json({ choices: [{ message: { content: "Synthetic summary" } }] }));
       },
       openIntegrationKey: () => Promise.resolve("synthetic-fixture"),
       openAIKeyHandle: () => Promise.resolve({ key: "synthetic-fixture", noteResponse: () => Promise.resolve() }),
