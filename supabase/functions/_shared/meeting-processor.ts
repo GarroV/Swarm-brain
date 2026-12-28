@@ -375,6 +375,12 @@ async function saveState(lease: ProcessingLease, state: ProcessState): Promise<b
   });
 }
 
+/** Уведомление записавшему о сбое расшифровки; название встречи — если оно уже есть. */
+export function meetingFailedNote(title: string | null | undefined): string {
+  const name = title?.trim() ? ` «${escapeHtml(title.trim())}»` : "";
+  return `⚠️ Не удалось расшифровать запись встречи${name}. Запись сохранена, мы обработаем её повторно — перезаписывать не нужно.`;
+}
+
 async function markFailed(lease: ProcessingLease, m: MeetingRow, state: ProcessState): Promise<void> {
   const applied = await writeOwn(lease, state.gen, {
     summary_status: "failed",
@@ -382,8 +388,8 @@ async function markFailed(lease: ProcessingLease, m: MeetingRow, state: ProcessS
     updated_at: new Date().toISOString(),
   });
   if (!applied) return; // запись вытеснена — о чужой встрече её владельцу не пишем
-  const note =
-    "⚠️ Не удалось обработать запись встречи — не получилось транскрибировать аудио. Попробуй записать заново.";
+  // Текст согласован владельцем 28.12.2026: запись при сбое расшифровки сохраняется, перезаписывать не нужно.
+  const note = meetingFailedNote(m.title);
   for (const r of m.recorders ?? []) {
     if (r && typeof r.telegram_id === "number") {
       await sendTelegram(lease.supabase, "meeting_failed", r.telegram_id, note).catch(() => {});
