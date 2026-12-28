@@ -6,7 +6,7 @@
 
 # Swarm Brain — Quick Reference
 
-**STT резерв Officina (28.12.2026, по умолчанию выключен):** части встреч остаются
+**STT резерв Officina (28.12.2026, по умолчанию выключен):** части встреч, диктовка задач и voice бота остаются
 на OpenAI, при разрешённом availability/quota отказе — resumable Officina job.
 Включение: выделенный `OFFICINA_STT_TOKEN` + UUID пространств в
 `OFFICINA_STT_GROUP_IDS`; ключ Swarm пока не подтверждён. Контракт, ограничения

@@ -6,7 +6,7 @@
 при quota/spend-limit, 429, 500/502/503/504 или сетевом отказе допускается Officina.
 Ошибки входных данных, авторизации, отказ безопасности и отмена lease резервом
 не обходятся. Anthropic и выбор текстовой модели не управляют STT. Короткая
-диктовка и голосовые бота остаются на прежних маршрутах; embeddings не меняются.
+диктовка задач и голосовые бота используют тот же opt-in резерв; embeddings не меняются.
 
 Реализация: `_shared/meeting-stt-primary.ts` (прежний OpenAI вызов),
 `meeting-stt-routing.ts` (primary/reserve), `stt-reserve.ts` (durable step),
@@ -63,6 +63,60 @@ Officina пока нет: живое включение не подтвержд�
 ошибаются, не переключаются молча на primary); вернуть предыдущее code/env по
 штатному deploy rollback. Checkpoints входят в обычный backup БД, аудио — в
 действующую политику backup/retention; отдельного бесконечного хранения нет.
+
+### Короткие voice flows и точный конфигурационный контракт
+
+`short-transcribe.ts` подключён к `clip-stt-reserve.ts`, который использует
+тот же `routeMeetingStt`/`reserveStep` и неизменённый Officina API. Покрыты все
+найденные текущие STT callsites: части встреч; `POST /tasks/voice` (диктовка
+задачи рекордера/веба через `transcribeShortClip`); голосовые Telegram-бота
+(`handlers/media.ts` → `transcribeBotClip`). Primary короткой диктовки остаётся
+`gpt-transcribe` с прежним model-compatibility fallback на `whisper-1`; primary
+бота — `whisper-1` с verbose-фильтром. Availability/spend-limit переходит на
+Officina напрямую, без дополнительного OpenAI model-fallback. В каждом OpenAI
+вызове одна попытка, 40 с; общий интерактивный запрос ограничен 60 с, ожидание
+Officina — максимум 16 шагов с паузой 2 с. Нормальный primary не зовёт резерв.
+
+У короткого запроса нет meeting process_state: checkpoint живёт в запросе,
+а повтор того же аудио/пространства/purpose восстанавливает тот же remote
+idempotency key. После timeout возвращается прежняя ошибка недоступности,
+задача/entry не создаётся по частичному результату. Поздний Officina job сам
+ничего в Swarm не сохраняет и не рассылает. Helper повторяет только ожидание STT,
+никогда не повторяет createTask/saveEntry/sendMessage. Повтор всего внешнего
+запроса сохраняет прежние гарантии входного endpoint; новый механизм дедупа
+бизнес-записей этим изменением не вводится. Исходник задачи по-прежнему в памяти
+запроса; исходник бота остаётся Telegram fileId. Bot entry сохраняет provenance
+в metadata.stt, ответ /tasks/voice содержит stt (provider/model/role/jobId/SHA);
+схема tasks не меняется. Новых пользовательских строк нет.
+
+**Две разные модели доступа:**
+
+| Настройка | Значение и назначение |
+| --- | --- |
+| `OFFICINA_STT_GROUP_IDS` | UUID пространств **Swarm**, через запятую: meetings.group_id, BoardContext.groupId, groupId бота; не Telegram chat ID, не principal Officina и не scopes |
+| `OFFICINA_STT_TOKEN` | Секретный выделенный Swarm Bearer Officina; сам ключ связан на стороне Officina с principal/областью, expiry/revocation и набором прав |
+| Scopes ключа Officina | Для текущего wire минимально files:write, jobs:submit, jobs:read, transcript:read; GET resumable uploads тоже требует files:write; files:read дополнительно для runtime readiness, artifacts:read этому маршруту не нужен |
+
+Слоты env принадлежат Swarm: `/srv/swarm/supabase/functions.env` на Contabo.
+Секрет передаётся штатным защищённым provision, без значений в чате/репозитории,
+без копирования личных Officina профилей. Officina principal не задаётся
+клиентом Swarm: его определяет проверенный ключ. Один allowlist не выдаёт
+прав Officina, один ключ без allowlist не включает резерв. Несколько Swarm
+workspace UUID в списке сознательно разделяют один выделенный Officina principal;
+для раздельной изоляции principal понадобится отдельное согласованное расширение
+конфигурации, текущий single-secret контракт его не имитирует.
+
+Порядок интегратора после подтверждения служебного доступа: проверить ownership,
+principal и scopes без вывода ключа; установить два слота только для одобренных
+Swarm пространств; применить штатный `swarm_server env-reload` (обычный restart
+не перечитывает env); проверить короткий synthetic STT без реальных встреч,
+сообщений и бизнес-записей. До этого резерв остаётся выключен. Для отключения
+очистить allowlist и перечитать env; незавершённые meeting checkpoints сохраняются.
+Адресные проверки delta: `deno test --allow-env
+supabase/functions/_shared/short-transcribe-reserve.test.ts
+supabase/functions/_shared/short-transcribe.test.ts` — 11 passed; type-check
+`swarm-bot/index.ts` и `swarm-api/board.ts`. Ни credentials, ни runtime этим
+коммитом не менялись, живой inference не запускался.
 
 Поиск исходной задачи: `docs/BACKLOG.md`, tasks/progress, Git history и read-only
 MCP проекта Swarm Brain не выявил отдельной задачи Officina reserve. Найдена

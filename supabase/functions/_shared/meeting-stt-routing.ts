@@ -33,7 +33,11 @@ export async function routeMeetingStt(
   const token = opts.token ?? officinaSttToken(groupId);
   if (!part.sttReserve || part.done) {
     try {
-      return { ...await primary(), provenance: { provider: "openai", model: "whisper-1", role: "primary" } };
+      const result = await primary();
+      return {
+        ...result,
+        provenance: result.provenance ?? { provider: "openai", model: "whisper-1", role: "primary" },
+      };
     } catch (error) {
       opts.signal?.throwIfAborted();
       // Re-language pass keeps its existing successful result if OpenAI is down.

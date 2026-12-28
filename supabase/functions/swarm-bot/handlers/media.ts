@@ -4,19 +4,12 @@ import { getTelegramFileUrl, sendMessage } from "../lib/telegram.ts";
 import { supabase } from "../lib/supabase.ts";
 import { openAIKeyHandle, usageOf } from "../../_shared/workspace-keys.ts";
 import { TgMessage } from "../lib/types.ts";
-import {
-  dropConsecutiveRuns,
-  isRepeatedFiller,
-  isSingleTokenSpam,
-  isWhisperHallucination,
-  WHISPER_HALLUCINATION_RE,
-} from "../../_shared/whisper-hallucinations.ts";
+import { transcribeBotClip } from "../../_shared/short-transcribe.ts";
 // @ts-ignore - esm.sh module
 import * as XLSX from "https://esm.sh/xlsx@0.18.5";
 import {
   externalFetch,
   VIA_OPENAI_CHAT,
-  VIA_OPENAI_LONG,
   VIA_TELEGRAM_FILE,
   VIA_USER_LINK,
 } from "../../_shared/external-fetch.ts";
@@ -45,38 +38,11 @@ async function keepFileOnly(
 }
 
 // Ключ OpenAI — пространства человека (#233); своего нет → ключ сервера.
-async function transcribeAudio(fileId: string, groupId: string): Promise<string> {
+async function transcribeAudio(fileId: string, groupId: string) {
   const tgUrl = await getTelegramFileUrl(fileId);
   const audioRes = await externalFetch(tgUrl, {}, VIA_TELEGRAM_FILE);
-  const audioBuffer = await audioRes.arrayBuffer();
-
-  const form = new FormData();
-  form.append("file", new Blob([audioBuffer], { type: "audio/ogg" }), "audio.ogg");
-  form.append("model", "whisper-1");
-  // verbose_json → сегменты с no_speech_prob/avg_logprob: тот же фильтр галлюцинаций, что у встреч
-  // (тишина в голосовом так же даёт ютуб-«титры», которые иначе ушли бы в базу как есть).
-  form.append("response_format", "verbose_json");
-
-  const key = await openAIKeyHandle(supabase, groupId);
-  const res = await externalFetch("https://api.openai.com/v1/audio/transcriptions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key.key}` },
-    body: form,
-  }, { ...VIA_OPENAI_LONG, usage: usageOf(key, "bot:media:long") });
-  await key.noteResponse(res);
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message ?? "Whisper error");
-  const segments = (data.segments ?? []) as Array<{ text: string; no_speech_prob?: number; avg_logprob?: number }>;
-  const kept = segments.filter((s) => !isWhisperHallucination(s.text ?? "", s.no_speech_prob ?? 0, s.avg_logprob ?? 0));
-  // Тот же анти-галлюцинационный слой, что и у встреч: схлопнуть петли одинаковых токенов,
-  // затем отбросить всё, если это повтор-«аутро» или сплошной спам одиночных токенов (тишина).
-  const collapsed = dropConsecutiveRuns(kept, (s) => s.text);
-  const texts = collapsed.map((s) => s.text.trim());
-  const clean = (isRepeatedFiller(texts) || isSingleTokenSpam(texts)) ? "" : texts.join(" ").trim();
-  if (clean) return clean;
-  // Сегментов не было/всё вычищено — фолбэк на плоский text, но не если он сам галлюцинация.
-  const flat = (data.text ?? "").trim();
-  return WHISPER_HALLUCINATION_RE.test(flat) ? "" : flat;
+  if (!audioRes.ok) throw new Error("telegram_audio_unavailable");
+  return await transcribeBotClip({ supabase, groupId }, await audioRes.blob(), "audio.ogg");
 }
 
 async function describeImage(fileId: string, groupId: string): Promise<string> {
@@ -626,7 +592,7 @@ export async function handleVoice(
   groupId: string,
 ): Promise<void> {
   await sendMessage(chatId, `Транскрибирую голосовое (${duration} сек)...`);
-  const transcript = await transcribeAudio(fileId, groupId);
+  const { text: transcript, model, provenance } = await transcribeAudio(fileId, groupId);
   // Пусто = речь не распозналась (тишина/шум; галлюцинации-«титры» вычищены) — не сохраняем мусор.
   if (!transcript.trim()) {
     await sendMessage(
@@ -635,7 +601,14 @@ export async function handleVoice(
     );
     return;
   }
-  const { summary } = await saveEntry(transcript, username, "voice", {}, undefined, groupId);
+  const { summary } = await saveEntry(
+    transcript,
+    username,
+    "voice",
+    { stt: provenance ?? { provider: "openai", model, role: "primary" } },
+    undefined,
+    groupId,
+  );
   await sendMessage(
     chatId,
     summary
