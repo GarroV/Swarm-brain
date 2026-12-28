@@ -138,14 +138,18 @@ case "$CMD" in
   activity)
     # Только чтение, окна зашиты: рекордер «жив» — heartbeat свежее 3 минут, «человек работал» — правка
     # за 10 минут (те же значения, что были в scripts/deploy-activity.sh). Строки TSV:
-    #   recording<TAB>N | processing<TAB>N | person<TAB>кто<TAB>что<TAB>сколько<TAB>ЧЧ:ММ (Белград)
+    #   recording<TAB>N | processing<TAB>N | processing_stalled<TAB>N | person<TAB>кто<TAB>что<TAB>сколько<TAB>ЧЧ:ММ (Белград)
     # Первые две строки есть всегда; ответ без них клиент считает «не смог проверить».
+    # processing_stalled — из processing те, у кого нет прогресса 15+ минут (окно сторожа застоя);
+    # клиент по ней разрешает выкладку флагом STALLED_PROCESSING_OK=1. Нет строки — зависших нет.
     # Демо-воркспейс (id 'demo') исключён: его сбрасывает расписание каждый час в :30, и записи
     # сброса выглядели бы как работающие люди.
     psql_ -tA -F $'\t' <<'SQL' || die "активность не прочиталась"
 select 'recording', count(*) from public.allowed_users
   where recorder_last_recording is true and recorder_last_seen > now() - interval '3 minutes';
 select 'processing', count(*) from public.meetings where summary_status = 'processing';
+select 'processing_stalled', count(*) from public.meetings
+  where summary_status = 'processing' and coalesce(last_progress_at, created_at) < now() - interval '15 minutes';
 with w as (
   select coalesce(assignee_telegram_ids[1], created_by_telegram_id) as uid, updated_at as ts, 'задачи' as what
     from public.tasks where updated_at > now() - interval '10 minutes' and group_id <> 'demo'

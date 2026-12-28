@@ -29,6 +29,7 @@ env-reload без пересоздания~up -d --no-deps --force-recreate func
 names инициализирует ledger вместо чистого SELECT~psql_ -tA -F~ensure_ledger; psql_ -tA -F
 activity: окно людей шире~interval '10 minutes'~interval '10 days'
 activity: нет processing~select 'processing'~select 'procesing'
+activity: нет processing_stalled~select 'processing_stalled'~select 'processing_stalle'
 demo-reset зовёт другое~select public.demo_reset();~select 1;
 LIST
   exit $fail
@@ -144,6 +145,8 @@ grep -qF "key = 'maintenance'" "$D" && echo "✔ status читает строк�
 run "$T/none" activity;                                 expect "activity: принят" 0 ""
 grep -qF "from public.meetings where summary_status = 'processing'" "$D" && grep -qF "select 'processing', count(*)" "$D" && grep -qF "select 'recording', count(*)" "$D" && grep -qF "interval '10 minutes'" "$D" && grep -qF "interval '3 minutes'" "$D" \
   && echo "✔ activity читает встречи в работе и свежие правки (окна 3 и 10 минут)" || { echo "✘ activity не тот SQL: $(cat "$D")"; bad=1; }
+grep -qF "select 'processing_stalled', count(*)" "$D" && grep -qF "coalesce(last_progress_at, created_at) < now() - interval '15 minutes'" "$D" \
+  && echo "✔ activity считает зависшую обработку (без прогресса 15 минут)" || { echo "✘ activity без processing_stalled: $(cat "$D")"; bad=1; }
 grep -qiE '\b(insert|update|delete|drop)\b +(into|from|table|public)' "$D" && { echo "✘ activity пишет в базу"; bad=1; } || echo "✔ activity только читает"
 run "$T/none" activity 1;                               expect "activity с аргументом — принят, аргумент в SQL не попал" 0 ""
 : > "$D"
