@@ -1,3 +1,4 @@
+import { readMeetingDetail } from "./meeting-detail-reads.ts";
 import { textFetch } from "../_shared/text-fetch.ts";
 import { taskDetailDiagnostic } from "./task-detail-diagnostic.ts";
 import { archiveSprintResponse } from "./sprint-archive-route.ts";
@@ -2805,47 +2806,45 @@ async function routeRequest(req: Request): Promise<Response> {
 
     // GET — полный черновик (транскрипт + тезисы + участники + имена записавших)
     if (agentMeetingMatch && req.method === "GET") {
-      const [enriched] = await withRecorderNames([meeting]);
-      // Эта же встреча уже в базе? Признак нужен ДО публикации: человек должен видеть, что
-      // встреча общая и лежит в базе, а не узнавать об этом из тоста после нажатия
-      // «Опубликовать» (решение владельца 2026-08-28: «ему скажет плашка, что он редактирует
-      // общую встречу, которая лежит в базе»). Для уже опубликованного черновика не считаем —
-      // там ответ и так известен.
-      let inBaseDuplicate:
-        | { id: string; title: string; source: string }
-        | null = null;
-      if (meeting.status !== "in_base" && meeting.identity_kind !== "manual") {
-        const startedAt = meeting.started_at as string | null;
-        const dupNow = await findDuplicateMeeting(supabase, {
-          groupId: meetingGroupId,
-          entryDate: startedAt ? startedAt.split("T")[0] : null,
-          startedAt,
-          attendees: (meeting as { attendees?: MeetingAttendee[] }).attendees ??
-            [],
-          identityKey: (meeting.identity_key as string | null) ?? null,
-          title: (meeting.title as string | null) ?? null,
-          viewerEmail: userEmail,
-          viewerId: telegram_id,
-        });
-        if (dupNow) {
-          inBaseDuplicate = {
-            id: dupNow.id,
-            title: dupNow.title,
-            source: dupNow.source,
-          };
-        }
-      }
-      const [withPair] = await withOneOnOne([enriched as Record<string, unknown>], telegram_id);
-      const withOrigin = await withTranscriptOriginName(supabase, withPair as typeof withPair & RecordingOriginRow);
-      return json(
-        {
-          ...withOrigin,
-          recording_now: isBotRecordingNow(meeting as SlotRow),
-          in_base_duplicate: inBaseDuplicate,
+      const detail = await readMeetingDetail({
+        recorderNames: async () => (await withRecorderNames([meeting]))[0].recorder_names,
+        oneOnOne: async () => (await withOneOnOne([meeting], telegram_id))[0].one_on_one,
+        origin: () => withTranscriptOriginName(supabase, meeting as typeof meeting & RecordingOriginRow),
+        recordingNow: isBotRecordingNow(meeting as SlotRow),
+        duplicate: async () => {
+          // Эта же встреча уже в базе? Признак нужен ДО публикации: человек должен видеть, что
+          // встреча общая и лежит в базе, а не узнавать об этом из тоста после нажатия
+          // «Опубликовать» (решение владельца 2026-08-28: «ему скажет плашка, что он редактирует
+          // общую встречу, которая лежит в базе»). Для уже опубликованного черновика не считаем —
+          // там ответ и так известен.
+          let inBaseDuplicate:
+            | { id: string; title: string; source: string }
+            | null = null;
+          if (meeting.status !== "in_base" && meeting.identity_kind !== "manual") {
+            const startedAt = meeting.started_at as string | null;
+            const dupNow = await findDuplicateMeeting(supabase, {
+              groupId: meetingGroupId,
+              entryDate: startedAt ? startedAt.split("T")[0] : null,
+              startedAt,
+              attendees: (meeting as { attendees?: MeetingAttendee[] }).attendees ??
+                [],
+              identityKey: (meeting.identity_key as string | null) ?? null,
+              title: (meeting.title as string | null) ?? null,
+              viewerEmail: userEmail,
+              viewerId: telegram_id,
+            });
+            if (dupNow) {
+              inBaseDuplicate = {
+                id: dupNow.id,
+                title: dupNow.title,
+                source: dupNow.source,
+              };
+            }
+          }
+          return inBaseDuplicate;
         },
-        200,
-        origin,
-      );
+      });
+      return json(detail, 200, origin);
     }
 
     // PATCH — вычитка/правка черновика: тезисы и/или название (только до публикации)
