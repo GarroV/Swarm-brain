@@ -13,6 +13,7 @@ import {
   configureTextProvider,
   recheckTextProvider,
   removeTextProvider,
+  reserveEnabled,
   textChannel,
   TextProviderError,
   textProviderStatus,
@@ -189,7 +190,13 @@ async function handleMasterRoute(
 async function handleHealthRoute(supabase: SupabaseClient, actor: AdminActor, origin: string): Promise<Response> {
   const scope = isSuperadmin(actor) ? undefined : actor.groupId;
   if (scope === "") return json({ issues: [], stalled: [] }, 200, origin);
-  const [issues, stalled] = await Promise.all([keyIssues(supabase, scope), stalledMeetings(supabase, scope)]);
+  const [allIssues, stalled] = await Promise.all([keyIssues(supabase, scope), stalledMeetings(supabase, scope)]);
+  // Сбой основного ключа при включённом резерве на Claude людям не виден: работа идёт через резерв,
+  // поэтому баннер «нейросеть не работает» не показываем (решение владельца 28.12.2026).
+  const covered = await Promise.all(
+    allIssues.map((i) => reserveEnabled(supabase, i.group_id, i.source).catch(() => false)),
+  );
+  const issues = allIssues.filter((_, idx) => !covered[idx]);
   const { data } = await supabase.from("workspaces").select("id, name");
   const names = new Map(((data ?? []) as Array<{ id: string; name: string | null }>).map((w) => [w.id, w.name]));
   const named = <T extends { group_id: string }>(r: T) => ({
