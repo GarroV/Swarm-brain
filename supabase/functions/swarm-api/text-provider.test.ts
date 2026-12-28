@@ -43,11 +43,11 @@ Deno.test("text settings: encrypted configure/read/check/replace/remove never fa
   await configureTextProvider(
     db.client,
     "synthetic",
-    { channel: "reserve", enabled: true, model: "claude-sonnet-5-6" },
+    { channel: "reserve", enabled: true, model: "claude-sonnet-5-5" },
     101,
     okFetch,
   );
-  assertEquals((await textProviderStatus(db.client, "synthetic")).reserve.model, "claude-sonnet-5-6");
+  assertEquals((await textProviderStatus(db.client, "synthetic")).reserve.model, "claude-sonnet-5-5");
   await removeTextProvider(db.client, "synthetic", "reserve");
   assertEquals(await resolveReserveProvider(db.client, "synthetic"), null);
   await assertRejects(

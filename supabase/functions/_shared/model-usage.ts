@@ -50,8 +50,8 @@ export function withUsageLabel<T>(label: UsageLabel, fn: () => Promise<T>): Prom
 // и оплачиваются как выход, отдельной цены у них нет.
 const PRICES: Record<string, { input?: number; cached?: number; output?: number; perMinute?: number }> = {
   "gpt-5.6-terra": { input: 2, cached: 0.2, output: 12 },
-  "claude-sonnet-5-6": { input: 2, cached: 0.1, output: 10 },
-  "claude-opus-5-6": { input: 4, cached: 0.2, output: 20 },
+  "claude-sonnet-5-5": { input: 2, cached: 0.1, output: 10 },
+  "claude-opus-5-5": { input: 4, cached: 0.2, output: 20 },
   "claude-fable-5-2": { input: 8, cached: 0.2, output: 40 },
   "claude-haiku-5-5": { input: 0.10, cached: 0.01, output: 0.50 },
   "gpt-4o-mini": { input: 0.15, cached: 0.075, output: 0.6 },
