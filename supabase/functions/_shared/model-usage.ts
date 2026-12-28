@@ -18,6 +18,8 @@ export type UsageKind = "chat" | "embedding" | "transcription" | "other";
 export interface UsageLabel {
   /** Зачем звали: «tezisy», «search», «embedding:entry»… Без подписи — «unlabeled». */
   purpose?: string;
+  provider?: string;
+  source?: string;
   meetingId?: string;
   entryId?: string;
   groupId?: string;
@@ -48,6 +50,10 @@ export function withUsageLabel<T>(label: UsageLabel, fn: () => Promise<T>): Prom
 // и оплачиваются как выход, отдельной цены у них нет.
 const PRICES: Record<string, { input?: number; cached?: number; output?: number; perMinute?: number }> = {
   "gpt-5.6-terra": { input: 2, cached: 0.2, output: 12 },
+  "claude-sonnet-5-6": { input: 2, cached: 0.1, output: 10 },
+  "claude-opus-5-6": { input: 4, cached: 0.2, output: 20 },
+  "claude-fable-5-2": { input: 8, cached: 0.2, output: 40 },
+  "claude-haiku-5-5": { input: 0.10, cached: 0.01, output: 0.50 },
   "gpt-4o-mini": { input: 0.15, cached: 0.075, output: 0.6 },
   "gpt-4o": { input: 2.5, cached: 1.25, output: 10 },
   "text-embedding-3-small": { input: 0.02 },
@@ -68,6 +74,7 @@ export interface UsageNumbers {
   kind: UsageKind;
   promptTokens?: number | null;
   cachedTokens?: number | null;
+  cacheCreationTokens?: number | null;
   completionTokens?: number | null;
   audioSeconds?: number | null;
 }
@@ -76,7 +83,9 @@ const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
 
 function unroundedCostUsd(u: UsageNumbers): number | null {
   if (!u.model) return null;
-  const p = priceOf(u.model);
+  const p = u.model === "claude-haiku-5-5" && (u.promptTokens ?? 0) > 100_000
+    ? { input: 0.5, cached: 0.05, output: 2.5 }
+    : priceOf(u.model);
   if (!p) return null;
   if (u.kind === "transcription") {
     if (p.perMinute === undefined || u.audioSeconds == null) return null;
@@ -86,7 +95,8 @@ function unroundedCostUsd(u: UsageNumbers): number | null {
   const out = u.completionTokens ?? 0;
   if (out > 0 && p.output === undefined) return null;
   const cached = Math.min(u.cachedTokens ?? 0, u.promptTokens);
-  const input = (u.promptTokens - cached) * p.input + cached * (p.cached ?? p.input);
+  const input = (u.promptTokens - cached - (u.cacheCreationTokens ?? 0)) * p.input + cached * (p.cached ?? p.input);
+  if (u.cacheCreationTokens) return null; // Cache write duration is not priced without a confirmed tier.
   return (input + out * (p.output ?? 0)) / 1_000_000;
 }
 
@@ -106,6 +116,7 @@ export interface ParsedUsage {
   model: string | null;
   promptTokens: number | null;
   cachedTokens: number | null;
+  cacheCreationTokens?: number | null;
   completionTokens: number | null;
   reasoningTokens: number | null;
   audioSeconds: number | null;
@@ -124,8 +135,15 @@ export function parseUsage(kind: UsageKind, body: unknown): ParsedUsage {
   >;
   return {
     model: typeof b.model === "string" ? b.model : null,
-    promptTokens: num(usage.prompt_tokens) ?? num(usage.input_tokens),
-    cachedTokens: num(promptDetails.cached_tokens),
+    promptTokens: num(usage.prompt_tokens) ??
+      (num(usage.input_tokens) === null
+        ? null
+        : Number(usage.input_tokens) + Number(usage.cache_read_input_tokens ?? 0) +
+          Number(usage.cache_creation_input_tokens ?? 0)),
+    ...(usage.cache_creation_input_tokens === undefined
+      ? {}
+      : { cacheCreationTokens: num(usage.cache_creation_input_tokens) }),
+    cachedTokens: num(promptDetails.cached_tokens) ?? num(usage.cache_read_input_tokens),
     completionTokens: kind === "embedding" ? null : num(usage.completion_tokens) ?? num(usage.output_tokens),
     reasoningTokens: num(details.reasoning_tokens),
     // whisper-1 (verbose_json) даёт duration; gpt-transcribe (json) — usage {type:"duration", seconds}.
@@ -154,7 +172,9 @@ export function requestModel(init: { body?: unknown }): string | null {
 }
 
 export function usageKind(url: string): UsageKind {
-  if (url.includes("/chat/completions") || url.includes("/responses")) return "chat";
+  if (
+    url.includes("/chat/completions") || url.includes("/responses") || url === "https://api.anthropic.com/v1/messages"
+  ) return "chat";
   if (url.includes("/embeddings")) return "embedding";
   if (url.includes("/audio/transcriptions")) return "transcription";
   return "other";
@@ -243,6 +263,10 @@ export async function recordModelUsage(
     const { error } = await insert({
       kind,
       model,
+      provider: scoped.provider ?? "openai",
+      key_source: scoped.source ?? null,
+      cached_tokens: parsed.cachedTokens,
+      cache_creation_tokens: parsed.cacheCreationTokens,
       purpose: scoped.purpose ?? "unlabeled",
       meeting_id: scoped.meetingId ?? null,
       entry_id: scoped.entryId ?? null,

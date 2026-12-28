@@ -1,3 +1,4 @@
+import { textFetch } from "../_shared/text-fetch.ts";
 import { taskDetailDiagnostic } from "./task-detail-diagnostic.ts";
 import { archiveSprintResponse } from "./sprint-archive-route.ts";
 import {
@@ -195,7 +196,6 @@ import { openIntegrationKey } from "../_shared/integration-keys.ts";
 // уже путь, которым /meetings дорос до 10 МБ (#102). Настоящий фикс — серверная фильтрация
 // статусов вместо клиентской (#111), громкое усечение — #112. Пока держим breadcrumb в логах.
 const TASKS_LIST_LIMIT = 2000;
-
 // TTL signed-URL для приватных файлов (swarm_private): достаточно, чтобы браузер/Telegram
 // успел скачать по 302-редиректу, но ссылка не живёт долго и не шерится.
 const FILE_SIGNED_TTL_SEC = 60;
@@ -2108,7 +2108,7 @@ async function routeRequest(req: Request): Promise<Response> {
     ]);
 
     const summaryRes = body.content.length >= 80
-      ? await externalFetch("https://api.openai.com/v1/chat/completions", {
+      ? await textFetch(OPENAI_KEY, "https://api.openai.com/v1/chat/completions", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -2272,7 +2272,7 @@ async function routeRequest(req: Request): Promise<Response> {
     // Название команды в подсказке — пространство спрашивающего (раньше было вшито «Dodo CEE»).
     const { data: askWs } = await supabase.from("workspaces").select("name").eq("id", groupId).maybeSingle();
     const teamName = (askWs as { name?: string } | null)?.name?.trim() || "Dodo";
-    const askRes = await externalFetch("https://api.openai.com/v1/chat/completions", {
+    const askRes = await textFetch(OPENAI_KEY, "https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -3058,31 +3058,27 @@ async function routeRequest(req: Request): Promise<Response> {
     const content = [note.title, note.content ?? note.transcript ?? ""].filter(
       Boolean,
     ).join("\n\n");
-    const summaryRes = await externalFetch(
-      "https://api.openai.com/v1/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${OPENAI_KEY.key}`,
-        },
-        body: JSON.stringify({
-          model: "gpt-4o-mini",
-          messages: [
-            {
-              role: "system",
-              content: (isDemo
-                ? "Make concise meeting bullet points. Only concrete facts: participants, decisions, actions. 3–7 points in English."
-                : "Сделай краткие тезисы встречи. Только конкретные факты: участники, решения, действия. 3–7 пунктов на русском.") +
-                "\n" + UNTRUSTED_DATA_RULE,
-            },
-            { role: "user", content: wrapUntrustedForModel(String(content).slice(0, 6000)) },
-          ],
-          max_tokens: 500,
-        }),
+    const summaryRes = await textFetch(OPENAI_KEY, "https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${OPENAI_KEY.key}`,
       },
-      { ...VIA_OPENAI_CHAT, usage: usageOf(OPENAI_KEY, "web:chat") },
-    );
+      body: JSON.stringify({
+        model: "gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content: (isDemo
+              ? "Make concise meeting bullet points. Only concrete facts: participants, decisions, actions. 3–7 points in English."
+              : "Сделай краткие тезисы встречи. Только конкретные факты: участники, решения, действия. 3–7 пунктов на русском.") +
+              "\n" + UNTRUSTED_DATA_RULE,
+          },
+          { role: "user", content: wrapUntrustedForModel(String(content).slice(0, 6000)) },
+        ],
+        max_tokens: 500,
+      }),
+    }, { ...VIA_OPENAI_CHAT, usage: usageOf(OPENAI_KEY, "web:chat") });
     await OPENAI_KEY.noteResponse(summaryRes);
     if (!summaryRes.ok) return apiErr(500, "GPT error", origin);
     const summary = (await summaryRes.json()).choices[0].message.content;
@@ -3169,7 +3165,7 @@ async function routeRequest(req: Request): Promise<Response> {
     const countries = applyGeneralSentinel(meta.countries);
     const [embedding, summaryRes] = await Promise.all([
       embed(buildEmbeddingInput(content, countries), OPENAI_KEY),
-      externalFetch("https://api.openai.com/v1/chat/completions", {
+      textFetch(OPENAI_KEY, "https://api.openai.com/v1/chat/completions", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -3532,7 +3528,7 @@ async function routeRequest(req: Request): Promise<Response> {
     ].filter(Boolean).join(" | ");
     // Ключ OpenAI — пространства вызывающего (#233); своего нет → ключ сервера.
     const OPENAI_KEY = await openAIKeyHandle(supabase, groupId);
-    const gptRes = await externalFetch("https://api.openai.com/v1/chat/completions", {
+    const gptRes = await textFetch(OPENAI_KEY, "https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

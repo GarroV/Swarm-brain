@@ -26,7 +26,12 @@ export const HEALTHY_CACHE_MS = 60_000;
 export const STALL_MINUTES = 30;
 
 const TABLE = "ai_key_health";
-const QUOTA_CODES = ["insufficient_quota", "billing_hard_limit_reached", "billing_not_active"];
+const QUOTA_CODES = [
+  "project_spend_limit_exceeded",
+  "insufficient_quota",
+  "billing_hard_limit_reached",
+  "billing_not_active",
+];
 
 export type FailureReason = "rejected" | "quota" | "errors";
 export type KeySource = "workspace" | "server";

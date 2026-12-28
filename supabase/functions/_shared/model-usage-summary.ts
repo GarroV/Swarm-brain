@@ -5,6 +5,11 @@
 import { recordedUsageCost, recordedUsageUnits, usageUnitsUsd } from "./model-usage-cost.ts";
 
 export interface UsageRow {
+  provider?: string;
+  key_source?: string | null;
+  group_id?: string | null;
+  cached_tokens?: number | null;
+  cache_creation_tokens?: number | null;
   created_at: string;
   kind: string;
   model: string | null;
@@ -54,6 +59,11 @@ export interface UsageCell {
 }
 
 export interface RecentCall {
+  provider?: string;
+  source?: string | null;
+  group_id?: string | null;
+  cached_tokens?: number | null;
+  cache_creation_tokens?: number | null;
   at: string;
   purpose: string;
   model: string;
@@ -212,6 +222,15 @@ export function summarizeUsage(rows: UsageRow[]): UsageSummary {
           model: r.model ?? "—",
           meeting_id: r.meeting_id,
           usd: cost,
+          ...(r.provider
+            ? {
+              provider: r.provider,
+              source: r.key_source ?? null,
+              group_id: r.group_id ?? null,
+              cached_tokens: r.cached_tokens ?? null,
+              cache_creation_tokens: r.cache_creation_tokens ?? null,
+            }
+            : {}),
           tokens: (r.prompt_tokens ?? 0) + (r.completion_tokens ?? 0),
           audio_seconds: Number(r.audio_seconds ?? 0),
         };

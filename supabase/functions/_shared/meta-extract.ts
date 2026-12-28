@@ -1,3 +1,4 @@
+import { textFetch } from "./text-fetch.ts";
 // Общий извлекатель стран/типа/даты + логика тега "General" + сборка текста эмбеддинга.
 // ЕДИНСТВЕННАЯ реализация extractEntryMeta (issue #582): её зовут swarm-api, swarm-bot
 // (granola.ts), swarm-mcp (add_knowledge/upload_file), meeting-publish. Использует общее
@@ -94,7 +95,7 @@ export async function extractEntryMeta(
   today: string = todayIso(),
 ): Promise<EntryMeta> {
   try {
-    const res = await externalFetch(`${OPENAI}/chat/completions`, {
+    const res = await textFetch(openaiKey, `${OPENAI}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${keyOf(openaiKey)}` },
       body: JSON.stringify({

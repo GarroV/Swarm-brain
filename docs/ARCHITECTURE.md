@@ -1,5 +1,75 @@
 # Swarm Brain — Architecture
 
+## Резерв STT Officina (28.12.2026, подготовлен; включение требует отдельного ключа)
+
+Части **встреч**: OpenAI `whisper-1` остаётся основным. После одного HTTP-вызова
+при quota/spend-limit, 429, 500/502/503/504 или сетевом отказе допускается Officina.
+Ошибки входных данных, авторизации, отказ безопасности и отмена lease резервом
+не обходятся. Anthropic и выбор текстовой модели не управляют STT. Короткая
+диктовка и голосовые бота остаются на прежних маршрутах; embeddings не меняются.
+
+Реализация: `_shared/meeting-stt-primary.ts` (прежний OpenAI вызов),
+`meeting-stt-routing.ts` (primary/reserve), `stt-reserve.ts` (durable step),
+`officina-stt.ts` (эффекты HTTP/MCP). По умолчанию резерв выключен. Для включения
+нужны **оба** server env: `OFFICINA_STT_TOKEN` — выделенный ключ области Swarm
+с правами загрузки, jobs submit/read и transcript read; `OFFICINA_STT_GROUP_IDS` —
+явный список UUID разрешённых пространств через запятую. Без UUID пространства
+или ключа нет обращения к Officina. Личные подключения других проектов не
+подставляются. Ключ не хранится в клиенте и не журналируется. Адрес фиксирован:
+`https://officina.vasiliy-garro.workers.dev`, без редиректов.
+
+Подтверждённый контракт существующего Officina SDK/API (исходник `GarroV/officina`
+`c71de8ab`, `src/officina/client/api.py`, `mcp/schemas.py`): resumable
+`POST /v1/uploads` (name/bytes/sha256), `GET/PATCH /v1/uploads/{id}` с
+`Upload-Offset`, `POST .../complete`; MCP `submit_job` с operation `transcribe`,
+затем `get_job` и постраничный `read_transcript`. Upload подтверждает размер/SHA,
+job — стабильный idempotency key из workspace/path/SHA/language. Потеря ответа
+submit восстанавливается повтором того же ключа; новая попытка не создаёт другую
+логическую транскрибацию. Тело ответа ограничено 2 МБ, аудио — 25 МБ,
+результат — 128000 символов. Автоматических HTTP retries нет; один reserve step
+ограничен 60 с, MCP-запрос — 30 с, суммарное ожидание job — 1 час.
+
+В `Part.sttReserve` сохраняются upload/file/job, ключ, SHA и offset чтения.
+Queued/running/неполная страница означают pending, без расхода poison attempts;
+следующий cron tick продолжает job без нового OpenAI вызова. Состояние и результат
+пишутся существующим CAS lease + process generation; при потере lease запрос
+отменяется. После четырёх ошибок резерва вся встреча остаётся failed, checkpoint
+и аудио сохраняются по действующей retention, частичный результат не выдаётся
+за полную встречу. Восстановление — исправить доступ и штатно повторить обработку
+с сохранённым process_state до истечения retention. Этот адаптер не публикует
+записи, не рассылает сообщения и не удаляет источники; готовые части повторно не
+вызваются. Итог сохраняет `transcript.stt[]` с track/offset/provider/model/role,
+jobId и SHA источника; `Part.sttProvenance` содержит те же данные.
+
+Ограничения: публичный `read_transcript` отдаёт текст, без сегментных таймкодов,
+уверенности и определённого языка. Результат проходит прежний фильтр галлюцинаций
+и сохраняется text fallback с нулевыми локальными таймкодами (offset части
+добавляется один раз); он не голосует за язык встречи. Hint ru/en поддержан
+провайдером, остальные языки идут через auto. API не возвращает точную модель,
+поэтому provenance честно пишет `service-managed`, а не предполагаемый model ID.
+Существующий runtime использует установленный faster-whisper-large-v3-turbo;
+его source/config/models этим изменением не меняются.
+
+Проверка: `deno test --allow-env supabase/functions/_shared/stt-reserve.test.ts`;
+адресный type-check `meeting-processor.ts`, `meeting-stt-routing.ts`,
+`short-transcribe.ts`. Проверены primary success, quota → submit → restart →
+result, запрет fallback для ошибок запроса/auth и при выключении, отмена lease,
+безопасная ошибка Officina и upload SHA/offset. Это synthetic/mocks, без inference,
+реальных встреч и сообщений. Read-only `get_runtime` 28.12.2026 сообщил transcribe
+ready; это не сквозная проверка. В Swarm документированного выделенного ключа
+Officina пока нет: живое включение не подтверждено. Rollout — только интегратором
+общего пакета, после проверки ключа/области и короткого синтетического inference.
+Откат: убрать workspace из `OFFICINA_STT_GROUP_IDS` (pending reserve части честно
+ошибаются, не переключаются молча на primary); вернуть предыдущее code/env по
+штатному deploy rollback. Checkpoints входят в обычный backup БД, аудио — в
+действующую политику backup/retention; отдельного бесконечного хранения нет.
+
+Поиск исходной задачи: `docs/BACKLOG.md`, tasks/progress, Git history и read-only
+MCP проекта Swarm Brain не выявил отдельной задачи Officina reserve. Найдена
+смежная открытая задача «Транскрибация: подготовить переход с whisper-1 к
+19 февраля 2027», UUID `3a9370ef-b875-4c49-8bab-12fe363e6318`; она не равна резерву.
+Доска этим изменением не менялась.
+
 **Контекст запуска рекордера (15.12.2026):** `AppDelegate.beginRecording` передаёт запуск
 в `RecordingStartTask.run`, чья операция и задача явно изолированы `@MainActor`.
 Продолжение после старта захвата меняет AppKit-состояние:
@@ -403,6 +473,8 @@ universal-архив опубликован в GitHub и Storage с совпад
 - **Отправители на `notifyPerson`** (`kind` в очереди): `digest` (отправителя нет с 15.11.2026: еженедельная рассылка `digest_cron` снята; `generatePersonalDigest(…, proactive=true)` оставлен), `task_ping`, `review_reminder`, `task_comment` (`_shared/tasks/comment-fanout.ts`), `task_assigned` (`broadcastTaskAssigned`), `task_review_queue` (MCP `add_task` без подтверждения), `granola_new_meeting` / `granola_health` (поллинг Granola), `meeting_ready` / `meeting_failed` (`_shared/meeting-processor.ts`), `meeting_stuck` (`sweepStuckMeetings`), для встреч `source='web-recorder'` (запись из браузера) — так же, автору (`recorders`), одобрено владельцем 2026-10-16; `recording_watchdog`, `recorder_token_expiry`, `meeting_notice` (`meeting-notice`, строгая проверка `ok: true` сохранена), `broadcast` (`/broadcast` в боте и `POST /admin/broadcast`), `email_change` (`announceEmailChange`). Новый отправитель людям обязан идти через `notifyPerson`, а не напрямую в `api.telegram.org`. Смоук `scripts/scriba-notices-smoke.ts` от часов не зависит (#1031): `meeting-notice` берёт время из `noticeClock` (`SMOKE_NOW`, только вместе с `TELEGRAM_API_BASE`), основной экземпляр живёт в «полдень», второй — в «ночи», и один сценарий проверяет, что ночью сообщение ложится в `telegram_outbox`, а не уходит.
 
 ### Ключи пространств — `_shared/secret-box.ts`, `_shared/workspace-keys.ts`, `_shared/ai-health.ts`, `_shared/users/master-admins.ts` (#233)
+
+**Основной и резервный текстовый ИИ в вебе (Swarm130).** Вкладка ключа пространства использует `WorkspaceKeyPanel.tsx`, независимые формы `TextProviderChannel.tsx` и адаптер `lib/textProviderApi.ts`. GET `/admin/workspaces/:id/text-provider` возвращает `{primary, reserve, reserve_enabled}` с метаданными каждого канала. PUT сохраняет `{channel:primary|reserve, model?, key?, enabled?}`; основной канал — OpenAI, резерв — Anthropic. Ключи сохраняются независимо; пустое password-поле сохраняет прежний ключ только своего канала. Сохранение резервного ключа не включает резерв автоматически: отдельная кнопка переключает `enabled`, выключение сохраняет секрет. DELETE с `{channel}` отключает выбранный канал, у резерва удаляет Anthropic, у основного сохраняет OpenAI для STT/embeddings; серверный ключ не включается. Возврат основного канала к серверному требует отдельного подтверждения и PUT `{channel:primary,provider:legacy,confirm_server_key:true}`. POST `/check` с `{channel}` проверяет только сохранённый ключ указанного канала: принятие для списка моделей не обещает генерацию или квоту. ID моделей редактируются и по умолчанию берутся из `defaults` канала. Ключи остаются в памяти независимых password-полей, не попадают в кэш, URL, журналы или хранилища браузера; readback — последние четыре символа, статус и дата через `Intl`. API проверяет права; 401/403/404 блокируют действия; демо не отправляет ключи. STT имеет отдельное подключение и резерв, embeddings остаются на OpenAI; Anthropic для них не используется. Тексты RU/EN, English fallback. Целевые проверки: `miniapp/src/lib/textProviderApi.test.ts`, `cd miniapp && npm run build`; интеграция экрана с backend проверяется отдельно.
 
 Строилось **рядом** с работающим. Этап 2: все потребители OpenAI берут ключ через `workspace-keys.ts` (см. «Где берётся ключ»), но пока в `workspace_secrets` нет строк, везде работает `OPENAI_API_KEY`, как раньше. Этапы 3–4 — в задаче #233. Решение владельца — [decisions/2026-10-14-workspace-settings-and-keys.md](decisions/2026-10-14-workspace-settings-and-keys.md).
 
@@ -3661,3 +3733,7 @@ Windows-приложение и его отдельная линия выпус�
 ### Consolidated desktop recorder sources (03 December 2026)
 
 `recorder/` contains Mac build48: the shared pill/navigation, bounded Today board, token recovery, background-audio stop guard and nonce-bound Meet admission observer. `recorder/browser-meet` packages the opt-in browser component; automatic admission requires it to be enabled in the user's actual browser profile. The build preserves application identity and existing data. `bumblebee-win/` is the independent Windows client and release sequence, with DPAPI, WASAPI, per-user diagnostics, calendar polling and signed update manifests. Windows evidence is bound to source hashes by `scripts/check windows`. A guarded `--verify-live` invocation isolates client state and verifies an explicitly authorized synthetic upload through the real API; it never runs during normal startup. This consolidation does not change either production update feed by itself.
+
+### Явный текстовый провайдер (28.12.2026)
+
+`_shared/text-provider.ts` хранит выбор в `workspace_text_provider` и секрет в прежнем `workspace_secrets`; `text-fetch.ts` маршрутизирует все текстовые callsites через native `anthropic-messages.ts` или прежний OpenAI. STT/embeddings остаются отдельным OpenAI путём. Удаление сохраняет disabled, возврат legacy требует подтверждения. Миграция `20261228180000_workspace_text_provider.sql` аддитивна. Контракт, права, стоимость, ограничения SSE и безопасный откат: [runbook](reference/anthropic-text-provider.md).

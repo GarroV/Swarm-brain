@@ -1,3 +1,4 @@
+import { textFetch } from "../../_shared/text-fetch.ts";
 import { fileLink, generateSummary, registerUploadedFile, saveEntry, uploadToStorage } from "../lib/storage.ts"; // generateSummary used for multi-chunk docs only
 import { getTelegramFileUrl, sendMessage } from "../lib/telegram.ts";
 import { supabase } from "../lib/supabase.ts";
@@ -81,7 +82,7 @@ async function transcribeAudio(fileId: string, groupId: string): Promise<string>
 async function describeImage(fileId: string, groupId: string): Promise<string> {
   const tgUrl = await getTelegramFileUrl(fileId);
   const key = await openAIKeyHandle(supabase, groupId);
-  const res = await externalFetch("https://api.openai.com/v1/chat/completions", {
+  const res = await textFetch(key, "https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key.key}` },
     body: JSON.stringify({

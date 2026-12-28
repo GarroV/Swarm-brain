@@ -1,3 +1,4 @@
+import { textFetch } from "../_shared/text-fetch.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { COUNTRY_PROMPT_RULE, normalizeCountries } from "../_shared/countries.ts";
 import { applyGeneralSentinel } from "../_shared/meta-extract.ts";
@@ -72,7 +73,7 @@ async function getEmbedding(key: KeyHandle, text: string): Promise<number[]> {
 }
 
 async function chatComplete(key: KeyHandle, system: string, user: string, json = false): Promise<string> {
-  const res = await externalFetch("https://api.openai.com/v1/chat/completions", {
+  const res = await textFetch(key, "https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key.key}` },
     body: JSON.stringify({

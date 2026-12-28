@@ -1,3 +1,4 @@
+import { textFetch } from "../../_shared/text-fetch.ts";
 import { loadMeetingViewer, supabase } from "../lib/supabase.ts";
 import { loadEntryForExport } from "../lib/export-entry.ts";
 import { type EditableEntryRow, entryEditError } from "../../_shared/entries/entry-edit.ts";
@@ -9,7 +10,6 @@ import type { KbEntry } from "../lib/types.ts";
 import { smartTaskSearch, TASK_KEYWORDS } from "../tasks/index.ts";
 import { detectQueryCountry, normalizeCountry } from "../../_shared/countries.ts";
 import { matchEntries } from "../../_shared/search.ts";
-
 import { normalizeFileLink } from "../../_shared/storage-links.ts";
 import { onlyLiveEntries } from "../../_shared/entries/live.ts";
 import { visibleInWorkspace } from "../../_shared/entries/workspace.ts";
@@ -1069,7 +1069,7 @@ export async function handleAsk(chatId: number, question: string, userId: number
   for (let round = 0; round < 6; round++) {
     // Ключ — пространства спрашивающего (#233); своего нет → ключ сервера.
     const aiKey = await openAIKeyHandle(supabase, groupId);
-    const res = await externalFetch("https://api.openai.com/v1/chat/completions", {
+    const res = await textFetch(aiKey, "https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${aiKey.key}` },
       body: JSON.stringify({

@@ -1,7 +1,8 @@
+import { textFetch } from "./text-fetch.ts";
 // Разбор расшифровки диктовки в поля задачи одним вызовом модели (structured output).
 // Модель та же, что у извлечения задач из тезисов (EXTRACT_MODEL). Что из ответа попадёт в
 // задачу, решает normalizeVoiceTask (voice-task.ts), здесь только вызов и разбор конверта.
-import { externalFetch, VIA_OPENAI_CHAT } from "./external-fetch.ts";
+import { VIA_OPENAI_CHAT } from "./external-fetch.ts";
 import { EXTRACT_MODEL, type ExtractorAuth } from "./task-extract.ts";
 import { openAIKeyHandle, usageOf } from "./workspace-keys.ts";
 import { VOICE_TASK_SCHEMA, voiceTaskPrompt } from "./voice-task.ts";
@@ -32,7 +33,7 @@ export async function parseVoiceTask(
   today: string,
 ): Promise<Record<string, unknown> | null> {
   const key = await openAIKeyHandle(auth.supabase, auth.groupId);
-  const res = await externalFetch("https://api.openai.com/v1/chat/completions", {
+  const res = await textFetch(key, "https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key.key}` },
     body: JSON.stringify({

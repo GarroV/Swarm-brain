@@ -1,3 +1,4 @@
+import type { ReserveState, SttProvenance } from "./stt-reserve.ts";
 // Контракты состояния durable-обработки записи и частей выгрузки.
 import type { Segment, SpeakerSpan } from "./speakers.ts";
 import type { RivalClaim } from "./meeting-rival.ts";
@@ -16,6 +17,8 @@ export interface Part {
   segments?: Segment[];
   lang?: string; // язык части, определённый Whisper (имя на англ.)
   conf?: { n: number; low: number }; // уверенность Whisper по сегментам части (#75): всего / ниже порога
+  sttReserve?: ReserveState; // durable Officina upload/job/pagination checkpoint
+  sttProvenance?: SttProvenance;
   viaFallback?: boolean; // сегменты пришли только из d.text-фолбэка (не настоящая речь) → не якорим
 }
 // speakers — необязательный таймлайн говорящих (секунды от начала записи), присланный полем

@@ -284,3 +284,5 @@ cd recorder && ./install.sh                                   # подробно
 ## Настройка Claude Desktop
 
 См. [SETUP_CLAUDE_DESKTOP.md](./docs/SETUP_CLAUDE_DESKTOP.md)
+
+Настройка текстового AI: [Anthropic и OpenAI в админке](docs/reference/anthropic-text-provider.md).

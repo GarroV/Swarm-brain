@@ -1,3 +1,4 @@
+import { textFetch } from "../../_shared/text-fetch.ts";
 // Ретрай переехал в lib/retry.ts — тот же алгоритм (3 попытки, 500 мс × 2^i),
 // но общий с дневным сводом и покрытый тестами.
 import { withRetry } from "./retry.ts";
@@ -44,7 +45,7 @@ export function chatComplete(
     };
     if (opts.temperature !== undefined) body.temperature = opts.temperature;
     if (opts.json) body.response_format = { type: "json_object" };
-    const res = await externalFetch("https://api.openai.com/v1/chat/completions", {
+    const res = await textFetch(key, "https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key.key}` },
       body: JSON.stringify(body),

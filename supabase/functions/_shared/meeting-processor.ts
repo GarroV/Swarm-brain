@@ -1,30 +1,26 @@
+import { textFetch } from "./text-fetch.ts";
+import { resolveTextProvider, textSelection } from "./text-provider.ts";
+import { openAIKeyHandle, usageOf } from "./workspace-keys.ts";
 import { labelsOf, micOwnerId, resolveOwnerName } from "./meeting-speaker-context.ts";
 import { type RecordingOrigin, transcriptRecordingOrigin } from "./meeting-transcript-origin.ts";
 import { verifiedTranscriptOrigin } from "./meeting-transcript-origin-db.ts";
 // meeting-processor — резюмируемая обработка аудио встреч ПО КУСКУ (durable).
 //
-// Зачем: транскрибация длинной встречи в одном вызове Edge Function упирается в wall-clock
-// (~400s) и воркер умирает → summary навсегда 'processing'. Здесь обработка разбита на шаги:
-// аудио-части лежат в Storage (bucket meeting-audio), каждый шаг транскрибирует следующие
-// части в рамках бюджета времени, копит сегменты в meetings.process_state, и переживает
-// смерть воркера — следующий тик cron (функция meeting-process) продолжит с того же места.
-//
-// Поток состояния (process_state.stage): 'transcribe' → 'summarize' → summary_status='done'.
-// Защита от двойной обработки — лиз (processing_lease, `meeting-processing-lease.ts`): его значение —
-// токен воркера, каждая запись воркера условна по токену и продлевает лиз (issue #578). Heartbeat — last_progress_at (его
-// смотрит watchdog: валит в 'failed' только по ЗАСТОЮ, а не по общему возрасту). Poison-part
-// (часть, которая стабильно падает) добивается через attempts и не блокирует встречу вечно.
+// Части лежат в meeting-audio; process_state сохраняет сегменты и этап между тиками cron.
+// processing_lease защищает запись от соседнего воркера; watchdog следит за last_progress_at.
+// Повторяемые poison parts ограничены attempts. Этапы: transcribe → summarize → done.
 //
 // Используется двумя функциями: meeting-ingest (приём + inline-проход) и meeting-process (cron).
 
 import { withUsageLabel } from "./model-usage.ts";
 import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { type ConfidenceCount, qualityOfTranscript, type TranscriptQuality } from "./transcript-quality.ts";
+import { qualityOfTranscript, type TranscriptQuality } from "./transcript-quality.ts";
 import { poorRecognitionNote } from "./transcript-quality.ts";
-import { refineWhisperReply, type WhisperReply } from "./whisper-segments.ts";
+import { transcribeAudio } from "./meeting-stt-primary.ts";
+import { routeMeetingStt } from "./meeting-stt-routing.ts";
+import { SttPending } from "./stt-reserve.ts";
 import { langCode, type LangVotePart, partsNeedingRetranscribe, resolveMeetingLang } from "./meeting-lang.ts";
 import { buildTezisyUserMessage, TEZISY_PROMPT } from "./tezisy-prompt.ts";
-import { glossaryWhisperHint } from "./glossary.ts";
 import { escapeHtml } from "./telegram-html.ts";
 import { useGlossaryHint } from "./bot-profile.ts";
 import { extractChatContent } from "./openai-chat.ts";
@@ -37,7 +33,7 @@ import { rivalOwnershipPatch, settleRival } from "./meeting-rival.ts";
 import { recordedByOf } from "./recorded-by.ts";
 import { claimLeaseUntil } from "./meeting-lease.ts";
 import { isLeaseLost, LEASE_STALE_MS, ProcessingLease, rethrowIfLeaseLost } from "./meeting-processing-lease.ts";
-import { isPartPending, registerPartFailure, skipIfTooShort } from "./audio-part-guard.ts";
+import { isPartPending, MAX_PART_ATTEMPTS, registerPartFailure, skipIfTooShort } from "./audio-part-guard.ts";
 import { externalFetch } from "./external-fetch.ts";
 import { notifyPerson } from "./notify-person.ts";
 import { noteOpenAIFailure, noteOpenAIResponse, resolveOpenAIKey } from "./workspace-keys.ts";
@@ -105,6 +101,21 @@ export async function openaiFetch(
   attempts = 4,
   purpose?: string,
 ): Promise<Response> {
+  if (url.endsWith("/chat/completions")) {
+    const key = await openAIKeyHandle(auth.supabase, auth.groupId);
+    const res = await textFetch(key, url, {
+      ...init,
+      headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${key.key}` },
+    }, {
+      service: "openai",
+      timeoutMs: MODEL_CALL_TIMEOUT_MS,
+      signal,
+      attempts,
+      usage: { ...usageOf(key, purpose ?? "chat") },
+    });
+    await key.noteResponse(res);
+    return res;
+  }
   const resolved = await resolveOpenAIKey(auth.supabase, auth.groupId);
   let res: Response;
   try {
@@ -133,50 +144,6 @@ export async function loadMeetingGroupId(supabase: SupabaseClient, meetingId: st
   return (data as { group_id: string | null } | null)?.group_id ?? null;
 }
 
-async function transcribeAudio(
-  auth: ModelAuth,
-  audio: Blob,
-  filename: string,
-  languageHint?: string,
-  withGlossary = true,
-  signal?: AbortSignal,
-): Promise<{ segments: Segment[]; language?: string; viaFallback: boolean; conf?: ConfidenceCount }> {
-  const form = new FormData();
-  form.append("file", audio, filename);
-  form.append("model", "whisper-1");
-  form.append("response_format", "verbose_json");
-  // Хинт написания имён собственных (Wolt/Београд/Нови Сад…) — снижает мишеринг Whisper.
-  // best-effort: `prompt` в Whisper только смещает распознавание, не гарантирует.
-  // Запись бота идёт без подсказки: профиль бота, #620 (`useGlossaryHint`).
-  if (withGlossary) form.append("prompt", glossaryWhisperHint());
-  // languageHint (ISO-639-1) — пин языка встречи для дорожки, чей автодетект ненадёжен (тихий/
-  // молчащий микрофон Whisper иначе детектит как английский и генерит галлюцинации-«аутро»).
-  // ВАЖНО: на hosted OpenAI API `language` — это ТОЛЬКО хинт распознавания, он НИКОГДА не переводит
-  // речь (перевод живёт лишь на отдельном /translations, всегда только в английский). Прежний
-  // комментарий «language="ru" переводил всё на русский» был ошибочным диагнозом — пин безопасен.
-  if (languageHint) form.append("language", languageHint);
-  const res = await openaiFetch(
-    auth,
-    "https://api.openai.com/v1/audio/transcriptions",
-    {
-      method: "POST",
-      body: form,
-    },
-    signal,
-    undefined,
-    "meeting:transcription",
-  );
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error((data as { error?: { message?: string } }).error?.message ?? "OpenAI transcription error");
-  }
-  const d = data as WhisperReply & {
-    language?: string; // язык, определённый Whisper (имя на англ.: "russian"/"english"/…)
-  };
-  const { segments, viaFallback, conf } = refineWhisperReply(d);
-  return { segments, language: typeof d.language === "string" ? d.language : undefined, viaFallback, conf };
-}
-
 // Проекция частей для чистой логики резолвинга языка (см. _shared/meeting-lang.ts). charCount —
 // объём РЕАЛЬНОЙ речи (сумма длин текста сегментов после фильтра галлюцинаций); viaFallback —
 // сегмент только из d.text-фолбэка (не голосует).
@@ -200,14 +167,15 @@ async function transcribePartInto(
   signal?: AbortSignal,
 ): Promise<void> {
   const blob = await downloadPart(auth.supabase, p.path);
-  const { segments: segs, language, viaFallback, conf } = await transcribeAudio(
-    auth,
+  const { segments: segs, language, viaFallback, conf, provenance } = await routeMeetingStt(
+    p,
     blob,
     p.name,
-    hint,
-    useGlossaryHint(source),
-    signal,
+    auth.groupId,
+    () => transcribeAudio(auth, blob, p.name, hint, useGlossaryHint(source), signal),
+    { languageHint: hint, signal },
   );
+  p.sttProvenance = provenance;
   p.segments = segs.map((s) => ({ start: s.start + p.offset, end: s.end + p.offset, text: s.text }));
   if (language) p.lang = language;
   // Успех стирает прошлую ошибку части (#150).
@@ -279,7 +247,11 @@ export async function chatComplete(system: string, user: string, opts: ChatOpts)
     // Отменили извне (лиз потерян) — запасная модель тоже ни к чему.
     if (opts.signal?.aborted) throw opts.signal.reason ?? e;
     // Основная модель упала — не теряем тезисы: пробуем запасную (только если основная была gpt-5).
-    if (isGpt5(model) && TEZIS_FALLBACK_MODEL !== model) {
+    if (
+      !(await textSelection(opts.auth.supabase, opts.auth.groupId)).reserve_enabled &&
+      !(await resolveTextProvider(opts.auth.supabase, opts.auth.groupId)) && isGpt5(model) &&
+      TEZIS_FALLBACK_MODEL !== model
+    ) {
       console.error(`meeting-processor: тезисы на ${model} упали (${e}), фолбэк на ${TEZIS_FALLBACK_MODEL}`);
       return await callModel(TEZIS_FALLBACK_MODEL);
     }
@@ -497,7 +469,19 @@ async function summarizeAndFinish(lease: ProcessingLease, m: MeetingRow, state: 
 
   const hasMic = state.parts.some((p) => p.track === "mic" && p.done);
   const quality = qualityOfTranscript(m.id, segments, state.parts); // честный сигнал качества (#75)
-  const transcript = { language: resolved, model: hasMic ? "whisper-1+mic" : "whisper-1", segments, quality };
+  const stt = state.parts.filter((p) => p.done && p.sttProvenance).map((p) => ({
+    track: p.track,
+    offset: p.offset,
+    ...p.sttProvenance,
+  }));
+  const hasReserve = stt.some((p) => p.provider === "officina");
+  const transcript = {
+    language: resolved,
+    model: hasReserve ? "stt-primary-reserve" : hasMic ? "whisper-1+mic" : "whisper-1",
+    segments,
+    quality,
+    stt,
+  };
   const writtenAt = new Date().toISOString();
   const ownership = rival ? rivalOwnershipPatch(rival.owner, rival, writtenAt) : {};
   // Чья запись легла в стенограмму — в той же UPDATE (_shared/recorded-by.ts).
@@ -757,13 +741,22 @@ async function meetingStep(
           } catch (e) {
             // Потерянный лиз — не сбой части: попытку не списываем, шаг прекращается.
             rethrowIfLeaseLost(lease.signal.reason ?? e);
-            registerPartFailure(p, e);
+            if (!(e instanceof SttPending)) registerPartFailure(p, e);
           }
         });
         if (!(await saveState(lease, state))) {
           await requeueLost(supabase, meetingId, state);
           return { claimed: true, done: true };
         }
+        if (state.parts.some((p) => !p.done && p.sttReserve && p.attempts >= MAX_PART_ATTEMPTS)) {
+          await markFailed(lease, m, state);
+          return await finishAndPromote(supabase, meetingId);
+        }
+        if (batch.some((p) => !p.done && p.sttReserve)) return { claimed: true, done: false };
+      }
+      if (state.parts.some((p) => !p.done && p.sttReserve && p.attempts >= MAX_PART_ATTEMPTS)) {
+        await markFailed(lease, m, state);
+        return await finishAndPromote(supabase, meetingId);
       }
       const recoverable = state.parts.filter((p) => isPartPending(p));
       if (recoverable.length > 0) return { claimed: true, done: false }; // ещё есть части — продолжит следующий тик
