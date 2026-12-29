@@ -14,9 +14,15 @@ Deno.test("owner health replaces stale legacy quota banners", async () => {
   const previous = Deno.env.get("CONNECTION_HEALTH_ENABLED");
   Deno.env.set("CONNECTION_HEALTH_ENABLED", "on");
   try {
-    const db = makeFakeDb({ workspaces: [{ id: "cee" }], ai_key_health: [{
-      group_id: "cee", source: "server", failing: true, reason: "quota",
-    }] });
+    const db = makeFakeDb({
+      workspaces: [{ id: "cee" }],
+      ai_key_health: [{
+        group_id: "cee",
+        source: "server",
+        failing: true,
+        reason: "quota",
+      }],
+    });
     const result = await call(db, "GET", "/admin/ai-health", ADMIN_CEE, true, "cee");
     assertEquals(result.status, 200);
     assertEquals((await result.json()).issues, []);

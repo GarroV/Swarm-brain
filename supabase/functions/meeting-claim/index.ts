@@ -48,7 +48,6 @@ import { coOwnersFromAttendees, mergeAttendees } from "../_shared/meeting-owners
 import { BOT_PROFILE } from "../_shared/bot-profile.ts";
 import { onlyLiveEntries } from "../_shared/entries/live.ts";
 
-
 // meeting-claim — шаг ДО транскрибации (см. transcribator/10-REVISED-DESIGN.md §4, §7.1).
 // Записывают все участники; перед запуском Whisper каждый делает claim по ключу встречи.
 // Транскрибирует ОДИН — тот, чья запись ПОЛНЕЕ (decision=transcribe), остальные — defer.
