@@ -69,6 +69,13 @@ SQL требует `allowed_users.telegram_chat_id = telegram_id > 0`, то ес
 Нет привязки — event остаётся undeliverable в outbox без попытки отправки; после
 появления подтверждённой привязки transport может забрать его. Даже если до
 привязки произошло recovery, оба события сохраняются отдельно.
+Для legacy positive owner account старые receipts без bot provenance недостаточны.
+После установки владелец открывает `https://t.me/swarm_brain_bot?start=owner_health`
+и нажимает Start. Текущий authenticated webhook принимает только private inbound
+от канонического владельца, прошедшего whitelist, и записывает явную route в его
+текущем tenant. Cron, группа, другой sender/identity и отсутствующий доступ route
+не подтверждают. Эта команда молча подтверждает маршрут, не отправляя сообщение;
+доставляемость проверяется отдельным одобренным личным тестом, не старым receipt.
 
 Доставка — существующий `telegram_outbox` и `sendTelegramCall`, отдельный kind
 `connection_health_owner`. Для технической тревоги действует немедленная попытка
