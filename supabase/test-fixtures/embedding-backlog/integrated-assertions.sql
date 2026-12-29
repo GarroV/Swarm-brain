@@ -3,6 +3,13 @@ set lock_timeout='2s';
 create function pg_temp.check_it(ok boolean,label text) returns void language plpgsql as $$
 begin if ok is distinct from true then raise exception 'FAILED: %',label; end if; raise notice 'PASS: %',label; end $$;
 begin;
+insert into entries(id,content,group_id,embedding) values('20000000-0000-0000-0000-000000000001',
+  'archive fixture','a',('['||repeat('0,',1535)||'1]')::vector);
+update entries set archived_at=now() where id='20000000-0000-0000-0000-000000000001';
+select pg_temp.check_it((select embedding is not null from entries where id='20000000-0000-0000-0000-000000000001'),
+  'archive retains vector; SQL archive filters remain load-bearing');
+select pg_temp.check_it(not exists(select 1 from embedding_jobs where entry_id='20000000-0000-0000-0000-000000000001'),
+  'archive cancels durable job while retaining stored vector');
 select pg_temp.check_it(claim_embedding_scope('manual-synthetic','server',null),'integrated initial claim');
 select note_embedding_scope('manual-synthetic','project_spend_limit_exceeded',now()+interval '3 days');
 select pg_temp.check_it(not claim_embedding_scope('manual-synthetic','server',null,true),'manual cannot repeat recent probe');

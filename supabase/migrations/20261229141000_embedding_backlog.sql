@@ -40,11 +40,13 @@ security definer set search_path = public as $$
 declare changed_input boolean := false;
 begin
   if TG_OP = 'UPDATE' and
-    row(new.content,new.summary,new.countries,new.group_id,new.archived_at,new.metadata->>'kind')
-    is distinct from row(old.content,old.summary,old.countries,old.group_id,old.archived_at,old.metadata->>'kind') then
+    row(new.content,new.summary,new.countries,new.group_id,new.metadata->>'kind')
+    is distinct from row(old.content,old.summary,old.countries,old.group_id,old.metadata->>'kind') then
     changed_input := true;
     new.embedding := null;
   end if;
+  -- Archive cancels the lease/job, but retains a valid vector for a possible restore.
+  -- Search's existing archive filter remains mandatory; completion still requires a live source.
   if new.archived_at is not null or new.embedding is not null or new.group_id = 'demo'
     or coalesce(nullif(btrim(new.summary),''),nullif(btrim(new.content),'')) is null then
     delete from embedding_jobs where entry_id = new.id;

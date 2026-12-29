@@ -22,9 +22,12 @@ quick-search пути сохранены; semantic search/ask при outage мо
 Миграция141000 от29.12.2026 создаёт service-only RLS таблицы embedding_jobs и
 embedding_incidents. Job хранит source FK, tenant, UUID version, model, due time,
 attempts и lease/token, без копии transcript. BEFORE trigger и deferred FK делают
-source+enqueue атомарными. Изменение content/summary/countries/tenant/archive/kind
+source+enqueue атомарными. Изменение content/summary/countries/tenant/kind
 инвалидирует vector/version и lease. Повтор неизменённого source сохраняет lease.
-Архив отменяет job, физическое удаление каскадно. Person move следует entries;
+Архив отменяет job/lease и сохраняет прежний vector; существующие archive filters
+поиска остаются обязательными. Unarchive неизменённого готового source не требует
+повторной генерации; при отсутствующем vector создаёт новый job. Физическое удаление
+каскадно. Person move следует entries;
 credential incident остаётся при своём scope. Identity не выводится в сообщения/логи.
 
 Claim использует SKIP LOCKED и90s lease. Completion блокирует сначала source,
