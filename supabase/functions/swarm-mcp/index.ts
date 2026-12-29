@@ -1,4 +1,5 @@
 import { textFetch } from "../_shared/text-fetch.ts";
+import { queuedIndexNotice } from "../_shared/embedding-incident.ts";
 import { addKnowledge, type AddKnowledgeArgs } from "./knowledge-add.ts";
 import { reportPrivacyFields } from "../_shared/entries/report-privacy.ts";
 import { toolGetEmployeeReport } from "./tasks/employee-report.ts";
@@ -147,8 +148,7 @@ function embeddingOrNull(_groupId: string, _text: string): Promise<number[] | nu
   return Promise.resolve(null); // The source INSERT/UPDATE transaction enqueues indexing.
 }
 
-const UNINDEXED_NOTE =
-  "\n⚠️ Модель поиска сейчас не ответила: запись сохранена, но поиском по смыслу пока не находится. Индексация продолжится автоматически после восстановления OpenAI; время восстановления не гарантировано.";
+const UNINDEXED_NOTE = "\n" + queuedIndexNotice();
 
 async function chatComplete(
   groupId: string,

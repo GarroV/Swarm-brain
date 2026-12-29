@@ -1,5 +1,24 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { addKnowledge, type KnowledgeDeps, type KnowledgeRow } from "./knowledge-add.ts";
+import { embeddingMessages, queuedIndexNotice } from "../_shared/embedding-incident.ts";
+
+Deno.test("add_knowledge: deferred save reports the durable queue in every locale without a new model failure", async () => {
+  for (const language of [...Object.keys(embeddingMessages), "unknown"]) {
+    const f = fixture(null);
+    f.deps.unindexedNote = "\n" + queuedIndexNotice(language);
+    const result = await addKnowledge(
+      { summary: "Synthetic note", content: "Full synthetic source", is_private: true },
+      f.deps,
+    );
+    assertEquals(f.rows.length, 1);
+    assertEquals(f.rows[0].content, "Full synthetic source");
+    assertEquals(f.rows[0].embedding, null);
+    assertEquals(f.rows[0].is_private, true);
+    assertStringIncludes(result, queuedIndexNotice(language));
+    assertEquals(result.includes("не ответила"), false);
+  }
+  assertEquals(queuedIndexNotice("unknown"), queuedIndexNotice("en"));
+});
 
 function fixture(embedding: number[] | null = [0.25, 0.75]) {
   const rows: KnowledgeRow[] = [];
