@@ -1,3 +1,4 @@
+import { embeddingDeferredResponse, embeddingGate } from "./embedding-transport.ts";
 // Один путь для вызовов внешних сервисов (OpenAI, Telegram, Google, Granola, Read.ai).
 //
 // Зачем: голый `fetch()` не имеет срока. Повисший ответ держит функцию до потолка среды, а в
@@ -124,7 +125,7 @@ async function noteModelOutcome(res: Response | null, failure: ExternalFetchErro
   await reportModelFailure(detail);
 }
 
-export async function externalFetch(
+async function rawExternalFetch(
   url: string,
   init: RequestInit,
   opts: ExternalFetchOptions,
@@ -152,7 +153,7 @@ export async function externalFetch(
       failure = new ExternalFetchError(opts.service, reason, target, { cause: e });
       console.error(`[external] ${opts.service} ${target}: ${reason} (попытка ${attempt}/${attempts})`);
       if (reason === "timeout") {
-        if (opts.service === "openai") await noteModelOutcome(null, failure);
+        if (opts.service === "openai" && !url.endsWith("/embeddings")) await noteModelOutcome(null, failure);
         throw failure;
       }
     }
@@ -162,7 +163,7 @@ export async function externalFetch(
       console.error(`[external] ${opts.service} ${target}: HTTP ${res.status} (попытка ${attempt}/${attempts})`);
     }
     if (!canRetry) {
-      if (opts.service === "openai") await noteModelOutcome(res, failure);
+      if (opts.service === "openai" && !url.endsWith("/embeddings")) await noteModelOutcome(res, failure);
       if (failure) throw failure;
       if (opts.service === "openai" && res?.ok) {
         const work = (opts.recordUsageFn ?? recordModelUsage)(url, init, res, opts.usage)
@@ -201,3 +202,22 @@ export const VIA_READ_AI = preset("read-ai", READ_AI_TIMEOUT_MS);
 export const VIA_GOOGLE_DRIVE = preset("google-drive", GOOGLE_DRIVE_TIMEOUT_MS);
 export const VIA_GOOGLE_DRIVE_UPLOAD = preset("google-drive", GOOGLE_DRIVE_UPLOAD_TIMEOUT_MS);
 export const VIA_USER_LINK = preset("user-link", USER_LINK_TIMEOUT_MS);
+
+/** One guard for all embedding consumers; text/model-list success cannot touch its state. */
+export async function externalFetch(url: string, init: RequestInit, opts: ExternalFetchOptions): Promise<Response> {
+  if (!url.endsWith("/embeddings")) return rawExternalFetch(url, init, opts);
+  const gate = await embeddingGate(init, opts.usage?.source ?? "server", opts.usage?.groupId);
+  if (gate && !await gate.claim()) return embeddingDeferredResponse();
+  let res: Response;
+  try {
+    res = await rawExternalFetch(url, init, { ...opts, attempts: 1 });
+  } catch (error) {
+    await gate?.note(0, {});
+    throw error;
+  }
+  const data = await res.clone().json().catch(() => ({}));
+  await gate?.note(res.status, data);
+  const headers = new Headers(res.headers);
+  headers.set("x-swarm-embedding-health", "managed");
+  return new Response(res.body, { status: res.status, headers });
+}

@@ -1,3 +1,4 @@
+import { deferredEmbedding as getEmbedding } from "../../_shared/deferred-embedding.ts";
 import { ADMIN_USER_ID, loadMeetingViewer, supabase } from "./supabase.ts";
 import { entryActionError } from "../../_shared/entries/entry-edit.ts";
 import { canViewEntry } from "../../_shared/entries/access.ts";
@@ -9,7 +10,7 @@ import {
 } from "../../_shared/storage-files.ts";
 import { absoluteFileUrl } from "../../_shared/storage-links.ts";
 import { FILES_UNAVAILABLE } from "../../_shared/swarm-files-storage.ts";
-import { chatComplete, getEmbedding } from "./openai.ts";
+import { chatComplete } from "./openai.ts";
 import { COUNTRY_PROMPT_RULE, ENTRY_TYPE_PROMPT_RULE, normalizeCountries } from "../../_shared/countries.ts";
 import { applyGeneralSentinel, specificCountries } from "../../_shared/meta-extract.ts";
 import { normalizeExtractedEventDate, todayIso } from "../../_shared/llm-date.ts";

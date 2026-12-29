@@ -6,7 +6,8 @@
 // Текст для эмбеддинга — тот же состав, что у reindex_entry в swarm-mcp: саммари (или содержимое)
 // плюс строка стран. Без повторного вызова чат-модели: дозаполнение чинит индекс, а не переписывает
 // саммари, и стоит одного запроса эмбеддинга на запись.
-import { specificCountries } from "../../_shared/meta-extract.ts";
+import { type BackfillEntry, backfillText } from "../../_shared/embedding-input.ts";
+export { type BackfillEntry, backfillText } from "../../_shared/embedding-input.ts";
 
 /** Порция за проход: при долгом отказе модели записей может набраться много, а час спустя будет
  *  следующий проход — догонять одним вызовом незачем. */
@@ -15,27 +16,10 @@ export const BACKFILL_BATCH = 20;
 /** Демо пересеивается каждые 30 минут (demo_reset) — индексировать его записи бессмысленно. */
 export const BACKFILL_SKIP_GROUPS = ["demo"];
 
-export interface BackfillEntry {
-  id: string;
-  content: string | null;
-  summary: string | null;
-  countries: string[] | null;
-  /** Пространство записи: чьим ключом индексировать (#233). */
-  group_id: string | null;
-}
-
-/** Узкая граница к базе: реализация на supabase-js — embedding-backfill-store.ts. */
+/** Узкая граница к базе: legacy pure test seam; production uses _shared/embedding-drain.ts. */
 export interface BackfillStore {
   missing(limit: number): Promise<BackfillEntry[]>;
   save(id: string, embedding: number[]): Promise<void>;
-}
-
-export function backfillText(e: BackfillEntry): string {
-  const specific = specificCountries(e.countries ?? []);
-  return [
-    e.summary?.trim() || e.content?.trim() || "",
-    specific.length > 0 ? `Страны: ${specific.join(", ")}` : "",
-  ].filter(Boolean).join("\n").slice(0, 8000);
 }
 
 export interface BackfillResult {

@@ -1,5 +1,6 @@
+import { deferredEmbedding as getEmbedding } from "../../_shared/deferred-embedding.ts";
 import { supabase } from "../lib/supabase.ts";
-import { chatComplete, getEmbedding } from "../lib/openai.ts";
+import { chatComplete } from "../lib/openai.ts";
 import { sendInlineMessage, sendMessage } from "../lib/telegram.ts";
 import { notifyMessage } from "../lib/notify.ts";
 import { clearSession, getSession, setSession } from "../lib/storage.ts";
@@ -13,7 +14,6 @@ import type { TgCallbackQuery } from "../lib/types.ts";
 import type { GranolaNote, GranolaPreviewCache, NotesResult, PreparedGranolaEntry } from "./granola-types.ts";
 import { externalFetch, VIA_GRANOLA } from "../../_shared/external-fetch.ts";
 import { brokeMessage, decideNotice, describeGranolaFailure, recoveredMessage } from "../lib/integration-health.ts";
-
 const GRANOLA_API = "https://public-api.granola.ai/v1";
 import { WEB_BASE_URL as WEB_URL } from "../lib/web-url.ts";
 import { escapeHtml, sanitizeModelHtml } from "../../_shared/telegram-html.ts";

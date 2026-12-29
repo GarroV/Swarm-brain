@@ -21,6 +21,8 @@ const GROUP_ID_TABLES = [
   "calendar_push_skips",
   "calendar_push_snapshots",
   "calendar_series_country",
+  "embedding_incidents",
+  "embedding_jobs",
   "entries",
   "mcp_oauth_connections",
   "meeting_agent_grants",

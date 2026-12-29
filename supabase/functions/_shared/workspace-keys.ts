@@ -206,6 +206,7 @@ export async function noteOpenAIResponse(
   res: { status: number; clone?: () => Response; headers?: Headers },
   send?: SendText,
 ): Promise<void> {
+  if ((res as Response).headers?.has("x-swarm-embedding-health")) return;
   if ((res as Response).headers?.get("x-swarm-text-provider") === "anthropic") return;
   if (res.status === 401 && resolved.source === "workspace" && groupId) {
     await reportKeyRejected(supabase, groupId);

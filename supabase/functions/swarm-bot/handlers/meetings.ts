@@ -1,3 +1,4 @@
+import { deferredEmbedding as getEmbedding } from "../../_shared/deferred-embedding.ts";
 import {
   canActOnMeeting,
   meetingAccessError,
@@ -8,7 +9,7 @@ import { loadMeetingViewer, meetingEntryFilter, supabase } from "../lib/supabase
 import { getReadAiToken, READ_AI_AUTH_URL, readAiGet } from "../lib/readai.ts";
 import { editInlineMessage, sendInlineMessage, sendMessage } from "../lib/telegram.ts";
 import { clearSession, getSession, saveEntry, setSession, visibilityFilter } from "../lib/storage.ts";
-import { chatComplete, getEmbedding } from "../lib/openai.ts";
+import { chatComplete } from "../lib/openai.ts";
 import { getWorkspaceMarkets } from "../lib/workspace.ts";
 import { COUNTRY_NAMES } from "../../_shared/countries.ts";
 import { buildEmbeddingInput, marketTagsFromInput } from "../../_shared/meta-extract.ts";
@@ -22,7 +23,6 @@ import { claimOwnerIfFree, type ConfirmableEntry, meetingConfirmPatch } from "..
 import { type EditableEntryRow, isMeetingEntry } from "../../_shared/entries/entry-edit.ts";
 import { externalFetch, VIA_TELEGRAM, VIA_TELEGRAM_UPLOAD } from "../../_shared/external-fetch.ts";
 import { keepVisibleTasks } from "../../_shared/tasks/project-visibility.ts";
-
 const TELEGRAM_BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
 
 // Загрузка встречи-записи для действий бота С ПРОВЕРКОЙ ДОСТУПА (issue #60).

@@ -8,7 +8,7 @@ import { UNTRUSTED_DATA_RULE, wrapUntrustedForModel } from "../_shared/untrusted
 import { findDuplicateMeeting, type MeetingAttendee } from "../_shared/meeting-dedup.ts";
 import { resolveWebhookGroupId } from "./workspace.ts";
 import { type KeyHandle, openAIKeyHandle, usageOf } from "../_shared/workspace-keys.ts";
-import { externalFetch, VIA_OPENAI_CHAT, VIA_OPENAI_EMBEDDING, VIA_TELEGRAM } from "../_shared/external-fetch.ts";
+import { externalFetch, VIA_OPENAI_CHAT, VIA_TELEGRAM } from "../_shared/external-fetch.ts";
 
 const TELEGRAM_BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -60,16 +60,8 @@ async function sendTelegram(text: string): Promise<void> {
 }
 
 // Ключ — пространства встречи (#233): ручка создаётся там, где пространство уже определено.
-async function getEmbedding(key: KeyHandle, text: string): Promise<number[]> {
-  const res = await externalFetch("https://api.openai.com/v1/embeddings", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key.key}` },
-    body: JSON.stringify({ model: "text-embedding-3-small", input: text.slice(0, 8000) }),
-  }, { ...VIA_OPENAI_EMBEDDING, usage: usageOf(key, "read-ai:embedding") });
-  await key.noteResponse(res);
-  const data = await res.json();
-  if (!res.ok) throw new Error((data as { error?: { message?: string } }).error?.message ?? "OpenAI error");
-  return (data as { data: Array<{ embedding: number[] }> }).data[0].embedding;
+function getEmbedding(_key: KeyHandle, _text: string): Promise<number[] | null> {
+  return Promise.resolve(null); // Persisted source is indexed through the transactional outbox.
 }
 
 async function chatComplete(key: KeyHandle, system: string, user: string, json = false): Promise<string> {

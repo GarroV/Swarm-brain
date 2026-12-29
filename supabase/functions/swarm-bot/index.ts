@@ -1,3 +1,4 @@
+import { runEmbeddingDrain } from "../_shared/embedding-drain.ts";
 import { LINKED_REPLY, parseLinkStart } from "../_shared/telegram-link.ts";
 import { claimTelegramLink, resolveIdentity } from "./lib/telegram-link-store.ts";
 import { ADMIN_USER_ID, isAdminUser, supabase } from "./lib/supabase.ts";
@@ -72,9 +73,6 @@ import { buildRecorderUpdateOneLiner, hasActiveRecorderToken, revokeRecorderToke
 import type { TgCallbackQuery, TgMessage } from "./lib/types.ts";
 import { classifyRequest } from "./lib/webhook-auth.ts";
 import { processingFrozen } from "../_shared/processing-freeze.ts";
-import { backfillMissingEmbeddings } from "./lib/embedding-backfill.ts";
-import { makeBackfillStore } from "./lib/embedding-backfill-store.ts";
-import { getEmbedding } from "./lib/openai.ts";
 import { onlyLive } from "../_shared/tasks/live.ts";
 import { onlyLiveEntries } from "../_shared/entries/live.ts";
 import { visibleInWorkspace } from "../_shared/entries/workspace.ts";
@@ -376,7 +374,7 @@ Deno.serve(async (req: Request) => {
     // отдельного cron-задания не заводим. Во время заморозки не пишем, как и Granola.
     const backfill = frozen
       ? { filled: 0, failed: 0 }
-      : await backfillMissingEmbeddings(makeBackfillStore(supabase), getEmbedding);
+      : await runEmbeddingDrain(supabase);
     return new Response(
       `OK: ${count} new granola meetings, embeddings filled ${backfill.filled}, failed ${backfill.failed}`,
       { status: 200 },
