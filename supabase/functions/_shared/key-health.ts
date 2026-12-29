@@ -11,7 +11,11 @@ export type HealthReason =
   | "network"
   | "provider"
   | "unsupported";
-export type Evidence = { reason: HealthReason | null; proof: "failure" | "limited" | "confirmed" | "configuration" };
+export type Evidence = {
+  reason: HealthReason | null;
+  proof: "failure" | "limited" | "confirmed" | "configuration";
+  indexing?: { since: string | null; next: string };
+};
 export type Connection = {
   provider: "openai" | "anthropic";
   source: "workspace" | "server";
@@ -58,9 +62,12 @@ export const healthWords: Record<
     reasons: Record<HealthReason, string>;
     capabilities: Record<Capability, string>;
     reserves: Record<ReserveOutcome, string>;
+    indexing: string;
   }
 > = {
   en: {
+    indexing:
+      " Content is saved; indexing waits for provider recovery. Known since {since}; next review {next} (UTC), without a guarantee of reset.",
     failure:
       "Connection problem: {scope}. Provider: {provider}. Cause: {reason}. Affected function: {capability}. Reserve: {reserve}.",
     recovered:
@@ -92,6 +99,8 @@ export const healthWords: Record<
     },
   },
   ru: {
+    indexing:
+      " Содержимое сохраняется; индексация ожидает восстановления провайдера. Известно с {since}; следующая проверка {next} (UTC), без гарантии сброса лимита.",
     failure:
       "Проблема подключения: {scope}. Провайдер: {provider}. Причина: {reason}. Затронутая функция: {capability}. Резерв: {reserve}.",
     recovered:
@@ -130,7 +139,18 @@ export function healthNotice(
   reserve: ReserveOutcome = "unknown",
 ): string {
   const w = healthWords[language] ?? healthWords.en;
+  const date = (value: string | null) =>
+    value
+      ? new Intl.DateTimeFormat(language in healthWords ? language : "en", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "UTC",
+      }).format(new Date(value))
+      : "—";
+  const indexing = c.capability === "embeddings" && e.reason && e.indexing
+    ? w.indexing.replace("{since}", date(e.indexing.since)).replace("{next}", date(e.indexing.next))
+    : "";
   return (e.reason === null ? w.recovered : w.failure).replace("{provider}", c.provider)
     .replace("{reason}", e.reason ? w.reasons[e.reason] : "")
-    .replace("{capability}", w.capabilities[c.capability]).replace("{reserve}", w.reserves[reserve]);
+    .replace("{capability}", w.capabilities[c.capability]).replace("{reserve}", w.reserves[reserve]) + indexing;
 }

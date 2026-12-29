@@ -70,6 +70,7 @@ export async function observeProviderResult(
   confirmed = false,
   reserve: ReserveOutcome = "unknown",
   deferDelivery = false,
+  indexing?: Evidence["indexing"],
 ): Promise<void> {
   if (!connectionHealthEnabled()) return;
   const headers = new Headers(init.headers);
@@ -83,7 +84,11 @@ export async function observeProviderResult(
   try {
     const body = res && !res.ok ? await res.clone().json().catch(() => null) : null;
     let evidence = classifyHealth(res?.status ?? 0, body?.error?.code ?? body?.error?.type);
+    evidence = { ...evidence, indexing };
     if (confirmed && res?.ok && c.capability !== "auth") evidence = { reason: null, proof: "confirmed" };
+    if (res?.ok && c.capability === "embeddings" && !confirmed) {
+      evidence = { reason: "provider", proof: "failure", indexing };
+    }
     const endpoint = Deno.env.get("SUPABASE_URL");
     const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (endpoint && service) {

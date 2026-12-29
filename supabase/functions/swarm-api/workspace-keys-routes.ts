@@ -21,6 +21,7 @@ import {
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { clearOpenAIKey, keyStatus, setOpenAIKey, WorkspaceKeyError } from "../_shared/workspace-keys.ts";
 import { keyIssues, stalledMeetings } from "../_shared/ai-health.ts";
+import { connectionHealthEnabled } from "../_shared/key-health-store.ts";
 import { addMasterAdmin, listMasterAdmins, removeMasterAdmin } from "../_shared/users/master-admins.ts";
 import { type AdminActor, canManageWorkspace, isSuperadmin } from "./admin-scope.ts";
 import { serverError } from "./client-error.ts";
@@ -190,7 +191,10 @@ async function handleMasterRoute(
 async function handleHealthRoute(supabase: SupabaseClient, actor: AdminActor, origin: string): Promise<Response> {
   const scope = isSuperadmin(actor) ? undefined : actor.groupId;
   if (scope === "") return json({ issues: [], stalled: [] }, 200, origin);
-  const [allIssues, stalled] = await Promise.all([keyIssues(supabase, scope), stalledMeetings(supabase, scope)]);
+  const [allIssues, stalled] = await Promise.all([
+    connectionHealthEnabled() ? Promise.resolve([]) : keyIssues(supabase, scope),
+    stalledMeetings(supabase, scope),
+  ]); //140 owner-only capability notices replace stale legacy key banners.
   // Сбой основного ключа при включённом резерве на Claude людям не виден: работа идёт через резерв,
   // поэтому баннер «нейросеть не работает» не показываем (решение владельца 28.12.2026).
   const covered = await Promise.all(

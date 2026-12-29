@@ -64,7 +64,7 @@ export function makeEmbeddingJobStore(db: SupabaseClient): EmbeddingJobStore {
       }) === true,
   };
 }
-export function runEmbeddingDrain(db: SupabaseClient) {
+export function runEmbeddingDrain(db: SupabaseClient, manual = false) {
   return drainEmbeddingJobs({
     store: makeEmbeddingJobStore(db),
     now: Date.now,
@@ -74,7 +74,7 @@ export function runEmbeddingDrain(db: SupabaseClient) {
         method: "POST",
         headers: { Authorization: `Bearer ${key.key}`, "Content-Type": "application/json" },
         body: JSON.stringify({ model: "text-embedding-3-small", input: text }),
-      }, { ...VIA_OPENAI_EMBEDDING, usage: usageOf(key, "backlog:embedding") });
+      }, { ...VIA_OPENAI_EMBEDDING, usage: usageOf(key, "backlog:embedding"), embeddingRecheck: manual });
       const data = await response.json();
       const outcome = embeddingOutcome(response.status, data.error?.code ?? null, validEmbedding(data), new Date());
       return {

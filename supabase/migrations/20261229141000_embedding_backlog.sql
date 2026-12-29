@@ -117,7 +117,7 @@ begin
   get diagnostics n = row_count; return n;
 end $$;
 
-create function public.claim_embedding_scope(p_scope text,p_source text,p_group text)
+create function public.claim_embedding_scope(p_scope text,p_source text,p_group text,p_manual boolean default false)
 returns boolean language plpgsql security definer set search_path=public as $$
 declare r embedding_incidents;
 begin
@@ -125,7 +125,9 @@ begin
     on conflict do nothing;
   select * into r from embedding_incidents where scope_id=p_scope for update;
   if r.reason is null then return true; end if;
-  if r.next_check_at > now() or r.lease_until > now() then return false; end if;
+  if r.lease_until > now() then return false; end if;
+  if r.next_check_at > now() and not (p_manual and
+    (r.last_checked_at is null or r.last_checked_at <= now()-interval '15 minutes')) then return false; end if;
   update embedding_incidents set lease_until=now()+interval '90 seconds' where scope_id=p_scope;
   return true;
 end $$;
@@ -176,9 +178,9 @@ revoke all on function public.enqueue_entry_embedding() from public,anon,authent
 revoke all on function public.claim_embedding_job(text[]) from public,anon,authenticated;
 revoke all on function public.finish_embedding_job(uuid,uuid,uuid,text,timestamptz) from public,anon,authenticated;
 revoke all on function public.reconcile_embedding_jobs() from public,anon,authenticated;
-revoke all on function public.claim_embedding_scope(text,text,text) from public,anon,authenticated;
+revoke all on function public.claim_embedding_scope(text,text,text,boolean) from public,anon,authenticated;
 revoke all on function public.note_embedding_scope(text,text,timestamptz) from public,anon,authenticated;
 revoke all on function public.enqueue_embedding_notice(text,jsonb) from public,anon,authenticated;
 grant execute on function public.claim_embedding_job(text[]),public.finish_embedding_job(uuid,uuid,uuid,text,timestamptz),
- public.reconcile_embedding_jobs(),public.claim_embedding_scope(text,text,text),
+ public.reconcile_embedding_jobs(),public.claim_embedding_scope(text,text,text,boolean),
  public.note_embedding_scope(text,text,timestamptz),public.enqueue_embedding_notice(text,jsonb) to service_role;

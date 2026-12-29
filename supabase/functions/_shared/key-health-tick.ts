@@ -13,7 +13,7 @@ import { runEmbeddingDrain } from "./embedding-drain.ts";
 import { deliverConnectionNotice } from "./key-health-delivery.ts";
 import { sendTelegramCall } from "./notify-person.ts";
 
-export async function runProductMaintenance(db: SupabaseClient, frozen: boolean) {
+export async function runProductMaintenance(db: SupabaseClient, frozen: boolean, manualEmbeddings = false) {
   if (connectionHealthEnabled()) {
     try {
       await runConnectionHealthTick(db);
@@ -26,7 +26,7 @@ export async function runProductMaintenance(db: SupabaseClient, frozen: boolean)
       console.error("[connection-health] delivery failed");
     }
   }
-  return frozen ? { filled: 0, failed: 0 } : await runEmbeddingDrain(db);
+  return frozen ? { filled: 0, failed: 0 } : await runEmbeddingDrain(db, manualEmbeddings);
 }
 
 /** Existing hourly product tick only; at most 20 workspaces, sequential (concurrency=1), 25s budget.
@@ -97,7 +97,7 @@ export async function runConnectionHealthTick(db: SupabaseClient, fetchImpl: typ
     else groups.set(id, { ...item, groups: [item.c.groupId!] });
   }
   for (const [scope, item] of groups) {
-    if (Date.now() - start > 15000) break; // one final 10s probe may finish within the 25s budget
+    if (checked >= 20 || Date.now() - start > 15000) break; // <=20 scopes, one final10s probe
     const { data: claimed, error } = await db.rpc("claim_connection_probe", {
       p_scope: scope,
       p_source: item.c.source,

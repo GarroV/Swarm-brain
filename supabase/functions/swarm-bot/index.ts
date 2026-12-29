@@ -372,7 +372,7 @@ Deno.serve(async (req: Request) => {
     await checkRecorderHealth();
     // Записи, сохранённые без эмбеддинга при отказе модели (#373), — тем же ежечасным проходом:
     // отдельного cron-задания не заводим. Во время заморозки не пишем, как и Granola.
-    const backfill = await runProductMaintenance(supabase, frozen);
+    const backfill = await runProductMaintenance(supabase, frozen, body.embedding_recheck === true);
     return new Response(
       `OK: ${count} new granola meetings, embeddings filled ${backfill.filled}, failed ${backfill.failed}`,
       { status: 200 },

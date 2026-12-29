@@ -10,6 +10,22 @@ const WS_KEY = "sk-workspace-2222222222222222";
 const noNames = () => Promise.resolve(new Map<number, string>());
 const okFetch = (() => Promise.resolve(new Response("{}", { status: 200 }))) as typeof fetch;
 
+Deno.test("owner health replaces stale legacy quota banners", async () => {
+  const previous = Deno.env.get("CONNECTION_HEALTH_ENABLED");
+  Deno.env.set("CONNECTION_HEALTH_ENABLED", "on");
+  try {
+    const db = makeFakeDb({ workspaces: [{ id: "cee" }], ai_key_health: [{
+      group_id: "cee", source: "server", failing: true, reason: "quota",
+    }] });
+    const result = await call(db, "GET", "/admin/ai-health", ADMIN_CEE, true, "cee");
+    assertEquals(result.status, 200);
+    assertEquals((await result.json()).issues, []);
+  } finally {
+    if (previous === undefined) Deno.env.delete("CONNECTION_HEALTH_ENABLED");
+    else Deno.env.set("CONNECTION_HEALTH_ENABLED", previous);
+  }
+});
+
 function setup() {
   Deno.env.set("WORKSPACE_SECRETS_KEY", btoa(String.fromCharCode(...new Uint8Array(32).fill(3))));
   Deno.env.delete("WORKSPACE_OWN_KEYS");

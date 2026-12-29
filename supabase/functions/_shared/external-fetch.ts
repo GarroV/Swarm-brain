@@ -55,6 +55,10 @@ export class ExternalFetchError extends Error {
 }
 
 export interface ExternalFetchOptions {
+  /** Internal operator check, accepted only by the authenticated product maintenance handler. */
+  embeddingRecheck?: boolean;
+  /** Synthetic transport seam; never bypasses the production gate by default. */
+  embeddingGateFn?: typeof embeddingGate;
   /** Text router records the final reserve outcome together with the primary failure. */
   healthDeferred?: boolean;
   /** Имя сервиса для лога: "openai", "telegram", "google", "granola"… */
@@ -253,8 +257,8 @@ export async function externalFetch(url: string, init: RequestInit, opts: Extern
       throw error;
     }
   }
-  const gate = await embeddingGate(init, opts.usage?.source ?? "server", opts.usage?.groupId);
-  if (gate && !await gate.claim()) return embeddingDeferredResponse();
+  const gate = await (opts.embeddingGateFn ?? embeddingGate)(init, opts.usage?.source ?? "server", opts.usage?.groupId);
+  if (gate && !await gate.claim(opts.embeddingRecheck)) return embeddingDeferredResponse();
   let res: Response;
   try {
     res = await rawExternalFetch(url, init, { ...opts, attempts: 1 });
@@ -264,7 +268,7 @@ export async function externalFetch(url: string, init: RequestInit, opts: Extern
     throw error;
   }
   const data = await res.clone().json().catch(() => ({}));
-  await gate?.note(res.status, data);
+  const review = await gate?.note(res.status, data);
   await observeProviderResult(
     url,
     init,
@@ -273,6 +277,8 @@ export async function externalFetch(url: string, init: RequestInit, opts: Extern
     res,
     validEmbedding(data),
     "unsupported",
+    false,
+    review,
   );
   const headers = new Headers(res.headers);
   headers.set("x-swarm-embedding-health", "managed");
