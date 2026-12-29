@@ -31,5 +31,5 @@ export type PreparedGranolaEntry = {
   /** Участники из Granola с e-mail; разбор строки — только для старых кэшей. */
   attendees: MeetingAttendee[];
   countries: string[];
-  embedding: number[];
+  embedding: number[] | null;
 };

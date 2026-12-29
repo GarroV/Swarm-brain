@@ -143,17 +143,12 @@ async function getEmbedding(groupId: string, text: string): Promise<number[]> {
  * Теперь запись ложится с embedding = null, ежечасный проход swarm-bot дозаполняет индекс, а
  * человек слышит честное «пока не находится поиском» (UNINDEXED_NOTE).
  */
-async function embeddingOrNull(groupId: string, text: string): Promise<number[] | null> {
-  try {
-    return await getEmbedding(groupId, text);
-  } catch (e) {
-    console.error("[swarm-mcp] эмбеддинг не получен — запись сохраняется без индекса:", e);
-    return null;
-  }
+function embeddingOrNull(_groupId: string, _text: string): Promise<number[] | null> {
+  return Promise.resolve(null); // The source INSERT/UPDATE transaction enqueues indexing.
 }
 
 const UNINDEXED_NOTE =
-  "\n⚠️ Модель поиска сейчас не ответила: запись сохранена, но поиском по смыслу пока не находится. Индекс дозаполнится автоматически в течение часа.";
+  "\n⚠️ Модель поиска сейчас не ответила: запись сохранена, но поиском по смыслу пока не находится. Индексация продолжится автоматически после восстановления OpenAI; время восстановления не гарантировано.";
 
 async function chatComplete(
   groupId: string,
@@ -771,13 +766,13 @@ async function toolUpdateEntry(
 
   if (args.content) {
     updates.content = args.content;
-    const emb = await getEmbedding(scopeUpd.groupId, args.content.slice(0, 8000));
+    const emb = await embeddingOrNull(scopeUpd.groupId, args.content.slice(0, 8000));
     updates.embedding = emb;
   }
   if (args.summary) {
     updates.summary = args.summary;
     if (!args.content) {
-      const emb = await getEmbedding(scopeUpd.groupId, args.summary.slice(0, 8000));
+      const emb = await embeddingOrNull(scopeUpd.groupId, args.summary.slice(0, 8000));
       updates.embedding = emb;
     }
   }
@@ -874,7 +869,7 @@ async function toolReindexEntry(args: { id: string; summary?: string; requesting
     keywords ? `Ключевые слова: ${keywords}` : "",
   ].filter(Boolean).join("\n").slice(0, 8000);
 
-  const embedding = await getEmbedding(scopeRx.groupId, embeddingText);
+  const embedding = await embeddingOrNull(scopeRx.groupId, embeddingText);
 
   const updates: Record<string, unknown> = { countries, embedding };
   if (newSummary && newSummary !== e.summary) updates.summary = newSummary;

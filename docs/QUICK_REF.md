@@ -6,6 +6,12 @@
 
 # Swarm Brain — Quick Reference
 
+**Пакет139+140 (подготовлен, не установлен):** persistent writers сохраняют source и
+durable backlog; monthly quota ждёт UTC-month review, затем6h retry без новых тревог.
+Один recovery-запрос даёт vector самой очереди. Owner notifications используют
+existing minute transport. Миграции, ручной повтор через authenticated cron handler,
+checks и rollback: [отложенная индексация](reference/embedding-recovery.md).
+
 **STT резерв Officina (28.12.2026, по умолчанию выключен):** части встреч, диктовка задач и voice бота остаются
 на OpenAI, при разрешённом availability/quota отказе — resumable Officina job.
 Включение: выделенный `OFFICINA_STT_TOKEN` + UUID пространств в

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source scripts/lib/stand-guard.sh
+REMOTE_HOST=${SWARM_TEST_HOST:-muspelheim}
+recovery_test_db="swarm_embedding_recovery_$$"
+cleanup() { printf 'drop database if exists %s;\n' "$recovery_test_db" | stand_ssh_psql -d postgres >/dev/null; }
+trap cleanup EXIT
+printf 'create database %s;\n' "$recovery_test_db" | stand_ssh_psql -d postgres
+cat supabase/test-fixtures/embedding-backlog/fixture.sql \
+  supabase/migrations/20261229141000_embedding_backlog.sql \
+  supabase/test-fixtures/embedding-backlog/integrated-fixture.sql \
+  supabase/migrations/20261229170000_connection_health.sql \
+  supabase/migrations/20261229190000_owner_health_delivery_tick.sql \
+  supabase/test-fixtures/embedding-backlog/integrated-assertions.sql \
+  | stand_ssh_psql -d "$recovery_test_db"

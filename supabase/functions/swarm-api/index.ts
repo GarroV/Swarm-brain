@@ -2417,25 +2417,7 @@ async function routeRequest(req: Request): Promise<Response> {
       // Освежаем эмбеддинг (контент изменился) — как при публикации. Не критично при сбое.
       // Ключ OpenAI — ДОМАШНЕГО пространства встречи (#233; общую встречу может пересобрать
       // участник из другой команды, платит её дом); своего нет → ключ сервера.
-      const OPENAI_KEY = await openAIKeyHandle(supabase, entry.group_id ?? groupId);
-      let embedding: number[] | null = null;
-      try {
-        const r = await externalFetch("https://api.openai.com/v1/embeddings", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${OPENAI_KEY.key}`,
-          },
-          body: JSON.stringify({
-            model: "text-embedding-3-small",
-            input: tezisi.slice(0, 8000),
-          }),
-        }, { ...VIA_OPENAI_EMBEDDING, usage: usageOf(OPENAI_KEY, "web:embedding") });
-        await OPENAI_KEY.noteResponse(r);
-        if (r.ok) embedding = (await r.json()).data[0].embedding;
-      } catch { /* эмбеддинг не критичен — текст обновим в любом случае */ }
-      const upd: Record<string, unknown> = { summary: tezisi, content: tezisi };
-      if (embedding) upd.embedding = embedding;
+      const upd: Record<string, unknown> = { summary: tezisi, content: tezisi, embedding: null };
       await supabase.from("entries").update(upd).eq("id", entry.id);
       const { data } = await onlyLiveEntries(supabase.from("entries").select(ENTRY_COLUMNS)).eq(
         "id",

@@ -10,21 +10,21 @@ import { supabase } from "./supabase.ts";
 // обязателен: null только у служебных вызовов без пространства (тогда ключ сервера), и такое место
 // называет себя явно. Ключ берётся в момент вызова, на каждую попытку ретрая.
 export function getEmbedding(text: string, groupId: string | null | undefined): Promise<number[]> {
-  return withRetry(async () => {
+  return (async () => {
     const key = await openAIKeyHandle(supabase, groupId);
     const res = await externalFetch("https://api.openai.com/v1/embeddings", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key.key}` },
       body: JSON.stringify({ model: "text-embedding-3-small", input: text.slice(0, 8000) }),
-    }, { ...VIA_OPENAI_EMBEDDING, usage: usageOf(key, "bot:embedding") }).catch(async (e) => {
-      await key.noteError(); // таймаут/обрыв — мягкий сбой ключа
+    }, { ...VIA_OPENAI_EMBEDDING, usage: usageOf(key, "bot:embedding") }).catch((e) => {
+      // Embedding capability is tracked by the transport.
       throw e;
     });
     await key.noteResponse(res);
     const data = await res.json();
     if (!res.ok) throw new Error(data.error?.message ?? "OpenAI embeddings error");
     return data.data[0].embedding;
-  });
+  })();
 }
 
 // opts.temperature — для классификаторов ставим 0 (детерминизм: иначе gpt-4o-mini на

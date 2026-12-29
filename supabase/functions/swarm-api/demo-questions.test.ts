@@ -144,6 +144,7 @@ Deno.test("замок: externalFetch к OpenAI в демо-запросе не �
     await withModelScope(async () => {
       await externalFetch("https://api.openai.com/v1/embeddings", { method: "POST", body: "{}" }, {
         ...VIA_OPENAI_CHAT,
+        embeddingGateFn: () => Promise.resolve(null), // Synthetic store; production uses the real gate.
         fetchFn: () => {
           reached++;
           return Promise.resolve(new Response("{}", { status: 200 }));

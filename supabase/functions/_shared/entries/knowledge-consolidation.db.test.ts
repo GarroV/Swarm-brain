@@ -97,6 +97,10 @@ Deno.test("#790 migration: exact full originals, unchanged rejected groups, safe
   await db.connect();
   await db.queryArray("begin");
   try {
+    // Historical vector-preservation contract:139 did not exist at this migration's date.
+    // Only this synthetic transaction disables its trigger; finally rollback restores it.
+    // Current source-version/CAS semantics remain covered by the embedding SQL fixtures.
+    await db.queryArray("alter table public.entries disable trigger entries_embedding_outbox");
     const text = "Fictional START " + "abcdefg".repeat(1000) + " END";
     const groups = [
       group("valid", text, true),

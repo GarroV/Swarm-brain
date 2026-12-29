@@ -1,6 +1,6 @@
 // ВСЕХ функциях); перевод на голые спецификаторы из import-map из ветки непроверяем. См. _shared/agent-auth.ts.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { openAIKeyHandle, usageOf } from "../_shared/workspace-keys.ts";
+
 import { occupyPatch, refreshPatch } from "./claim-patch.ts";
 import {
   botJoinsOverShort,
@@ -47,7 +47,6 @@ import { bindGrantMeeting, GrantScopeError } from "../_shared/agent-grant.ts";
 import { coOwnersFromAttendees, mergeAttendees } from "../_shared/meeting-owners.ts";
 import { BOT_PROFILE } from "../_shared/bot-profile.ts";
 import { onlyLiveEntries } from "../_shared/entries/live.ts";
-import { externalFetch, VIA_OPENAI_EMBEDDING } from "../_shared/external-fetch.ts";
 
 // meeting-claim — шаг ДО транскрибации (см. transcribator/10-REVISED-DESIGN.md §4, §7.1).
 // Записывают все участники; перед запуском Whisper каждый делает claim по ключу встречи.
@@ -137,28 +136,8 @@ function fail(message: string, status = 400): Response {
 }
 
 // Ключ — пространства человека (#233): пока у него своего нет, ключ сервера.
-async function getEmbedding(groupId: string | null, text: string): Promise<number[]> {
-  const key = await openAIKeyHandle(supabase, groupId);
-  const res = await externalFetch("https://api.openai.com/v1/embeddings", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${key.key}`,
-    },
-    body: JSON.stringify({
-      model: "text-embedding-3-small",
-      input: text.slice(0, 8000),
-    }),
-  }, { ...VIA_OPENAI_EMBEDDING, usage: usageOf(key, "meeting-claim:embedding") });
-  await key.noteResponse(res);
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(
-      (data as { error?: { message?: string } }).error?.message ??
-        "OpenAI error",
-    );
-  }
-  return (data as { data: Array<{ embedding: number[] }> }).data[0].embedding;
+function getEmbedding(_groupId: string | null, _text: string): Promise<number[] | null> {
+  return Promise.resolve(null); // Persisted source is indexed through the transactional outbox.
 }
 
 function validate(raw: unknown): ClaimBody {

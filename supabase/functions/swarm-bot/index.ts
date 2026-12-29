@@ -1,3 +1,4 @@
+import { runProductMaintenance } from "../_shared/key-health-tick.ts";
 import { LINKED_REPLY, parseLinkStart } from "../_shared/telegram-link.ts";
 import { claimTelegramLink, resolveIdentity } from "./lib/telegram-link-store.ts";
 import { ADMIN_USER_ID, isAdminUser, supabase } from "./lib/supabase.ts";
@@ -71,10 +72,8 @@ import { getHelpText, guideMenu, guideStep, helpKeyboard } from "./handlers/help
 import { buildRecorderUpdateOneLiner, hasActiveRecorderToken, revokeRecorderToken } from "./lib/mcp-setup.ts";
 import type { TgCallbackQuery, TgMessage } from "./lib/types.ts";
 import { classifyRequest } from "./lib/webhook-auth.ts";
+import { confirmOwnerRoute } from "../_shared/owner-private-route.ts";
 import { processingFrozen } from "../_shared/processing-freeze.ts";
-import { backfillMissingEmbeddings } from "./lib/embedding-backfill.ts";
-import { makeBackfillStore } from "./lib/embedding-backfill-store.ts";
-import { getEmbedding } from "./lib/openai.ts";
 import { onlyLive } from "../_shared/tasks/live.ts";
 import { onlyLiveEntries } from "../_shared/entries/live.ts";
 import { visibleInWorkspace } from "../_shared/entries/workspace.ts";
@@ -374,9 +373,7 @@ Deno.serve(async (req: Request) => {
     await checkRecorderHealth();
     // Записи, сохранённые без эмбеддинга при отказе модели (#373), — тем же ежечасным проходом:
     // отдельного cron-задания не заводим. Во время заморозки не пишем, как и Granola.
-    const backfill = frozen
-      ? { filled: 0, failed: 0 }
-      : await backfillMissingEmbeddings(makeBackfillStore(supabase), getEmbedding);
+    const backfill = await runProductMaintenance(supabase, frozen, body.embedding_recheck === true);
     return new Response(
       `OK: ${count} new granola meetings, embeddings filled ${backfill.filled}, failed ${backfill.failed}`,
       { status: 200 },
@@ -507,13 +504,10 @@ Deno.serve(async (req: Request) => {
     return new Response("OK", { status: 200 });
   }
 
-  // Привязанный из веба человек работает под номером своей строки, а не Telegram (#92).
   const userId = await resolveIdentity(message.from?.id ?? 0);
   const username = message.from?.username ?? String(userId);
 
-  // ── Группы: без явного обращения не отвечаем ──────────────────────────────
-  // В группе/супергруппе обрабатываем только команду или @упоминание бота (гейт
-  // вырезает упоминание из текста); медиа и болтовня игнорируются молча. Личка — как раньше.
+  // Группы обрабатываются только после явного обращения.
   let gatedText: string | undefined;
   if (message.chat.type && message.chat.type !== "private") {
     const verdict = gateGroupMessage(message.text, await getBotUsername());
@@ -528,6 +522,7 @@ Deno.serve(async (req: Request) => {
   }
 
   await autoSyncProfile(userId, message.from?.first_name, message.from?.last_name, message.from?.username);
+  if (await confirmOwnerRoute(supabase, message, source, userId, groupId)) return new Response("OK", { status: 200 });
 
   try {
     if (message.voice) {

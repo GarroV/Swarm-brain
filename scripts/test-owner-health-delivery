@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source scripts/lib/stand-guard.sh
+REMOTE_HOST=${SWARM_TEST_HOST:-muspelheim}
+owner_delivery_db="swarm_owner_delivery_$$"
+cleanup() { printf 'drop database if exists %s;\n' "$owner_delivery_db" | stand_ssh_psql -d postgres >/dev/null; }
+trap cleanup EXIT
+printf 'create database %s;\n' "$owner_delivery_db" | stand_ssh_psql -d postgres
+cat supabase/maintenance/connection-health-fixture.sql supabase/migrations/20261229170000_connection_health.sql supabase/migrations/20261229190000_owner_health_delivery_tick.sql supabase/maintenance/owner-health-delivery-assert.sql | stand_ssh_psql -d "$owner_delivery_db" | sed '/^$/d'

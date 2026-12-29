@@ -1,5 +1,18 @@
 # Swarm Brain — Architecture
 
+## Отложенная индексация и контроль AI-подключений139+140 (пакет подготовлен)
+
+Общий external-fetch пишет capability/credential-scoped события в расширенное
+существующее хранилище инцидентов; подтверждённый личный маршрут владельца
+получает безопасные RU/EN сообщения через продуктовый outbox. Почасовой продуктовый
+tick проверяет только models/auth; генерация и quota остаются unknown до рабочего
+результата. Доставка использует inline sender и отдельную минутную ветку существующего
+`scriba-push-delivery` → `scriba-dispatch?action=owner-health`; она не запускает provider probes.
+Контракты, ограничения и активация: [контроль подключений](reference/connection-health.md).
+Backlog, UTC-month recovery, source CAS и единый порядок установки/отката:
+[отложенная индексация](reference/embedding-recovery.md). Production установка
+и owner acceptance ещё не выполнены.
+
 ## Резерв STT Officina (28.12.2026, подготовлен; включение требует отдельного ключа)
 
 Части **встреч**: OpenAI `whisper-1` остаётся основным. После одного HTTP-вызова
@@ -479,7 +492,7 @@ universal-архив опубликован в GitHub и Storage с совпад
 | Функция | Триггер | Назначение |
 |---------|---------|-----------|
 | `swarm-bot` | Telegram webhook POST | Главный бот — весь пользовательский флоу |
-| `swarm-bot` (`granola_poll`) | Cron (каждый час) | Импортирует новые заметки Granola как черновики `confirmed:false` (видны в вебе «на согласовании» + Telegram-ревью). Заменил standalone `granola-poller`. Тем же проходом — дозаполнение эмбеддингов: до 20 живых записей с `embedding = null` (отказ модели при сохранении, #373; демо не трогаем; MCP `add_knowledge`/`upload_file` при отказе модели сохраняют запись без индекса и говорят об этом человеку, а не роняют сохранение) индексируются по саммари + странам, `swarm-bot/lib/embedding-backfill.ts`. Во время заморозки обработки не идёт ни то, ни другое |
+| `swarm-bot` (`granola_poll`) | Cron (каждый час) | Импорт Granola как черновиков; `runProductMaintenance` вызывает auth-only health tick140 и leased embedding drain139 (до20 jobs, bounded reconcile100). Persistent writers сохраняют source независимо от embeddings. Во время freeze импорт и embedding drain остановлены. State/recovery/manual-check/rollback — [контракт](reference/embedding-recovery.md) |
 | `swarm-bot` (`daily_report_cron`) | Cron (раз в сутки, ~06:00 UTC) | Ежедневный отчёт активности админу: счёт `entries` за вчерашние сутки (Europe/Belgrade) по `entry_type` (meeting/note) → `sendMessage(ADMIN_USER_ID)`. Вывод (переделан 2026-07-25): «📥 Добавлено в базу: N» + список названий (встречи+документы, из `metadata.title`/первой строки) + «📋 На вычитке: M» (вся очередь `meetings.status=awaiting_review`); «тихий день» — только когда оба ноль. Тот же флоу дублирует команда `/report`. **Свод переживает разовый отказ базы** (issue #305, повод — 504 от шлюза 12.09.2026): оба запроса идут через `withRetry` (3 попытки, 500 мс × 2^i) и **развязаны** — упавший `entries` не уносит с собой очередь вычитки, и наоборот; недоступная часть печатается как `—` (это НЕ ноль: ноль значит «тихий день») с подсказкой повторить `/report`. Хендлеры `handlers/daily-report.ts` (чистое ядро — `yesterdayWindow`/`aggregateActivity`/`formatReport`/`buildDailyReport`) + `handlers/daily-report-send.ts` (I/O `sendDailyReport()` — только сами запросы, ошибка supabase-js переводится в исключение, иначе ретрай её не увидит) |
 | `swarm-bot` (`task_pings_cron`) | Cron (почасовой, pg_cron `task-pings-hourly`; **в комендантский час 23:00–9:00 по Москве пинги не шлёт** — `pingSendingOpen` = `!inCurfew`, решение владельца 13.10.2026; тем же тиком **первым делом разбирает очередь `telegram_outbox`** — `drainTelegramOutbox`, см. «Комендантский час уведомлений») | «Пинги» задач: наступившие ручные напоминания (`tasks.remind_date <= сегодня`, `reminded_at is null`, задача не закрыта) → сообщение в Telegram с кнопкой в веб (`/?task=<id>`) + строка в ленте-колокольчике (`notifications.type='task_reminder'`). Пинг ОДНОРАЗОВЫЙ: после отправки `reminded_at`, повторов нет (решение владельца 2026-08-26). Получатели — исполнители; общая задача без исполнителя → поставивший пинг (`remind_set_by`); приватная → владелец. Засеянные демо-аккаунты (`isDemoAccount`, `_shared/demo-session.ts`, 900000001..900000007) из получателей выкидываются — чата у них нет (#675); то же в напоминаниях о вычитке. Не сумели отправить (человек не запускал бота) — пинг НЕ гасим, повторим на следующем тике; некому отправить вовсе — гасим с `console.warn`, иначе задача крутилась бы в выборке вечно. Гейта рабочих часов НЕТ (день выбрал человек, тик — почасовой), но комендантский час действует: пинг, наступивший ночью, ждёт 9:00 МСК сам — в очередь `telegram_outbox` пинги не кладутся (`reminded_at` ставится только по факту доставки). Хендлеры `handlers/task-pings.ts` (ядро: `isPingDue`/`pingRecipients`/`groupByRecipient`/`formatPings`, покрыто `task-pings.test.ts`) + `handlers/task-pings-send.ts` (I/O `sendTaskPings()`). **Тем же тиком, после пингов, — напоминание о сроке за день** (решение владельца 15.10.2026): задача живая, не закрыта, `due_date` = завтра по Белграду, ожидающего ручного пинга нет (пинг, сработавший сегодня, тоже гасит напоминание); задачу, заведённую в день напоминания (`created_at` по Белграду), не напоминаем — срок по умолчанию «завтра», и человек её только что завёл; одно напоминание на срок (`tasks.due_reminded_for`, перенос срока → новое); получатели те же (`pingRecipients`), кому дошло — `tasks.due_reminder_delivered_to` (сброс триггером `trg_tasks_due_reminder_rearm` при смене `due_date`), шлём только утром — с 9:00 до 13:00 по Москве (`dueReminderWindowOpen`; без окна часовой крон слал бы и вечером), недоставку пробуем в том же утреннем окне; комендантский час действует как у пингов. Сообщение — отдельное от ручных пингов (заголовок «Срок завтра», формат `formatPings`), строка в ленте `notifications.type='task_due_soon'`. Ядро `handlers/task-due-reminders.ts` (`isDueReminderDue`/`settleDueReminder`/`formatDueReminders`, `task-due-reminders.test.ts`) + I/O `handlers/task-due-reminders-send.ts` (`sendDueReminders()`) |
 | `swarm-bot` (`review_reminders_cron`) | Cron (почасовой, pg_cron `review-reminders-hourly`; гейт рабочих часов Белграда — будни 9–19 — в коде) | Напоминалка **владельцу** про его невычитанные встречи-записи (`entries` `confirmed!=true`) старше 48ч: сообщение с кнопкой в веб (`/?meeting=<id>`), дальше каждые 24ч до вычитки. Антиспам — `entries.last_review_reminded_at`. Уводит из Telegram в веб (решение владельца 2026-07-25). Хендлеры `handlers/review-reminders.ts` (ядро: `isWorkingHours`/`selectDueReminders`/`formatReminder`) + `handlers/review-reminders-send.ts` (I/O `sendReviewReminders()`) |
@@ -772,7 +785,7 @@ supabase/functions/swarm-bot/
     ├── mcp-setup.ts         # Обёртки над `_shared/{mcp,recorder}-token.ts` (токены ключей из бота — только отсылка в веб)
     ├── telegram-link-store.ts # Привязка Telegram: кто пишет боту и какой код привязки принёс (логика — `_shared/telegram-link.ts`)
     ├── export-entry.ts      # Запись для выгрузки файлом (ИИ-инструмент бота `export_entry`)
-    ├── embedding-backfill.ts / embedding-backfill-store.ts # Дозаполнение эмбеддингов, когда OpenAI не ответил (#373)
+    ├── embedding-backfill.ts # Legacy test seam; runtime — _shared/embedding-drain.ts и embedding_jobs
     ├── ghost-sweep.ts / ghost-sweep-store.ts # Сторож встреч-призраков: claim был, ingest так и не отработал
     ├── recording-watchdog.ts / recording-watchdog-store.ts # Сторож оборванной записи: `recording=true` и тишина
     ├── integration-health.ts # Состояние интеграции Granola (#175): отказ ≠ «новых заметок нет»
@@ -1211,7 +1224,7 @@ content + [existingSummary?]
 ### Granola (автоматический поллер) — зеркало Read.ai
 ```
 hourly cron → swarm-bot { granola_poll:true } → ingestNewGranolaNotesAllUsers (handlers/granola.ts)
-                                                 → backfillMissingEmbeddings (lib/embedding-backfill.ts, #373)
+                                                 → runProductMaintenance → runEmbeddingDrain (durable jobs)
   → для каждой новой заметки (дедуп по granola_note_id + skipped, окно 48ч, ≤6/прогон;
       + кросс-источниковый дедуп перед insert — см. §Дедуп встреч):
       тезисы (GPT) + эмбеддинг → insert в meetings (source=granola, status=awaiting_review)
