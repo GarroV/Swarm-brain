@@ -7,7 +7,26 @@ import { deliverConnectionNotice } from "./key-health-delivery.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const c: Connection = { provider: "openai", source: "server", groupId: "synthetic-rs", capability: "text" };
-Deno.test("health classification excludes raw diagnostics and preserves limited models evidence", () => {
+function test(name: string, run: () => void | Promise<void>) {
+  Deno.test(name, async () => {
+    const names = [
+      "CONNECTION_HEALTH_ENABLED",
+      "OPENAI_API_KEY",
+      "WORKSPACE_OWN_KEYS",
+      "ANTHROPIC_RESERVE_ENABLED",
+      "SUPABASE_URL",
+      "SUPABASE_SERVICE_ROLE_KEY",
+    ];
+    const previous = names.map((name) => Deno.env.get(name));
+    try {
+      await run();
+    } finally {
+      names.forEach((name, i) => previous[i] === undefined ? Deno.env.delete(name) : Deno.env.set(name, previous[i]!));
+    }
+  });
+}
+
+test("health classification excludes raw diagnostics and preserves limited models evidence", () => {
   for (
     const [status, code, reason] of [
       [401, null, "auth"],
@@ -25,7 +44,7 @@ Deno.test("health classification excludes raw diagnostics and preserves limited 
   assertEquals(classifyHealth(200), { reason: null, proof: "limited" });
   assertEquals(classifyHealth(400, "secret raw email@example.com").reason, null);
 });
-Deno.test("scope maps actual provider, source and capability without borrowing tenant identity", async () => {
+test("scope maps actual provider, source and capability without borrowing tenant identity", async () => {
   assertEquals(connectionFor("https://api.openai.com/v1/models", "workspace", "rs")?.capability, "auth");
   assertEquals(connectionFor("https://api.openai.com/v1/audio/transcriptions", "workspace", "rs")?.capability, "stt");
   assertEquals(connectionFor("https://api.anthropic.com/v1/messages", "server")?.provider, "anthropic");
@@ -45,7 +64,7 @@ Deno.test("scope maps actual provider, source and capability without borrowing t
     await connectionScope({ ...c, source: "workspace", groupId: "hr" }, "synthetic-key"),
   );
 });
-Deno.test("RU EN dictionaries have complete safe reasons and unknown locale falls back to English", () => {
+test("RU EN dictionaries have complete safe reasons and unknown locale falls back to English", () => {
   for (const w of Object.values(healthWords)) {
     for (const section of ["reasons", "capabilities", "reserves"] as const) {
       assertEquals(Object.keys(w[section]).sort(), Object.keys(healthWords.en[section]).sort());
@@ -61,7 +80,7 @@ Deno.test("RU EN dictionaries have complete safe reasons and unknown locale fall
   );
   assert(healthNotice("ru", c, { reason: "auth", proof: "failure" }, "succeeded").includes("запрос успешно выполнен"));
 });
-Deno.test("persistence payload contains only safe enums and internal identity; no key or raw body", async () => {
+test("persistence payload contains only safe enums and internal identity; no key or raw body", async () => {
   let payload: Record<string, unknown> = {};
   const db = {
     rpc: (name: string, args: Record<string, unknown>) => {
@@ -77,7 +96,7 @@ Deno.test("persistence payload contains only safe enums and internal identity; n
     assert(!text.includes(String(payload.p_scope)));
   }
 });
-Deno.test("hourly tick disabled is inert, enabled models acceptance stays limited and shared key probes coalesce", async () => {
+test("hourly tick disabled is inert, enabled models acceptance stays limited and shared key probes coalesce", async () => {
   Deno.env.set("CONNECTION_HEALTH_ENABLED", "off");
   assertEquals(await runConnectionHealthTick({} as SupabaseClient), 0);
   Deno.env.set("CONNECTION_HEALTH_ENABLED", "on");
@@ -125,7 +144,7 @@ Deno.test("hourly tick disabled is inert, enabled models acceptance stays limite
   }
 });
 
-Deno.test("working auth failure immediately reaches safe owner event path without provider body or messages", async () => {
+test("working auth failure immediately reaches safe owner event path without provider body or messages", async () => {
   Deno.env.set("CONNECTION_HEALTH_ENABLED", "on");
   Deno.env.set("SUPABASE_URL", "https://synthetic.invalid");
   Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "synthetic-service");
@@ -168,7 +187,7 @@ Deno.test("working auth failure immediately reaches safe owner event path withou
   }
 });
 
-Deno.test("urgent delivery consumes only atomic private claim and archives ambiguous failure without a retry", async () => {
+test("urgent delivery consumes only atomic private claim and archives ambiguous failure without a retry", async () => {
   const patches: Array<Record<string, unknown>> = [];
   let sends = 0;
   let claimed = false;
@@ -200,7 +219,7 @@ Deno.test("urgent delivery consumes only atomic private claim and archives ambig
   assert(patches[0].archived_at);
 });
 
-Deno.test("intentional disable/delete never probes or borrows an available server key", async () => {
+test("intentional disable/delete never probes or borrows an available server key", async () => {
   Deno.env.set("CONNECTION_HEALTH_ENABLED", "on");
   Deno.env.set("OPENAI_API_KEY", "synthetic-available-server");
   const saved: Array<Record<string, unknown>> = [];

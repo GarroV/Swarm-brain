@@ -214,6 +214,7 @@ export const VIA_USER_LINK = preset("user-link", USER_LINK_TIMEOUT_MS);
 
 /** One guard for all embedding consumers; text/model-list success cannot touch its state. */
 export async function externalFetch(url: string, init: RequestInit, opts: ExternalFetchOptions): Promise<Response> {
+  assertModelAllowed(url); // Fail before any health-store or network effect in demo/model scope.
   opts = { ...opts, usage: effectiveUsageLabel(opts.usage) };
   if (!url.endsWith("/embeddings")) {
     try {

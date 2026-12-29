@@ -99,6 +99,11 @@ owner acceptance требуют отдельного решения. Source push
 
 ## Backup и rollback
 
+Тестовая изоляция: model/demo guard выполняется до health store. Тесты140 восстанавливают
+environment после каждого case. Исторический migration contract проверяется без139
+trigger только в rolled-back synthetic транзакции; production trigger и assertions
+не ослабляются. Это не операторский способ обхода индексации.
+
 Jobs/incidents/outbox входят в обычный backup PostgreSQL; restore вместе с entries
 и схемой. При откате сохранить backlog. Выключение140 возвращает legacy отправителей
 и resolver semantics: предварительно проверить openai_key_disabled, чтобы не вернуть
