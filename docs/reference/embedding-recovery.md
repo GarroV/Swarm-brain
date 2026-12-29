@@ -61,6 +61,11 @@ delivery описаны в [контроле подключений](connection-
 
 ## Scheduler, bounds и ручной повтор
 
+MCP save-deferred сообщает «содержимое сохранено, индексация в очереди», без
+утверждения о новом отказе модели. RU/EN-тексты в embeddingMessages; при отсутствии
+языка вызывающего используется English fallback. Это текстовый результат сохранения,
+не отдельная тревога и не повторный provider check.
+
 Существующий hourly granola_poll вызывает runProductMaintenance. Processing freeze
 останавливает embedding drain. Reconcile выбирает до100 live missing vectors без
 jobs, исключая demo/пустой input. Anti-join jobs+готовых vectors служит checkpoint;
