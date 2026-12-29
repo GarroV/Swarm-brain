@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source scripts/lib/stand-guard.sh
+REMOTE_HOST=${SWARM_TEST_HOST:-muspelheim}
+task140_db="swarm_task140_health_$$"
+cleanup() { printf 'drop database if exists %s;\n' "$task140_db" | stand_ssh_psql -d postgres >/dev/null; }
+trap cleanup EXIT
+printf 'create database %s;\n' "$task140_db" | stand_ssh_psql -d postgres
+cat supabase/maintenance/connection-health-fixture.sql supabase/migrations/20261229170000_connection_health.sql supabase/maintenance/connection-health-assert.sql | stand_ssh_psql -d "$task140_db" | sed '/^$/d'
+stand_ssh_psql -d "$task140_db" < supabase/maintenance/connection-health-concurrent.sql >/dev/null &
+task140_first=$!
+stand_ssh_psql -d "$task140_db" < supabase/maintenance/connection-health-concurrent.sql >/dev/null &
+task140_second=$!
+wait "$task140_first"
+wait "$task140_second"
+printf '%s\n' 'select 1/(case when count(*)=1 then 1 else 0 end) from telegram_outbox where payload->> '\''text'\'' like '\''Parallel%'\'';' | stand_ssh_psql -d "$task140_db" >/dev/null
+printf '%s\n' 'connection health SQL: concurrent sessions produced one event'

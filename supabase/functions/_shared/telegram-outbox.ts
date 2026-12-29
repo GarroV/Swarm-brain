@@ -84,6 +84,7 @@ export function makeOutboxStore(supabase: SupabaseClient): OutboxStore {
         .select("id, recipient_id, method, payload, kind, attempts, group_id")
         .is("sent_at", null)
         .is("archived_at", null)
+        .neq("kind", "connection_health_owner")
         .order("id", { ascending: true })
         .limit(limit);
       must("unsent", res);

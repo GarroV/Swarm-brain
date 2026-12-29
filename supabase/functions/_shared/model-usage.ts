@@ -42,6 +42,10 @@ function mergeLabels(...labels: Array<UsageLabel | undefined>): UsageLabel {
 export function withUsageLabel<T>(label: UsageLabel, fn: () => Promise<T>): Promise<T> {
   return usageScope.run(mergeLabels(usageScope.getStore(), label), fn);
 }
+/** Connection health uses exactly the same effective source/workspace as usage accounting. */
+export function effectiveUsageLabel(label?: UsageLabel): UsageLabel {
+  return mergeLabels(usageScope.getStore(), label);
+}
 
 // Цены, USD. Источник — прайс OpenAI на 02.10.2026; модель без цены честно даёт cost = null,
 // а не ноль: админка показывает её токены и пометку «цена не задана».

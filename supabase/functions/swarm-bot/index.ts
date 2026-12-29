@@ -1,4 +1,4 @@
-import { runEmbeddingDrain } from "../_shared/embedding-drain.ts";
+import { runProductMaintenance } from "../_shared/key-health-tick.ts";
 import { LINKED_REPLY, parseLinkStart } from "../_shared/telegram-link.ts";
 import { claimTelegramLink, resolveIdentity } from "./lib/telegram-link-store.ts";
 import { ADMIN_USER_ID, isAdminUser, supabase } from "./lib/supabase.ts";
@@ -372,9 +372,7 @@ Deno.serve(async (req: Request) => {
     await checkRecorderHealth();
     // Записи, сохранённые без эмбеддинга при отказе модели (#373), — тем же ежечасным проходом:
     // отдельного cron-задания не заводим. Во время заморозки не пишем, как и Granola.
-    const backfill = frozen
-      ? { filled: 0, failed: 0 }
-      : await runEmbeddingDrain(supabase);
+    const backfill = await runProductMaintenance(supabase, frozen);
     return new Response(
       `OK: ${count} new granola meetings, embeddings filled ${backfill.filled}, failed ${backfill.failed}`,
       { status: 200 },

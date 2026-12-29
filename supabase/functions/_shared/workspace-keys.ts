@@ -1,4 +1,5 @@
 import { type CheckStatus, reserveEnabled, resolveReserveProvider, resolveTextProvider } from "./text-provider.ts";
+import { connectionHealthEnabled } from "./key-health-store.ts";
 // Ключ к нейронке у пространства (#233). Потребители берут ключ через `getOpenAIKey` /
 // `resolveOpenAIKey`; пока в `workspace_secrets` нет строк, это ровно ключ сервера OPENAI_API_KEY.
 //
@@ -48,7 +49,7 @@ const REJECTED_MARK = "rejected";
 /** Отказ с текстом для человека. `code` — машинная причина, `status` — HTTP-статус маршрута. */
 export class WorkspaceKeyError extends Error {
   constructor(
-    readonly code: "invalid_format" | "rejected" | "unverifiable" | "storage_unavailable",
+    readonly code: "invalid_format" | "rejected" | "unverifiable" | "storage_unavailable" | "provider_disabled",
     message: string,
     readonly status: number,
   ) {
@@ -151,6 +152,12 @@ export async function resolveOpenAIKey(
   groupId: string | null | undefined,
 ): Promise<ResolvedKey> {
   const server = Deno.env.get("OPENAI_API_KEY");
+  if (connectionHealthEnabled() && groupId) {
+    const { data, error } = await supabase.from("workspaces").select("openai_key_disabled").eq("id", groupId)
+      .maybeSingle();
+    if (error) throw new WorkspaceKeyError("storage_unavailable", "Key configuration unavailable.", 503);
+    if (data?.openai_key_disabled) throw new WorkspaceKeyError("provider_disabled", "Disabled in settings.", 409);
+  }
   if (!groupId || !ownKeysEnabled()) return { key: server, source: "server" };
   const hit = cache.get(groupId);
   let own: string | null;
@@ -207,6 +214,7 @@ export async function noteOpenAIResponse(
   send?: SendText,
 ): Promise<void> {
   if ((res as Response).headers?.has("x-swarm-embedding-health")) return;
+  if (connectionHealthEnabled()) return;
   if ((res as Response).headers?.get("x-swarm-text-provider") === "anthropic") return;
   if (res.status === 401 && resolved.source === "workspace" && groupId) {
     await reportKeyRejected(supabase, groupId);
@@ -229,6 +237,7 @@ export async function noteOpenAIFailure(
   resolved: ResolvedKey,
   send?: SendText,
 ): Promise<void> {
+  if (connectionHealthEnabled()) return;
   try {
     await recordOutcome(supabase, { groupId: groupId ?? "", source: resolved.source, outcome: { kind: "soft" }, send });
   } catch (e) {
@@ -404,11 +413,19 @@ export async function setOpenAIKey(
   }
   resetKeyCache(groupId);
   if (error) throw new Error(`workspace-keys: не сохранить ключ (${error.code ?? "db"})`);
+  if (connectionHealthEnabled()) {
+    const { error } = await supabase.from("workspaces").update({ openai_key_disabled: false }).eq("id", groupId);
+    if (error) throw new WorkspaceKeyError("storage_unavailable", "Key configuration unavailable.", 503);
+  }
   return await keyStatus(supabase, groupId);
 }
 
 /** Снять ключ пространства (дальше — ключ сервера). */
 export async function clearOpenAIKey(supabase: SupabaseClient, groupId: string): Promise<void> {
+  if (connectionHealthEnabled()) {
+    const { error } = await supabase.from("workspaces").update({ openai_key_disabled: true }).eq("id", groupId);
+    if (error) throw new WorkspaceKeyError("storage_unavailable", "Key configuration unavailable.", 503);
+  }
   const { error } = await supabase.from("workspace_secrets").delete()
     .eq("group_id", groupId).eq("kind", KIND);
   resetKeyCache(groupId);

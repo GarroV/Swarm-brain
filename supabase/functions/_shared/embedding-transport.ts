@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { embeddingMessages, embeddingNotice, embeddingOutcome, validEmbedding } from "./embedding-incident.ts";
+import { connectionHealthEnabled } from "./key-health-store.ts";
 
 export interface EmbeddingGate {
   claim(): Promise<boolean>;
@@ -45,6 +46,7 @@ export function makeEmbeddingGate(db: SupabaseClient, scope: string, source: str
       const code = (data as { error?: { code?: string; type?: string } })?.error;
       const outcome = embeddingOutcome(status, code?.code ?? code?.type ?? null, validEmbedding(data), new Date());
       await rpc("note_embedding_scope", { p_scope: scope, p_reason: outcome.reason, p_next: outcome.nextCheck });
+      if (connectionHealthEnabled()) return; //140 owner outbox owns notices;139 still owns recovery leases.
       // SQL chooses recipients and their stored language, and atomically enqueues one event.
       const texts = Object.fromEntries(
         Object.keys(embeddingMessages).map((lang) => [lang, {

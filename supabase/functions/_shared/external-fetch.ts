@@ -1,4 +1,6 @@
 import { embeddingDeferredResponse, embeddingGate } from "./embedding-transport.ts";
+import { connectionHealthEnabled, observeProviderResult } from "./key-health-store.ts";
+import { validEmbedding } from "./embedding-incident.ts";
 // Один путь для вызовов внешних сервисов (OpenAI, Telegram, Google, Granola, Read.ai).
 //
 // Зачем: голый `fetch()` не имеет срока. Повисший ответ держит функцию до потолка среды, а в
@@ -16,7 +18,7 @@ import { embeddingDeferredResponse, embeddingGate } from "./embedding-transport.
 //   изменяет состояние, повторённый вслепую, мог уже выполниться — например, сообщение ушло);
 // - повторяются 429, 5xx и обрыв сети; истёкший срок не повторяется — бюджет времени уже сожжён.
 
-import { recordModelUsage, type UsageLabel } from "./model-usage.ts";
+import { effectiveUsageLabel, recordModelUsage, type UsageLabel } from "./model-usage.ts";
 import { parseOpenAiError, reportModelFailure } from "./model-health.ts";
 import { assertModelAllowed } from "./model-scope.ts";
 
@@ -53,6 +55,8 @@ export class ExternalFetchError extends Error {
 }
 
 export interface ExternalFetchOptions {
+  /** Text router records the final reserve outcome together with the primary failure. */
+  healthDeferred?: boolean;
   /** Имя сервиса для лога: "openai", "telegram", "google", "granola"… */
   service: string;
   /** Срок одной попытки, мс. Именованная константа из этого модуля. */
@@ -116,6 +120,7 @@ export function isSystemModelFailure(status: number | null): boolean {
 /** Итог вызова OpenAI → отметка для сигнала админу (`model-health.ts`, issue #372). Тело ответа
  *  читается из копии: оригинал нужен вызывающему для разбора. */
 async function noteModelOutcome(res: Response | null, failure: ExternalFetchError | null): Promise<void> {
+  if (connectionHealthEnabled()) return;
   if (res && res.ok) return;
   const status = res ? res.status : null;
   if (!isSystemModelFailure(status)) return;
@@ -205,7 +210,49 @@ export const VIA_USER_LINK = preset("user-link", USER_LINK_TIMEOUT_MS);
 
 /** One guard for all embedding consumers; text/model-list success cannot touch its state. */
 export async function externalFetch(url: string, init: RequestInit, opts: ExternalFetchOptions): Promise<Response> {
-  if (!url.endsWith("/embeddings")) return rawExternalFetch(url, init, opts);
+  opts = { ...opts, usage: effectiveUsageLabel(opts.usage) };
+  if (!url.endsWith("/embeddings")) {
+    try {
+      const res = await rawExternalFetch(url, init, opts);
+      {
+        // A valid completed JSON result is evidence; HTTP/SSE headers alone are not.
+        let confirmed = false;
+        if (
+          connectionHealthEnabled() && res.ok && /api\.openai\.com/.test(url) &&
+          !res.headers.get("content-type")?.includes("text/event-stream")
+        ) {
+          const data = await res.clone().json().catch(() => null);
+          confirmed = typeof data?.text === "string" ||
+            Boolean(data?.choices?.[0]?.message?.content || data?.choices?.[0]?.message?.tool_calls?.length);
+        }
+        await observeProviderResult(
+          url,
+          init,
+          opts.usage?.source,
+          opts.usage?.groupId,
+          res,
+          confirmed,
+          "unknown",
+          opts.healthDeferred,
+        );
+      }
+      return res;
+    } catch (error) {
+      if (error instanceof ExternalFetchError && !opts.signal?.aborted) {
+        await observeProviderResult(
+          url,
+          init,
+          opts.usage?.source,
+          opts.usage?.groupId,
+          null,
+          false,
+          "unknown",
+          opts.healthDeferred,
+        );
+      }
+      throw error;
+    }
+  }
   const gate = await embeddingGate(init, opts.usage?.source ?? "server", opts.usage?.groupId);
   if (gate && !await gate.claim()) return embeddingDeferredResponse();
   let res: Response;
@@ -213,10 +260,20 @@ export async function externalFetch(url: string, init: RequestInit, opts: Extern
     res = await rawExternalFetch(url, init, { ...opts, attempts: 1 });
   } catch (error) {
     await gate?.note(0, {});
+    if (!opts.signal?.aborted) await observeProviderResult(url, init, opts.usage?.source, opts.usage?.groupId, null);
     throw error;
   }
   const data = await res.clone().json().catch(() => ({}));
   await gate?.note(res.status, data);
+  await observeProviderResult(
+    url,
+    init,
+    opts.usage?.source,
+    opts.usage?.groupId,
+    res,
+    validEmbedding(data),
+    "unsupported",
+  );
   const headers = new Headers(res.headers);
   headers.set("x-swarm-embedding-health", "managed");
   return new Response(res.body, { status: res.status, headers });
