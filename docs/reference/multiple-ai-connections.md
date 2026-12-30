@@ -1,0 +1,105 @@
+# Несколько подключений ИИ (задача152)
+
+Администрирование → своё пространство → Ключ: произвольный список OpenAI/Anthropic.
+Каждое подключение имеет название, модель, функции, приоритет и отдельное включение. Карточки компактно свёрнуты; название, модель, приоритет и включение видны сразу.
+Меньший приоритет вызывается раньше; при равенстве порядок стабилен по UUID.
+Новый ключ сохраняется выключенным, включение — явный выбор администратора.
+Save/replace/check/delete действуют на одну строку. Readback содержит только last4,
+source и состояние проверки; моделей GET не доказывает доступную генерацию.
+Обычный администратор управляет своим пространством, мастер — любым.
+
+## Хранение и совместимость
+
+Миграция `20261230120000_workspace_ai_connections.sql` добавляет service-role-only
+`workspace_ai_policy` и `workspace_ai_connections`. Наличие policy, включая пустой список,
+запрещает неявное наследование сервера. До миграции и в пространствах без policy
+действует существующий legacy/server canary путь. Сохранение первого подключения
+явно прекращает наследование в этом пространстве. Старые mutation routes для
+managed-пространства возвращают409, чтобы старый клиент не правил затенённые slots.
+
+Миграция сохраняет прежние disable/delete и выключенный резерв. Импортированные
+подключения ссылаются на прежнюю `workspace_secrets` через `legacy_kind`, без копий
+ciphertext или изменения AAD. Секреты старого OpenAI разделяют текст, STT и embeddings:
+удаление ссылки удаляет исходный секрет лишь после последней ссылки. Замена создаёт
+собственный AES-GCM envelope с AAD `group_id:connection:UUID` и versioned secret-box.
+Импортированный legacy OpenAI сохраняет поведение WORKSPACE_OWN_KEYS=off.
+Смена модели/приоритета не заменяет ключ. При переезде человека policy, connections,
+секреты и opt-out остаются в исходном workspace; копирования в другой tenant нет.
+
+## Маршрутизация
+
+`ai-connections.ts` — vault/manifest adapter и чистая eligibility policy;
+`ai-connection-router.ts` — bounded provider computation, `external-fetch.ts` —
+общая точка для текста, STT, embeddings; `text-fetch.ts` сохраняет прежний контракт.
+Срок всех попыток общий, берётся из timeoutMs вызывающего, попыток не более8;
+одно соединение вызывается не более одного раза. Отключённые, неподходящие по
+capability и cooldown строки пропускаются. Порядок может быть
+OpenAI1 → OpenAI2 → Anthropic1 или иным явным порядком.
+
+Auth401, quota402/429, rate429 и network/5xx допускают переход. Ошибки запроса,
+прав403 и safety/invalid-result не воспроизводятся. Auth/quota cooldown —1час,
+rate —1минута, network/provider —15секунд. Проверка `/models` не снимает
+cooldown генерации. Успех подтверждается содержимым ответа, STT text или валидным
+вектором; факт попытки/смены ключа не закрывает incident. Для начатого SSE нет
+повторного вызова и автоматического recovery по HTTP headers. Прежние внешние model fallback/бот retry для managed manifest отключены, чтобы не запускать список второй раз. Tools выполняются
+вызывающим после ответа; transport их не вызывает и не повторяет business writes.
+Anthropic Messages нормализуются существующим адаптером; SSE отдаётся после
+валидации всего native ответа. В model_usage пишутся фактические provider/model,
+key_source и connection_id. Upstream error bodies наружу не возвращаются.
+
+Embeddings разрешены только OpenAI, `text-embedding-3-small`, прежнее пространство1536;
+STT — OpenAI `whisper-1`. Для этих функций выделяются отдельные строки с одной
+capability, чтобы модель текста не меняла векторы. Миграция не трогает139 jobs,
+monthly pause, incident scopes или lease. Gate получает фактический credential и
+прежний source/tenant: его hash не содержит нового UUID. Новый независимый ключ
+имеет отдельное состояние; успешный другой ключ не снимает старый incident.
+Одинаковый provider не доказывает общий billing project. Notification budget
+coalescing и late-binding revalidation принадлежат исправлению140 и сохраняют
+его контракт. Health tick перечисляет enabled manifest вместо устаревших slots. Финальный observeProviderResult использует прежний guarded delivery port; auth и другая capability не выпускают deferred notice_scope140.
+
+Нет ключей/все отказали: возвращается безопасный provider_unavailable/последний
+тип отказа, storage и durable embedding jobs продолжают прежний deferred flow.
+Новый provider adapter требует явного capability/endpoint/identity контракта.
+Третий серверный уровень сейчас unavailable: Officina async STT требует отдельной
+Swarm service identity; общего chat/vision/vector API не подтверждено.
+
+## API
+
+GET/PUT/DELETE `/admin/workspaces/:id/ai-connections`;
+POST `/admin/workspaces/:id/ai-connections/check`.
+PUT: id для изменения, label/provider/model/capabilities/priority/enabled, key
+только при создании/замене. Provider существующей строки неизменяем.
+DELETE/check: `{id}`. ID всегда фильтруется вместе с авторизованным workspace.
+Ответ: managed, connections (только публичные поля), storage_available, defaults.
+Нет новых env secrets, endpoint настройки или клиентских grants.
+
+## Проверка, выпуск и откат
+
+Целевые synthetic тесты: `ai-connections.test.ts`, прежние text-fetch/workspace-keys/
+text-provider. `bash scripts/test-ai-connections` создаёт отдельную временную БД
+на документированном MUSPELHEIM stand, проверяет migration/disable/права и удаляет БД.
+Никаких реальных ключей, генераций или человеческих сообщений.
+Headless browser fixture: miniapp/e2e/ai-connections.mjs, собранный miniapp/out,
+Chrome for Testing и полностью перехваченные API/static requests; stand на Mac
+не запускается. Скриншоты остаются во внутренней reports/task152.
+
+Production не менялся. Для выпуска после нового разрешения и в ночное окно:
+согласовать140 budget-fix, повторно сверить runtime hashes и migration ledger,
+сделать штатный backup БД, миграция → весь затронутый shared consumer closure → UI.
+Не заменять весь runtime checkout; bootstrap main/hello сохраняются отдельно.
+До выпуска проверить safe branch/preview и CI для точного head.
+
+Откат UI безопасен при сохранении нового backend (старые записи получают409).
+Откат backend без согласованного преобразования manifest опасен: старый код
+игнорирует policy и может восстановить серверное наследование. Поэтому rollback
+по умолчанию — исправление вперёд либо восстановление согласованного backup после
+остановки AI consumers; таблицы/ключи/versions не удалять механически. Обычный backup
+БД должен включать обе новые таблицы и прежний vault; secret-box keyring хранится
+отдельно штатным защищённым способом.
+
+Подтверждение кандидата30.12.2026: 61целевой тест ключей/text/API,9проверок139
+и6проверок короткой транскрибации прошли (пересечения наборов не считаются повторным
+охватом); synthetic remote migration, build, i18n gate и headless desktop/phone
+с добавлением OpenAI3 прошли. Live provider generation и production выпуск не
+выполнялись. Перед совместным выпуском нужен актуальный fix140 budget migration,
+его совместимый observe port согласован; shared ai-providers не изменялся.

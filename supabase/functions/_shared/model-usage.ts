@@ -18,6 +18,7 @@ export type UsageKind = "chat" | "embedding" | "transcription" | "other";
 export interface UsageLabel {
   /** Зачем звали: «tezisy», «search», «embedding:entry»… Без подписи — «unlabeled». */
   purpose?: string;
+  connectionId?: string;
   provider?: string;
   source?: string;
   meetingId?: string;
@@ -269,6 +270,7 @@ export async function recordModelUsage(
       model,
       provider: scoped.provider ?? "openai",
       key_source: scoped.source ?? null,
+      connection_id: scoped.connectionId ?? null,
       cached_tokens: parsed.cachedTokens,
       cache_creation_tokens: parsed.cacheCreationTokens,
       purpose: scoped.purpose ?? "unlabeled",

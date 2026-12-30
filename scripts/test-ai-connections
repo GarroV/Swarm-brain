@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source scripts/lib/stand-guard.sh
+REMOTE_HOST=${SWARM_TEST_HOST:-muspelheim}
+ai_connections_db="swarm_task152_connections_$$"
+cleanup() { printf 'drop database if exists %s;\n' "$ai_connections_db" | stand_ssh_psql -d postgres >/dev/null; }
+trap cleanup EXIT
+printf 'create database %s;\n' "$ai_connections_db" | stand_ssh_psql -d postgres
+cat supabase/test-fixtures/ai-connections.sql supabase/migrations/20261230120000_workspace_ai_connections.sql supabase/test-fixtures/ai-connections-assert.sql | stand_ssh_psql -d "$ai_connections_db"
+printf '%s\n' 'multi-key migration: synthetic remote assertions passed'

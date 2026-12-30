@@ -3872,3 +3872,7 @@ FORCE/SKIP_ACTIVITY_CHECK/MIGRATIONS_OK, сохраняет source/migration/ACT
 Workspace text provider — настройка пространства: при member move остаётся на месте
 вместе с workspace_secrets; ни ключ, ни выбор, ни reserve opt-out не следуют за пользователем.
 HTTP route fixtures Granola и MCP учитывают новый text-fetch port и чтение workspace_text_provider.
+
+### Несколько подключений ИИ (задача152, кандидат)
+
+Workspace manifest, vault references, capability routing, bounded failover, API и rollback описаны в [каноне подключений](reference/multiple-ai-connections.md). Старые slots действуют только без workspace_ai_policy; capability health и бюджетные уведомления140 сохраняют свой контракт.

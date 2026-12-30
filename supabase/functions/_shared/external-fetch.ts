@@ -1,3 +1,5 @@
+import { connectionDb, connectionManifest } from "./ai-connections.ts";
+import { routeConnections } from "./ai-connection-router.ts";
 import { embeddingDeferredResponse, embeddingGate } from "./embedding-transport.ts";
 import { connectionHealthEnabled, observeProviderResult } from "./key-health-store.ts";
 import { validEmbedding } from "./embedding-incident.ts";
@@ -216,6 +218,16 @@ export const VIA_USER_LINK = preset("user-link", USER_LINK_TIMEOUT_MS);
 export async function externalFetch(url: string, init: RequestInit, opts: ExternalFetchOptions): Promise<Response> {
   assertModelAllowed(url); // Fail before any health-store or network effect in demo/model scope.
   opts = { ...opts, usage: effectiveUsageLabel(opts.usage) };
+  const group = opts.usage?.groupId;
+  const db = group && /^https:\/\/api\.openai\.com\/v1\/(chat\/completions|embeddings|audio\/transcriptions)$/.test(url)
+    ? connectionDb()
+    : null;
+  const connections = db && group ? await connectionManifest(db, group) : null;
+  const send = connections !== null && db
+    ? (target: string, request: RequestInit, options: ExternalFetchOptions) =>
+      routeConnections(db, connections, target, request, options, rawExternalFetch)
+    : rawExternalFetch;
+  if (connections !== null && db) return await send(url, init, opts);
   if (!url.endsWith("/embeddings")) {
     try {
       const res = await rawExternalFetch(url, init, opts);

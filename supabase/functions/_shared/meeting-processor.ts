@@ -1,3 +1,4 @@
+import { connectionManifest } from "./ai-connections.ts";
 import { textFetch } from "./text-fetch.ts";
 import { reserveEnabled, resolveTextProvider } from "./text-provider.ts";
 import { openAIKeyHandle, usageOf } from "./workspace-keys.ts";
@@ -36,7 +37,7 @@ import { isLeaseLost, LEASE_STALE_MS, ProcessingLease, rethrowIfLeaseLost } from
 import { isPartPending, registerPartFailure, skipIfTooShort } from "./audio-part-guard.ts";
 import { externalFetch } from "./external-fetch.ts";
 import { notifyPerson } from "./notify-person.ts";
-import { noteOpenAIFailure, noteOpenAIResponse, resolveOpenAIKey } from "./workspace-keys.ts";
+import { resolveOpenAIKey } from "./workspace-keys.ts";
 
 import type {
   InMemoryPart,
@@ -116,7 +117,7 @@ export async function openaiFetch(
     await key.noteResponse(res);
     return res;
   }
-  const resolved = await resolveOpenAIKey(auth.supabase, auth.groupId);
+  const resolved = await openAIKeyHandle(auth.supabase, auth.groupId);
   let res: Response;
   try {
     res = await externalFetch(url, {
@@ -131,10 +132,10 @@ export async function openaiFetch(
     });
   } catch (e) {
     // Таймаут/обрыв — мягкий сбой ключа (тревога только если держится); отмена извне — не сбой OpenAI.
-    if (!signal?.aborted) await noteOpenAIFailure(auth.supabase, auth.groupId, resolved);
+    if (!signal?.aborted) await resolved.noteError();
     throw e;
   }
-  await noteOpenAIResponse(auth.supabase, auth.groupId, resolved, res);
+  await resolved.noteResponse(res);
   return res;
 }
 
@@ -246,6 +247,7 @@ export async function chatComplete(system: string, user: string, opts: ChatOpts)
   } catch (e) {
     // Отменили извне (лиз потерян) — запасная модель тоже ни к чему.
     if (opts.signal?.aborted) throw opts.signal.reason ?? e;
+    if (opts.auth.groupId && await connectionManifest(opts.auth.supabase, opts.auth.groupId) !== null) throw e;
     // Основная модель упала — не теряем тезисы: пробуем запасную (только если основная была gpt-5).
     if (
       !(await reserveEnabled(

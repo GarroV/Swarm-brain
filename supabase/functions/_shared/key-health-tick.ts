@@ -1,3 +1,4 @@
+import { connectionCredential, connectionManifest } from "./ai-connections.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resolveOpenAIKey, WorkspaceKeyError } from "./workspace-keys.ts";
 import {
@@ -40,6 +41,18 @@ export async function runConnectionHealthTick(db: SupabaseClient, fetchImpl: typ
   let checked = 0;
   const candidates: Array<{ c: Connection; key: string; evidence?: Evidence }> = [];
   for (const w of (data ?? []) as Array<{ id: string }>) {
+    const manifest = await connectionManifest(db, w.id);
+    if (manifest !== null) {
+      for (const item of manifest.filter((item) => item.enabled).slice(0, 20)) {
+        const c: Connection = { provider: item.provider, source: item.source, groupId: w.id, capability: "auth" };
+        try {
+          candidates.push({ c, key: await connectionCredential(db, item) });
+        } catch {
+          candidates.push({ c, key: "", evidence: { reason: "unreadable", proof: "configuration" } });
+        }
+      }
+      continue;
+    }
     const selection = await textSelection(db, w.id);
     for (const channel of ["primary", "reserve", "audio"] as const) {
       const provider = channel === "reserve" ? "anthropic" : "openai";

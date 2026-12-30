@@ -1,3 +1,4 @@
+import { connectionManifest, editConnection, listConnections } from "../_shared/ai-connections.ts";
 // Маршруты ключа пространства и мастер-админов (#233, этап 1). Подключены в admin.ts после общего
 // гейта isAdmin, поэтому сюда приходит уже админ (своего пространства или суперадмин).
 //   • /admin/workspaces/:id/openai-key — GET статус, PUT {key}, DELETE. Объём — `canManageWorkspace`
@@ -54,6 +55,38 @@ export async function handleWorkspaceKeysRoutes(
   resolveNames: ResolveNames = () => Promise.resolve(new Map()),
 ): Promise<Response | null> {
   try {
+    const connectionsMatch = routePath.match(/^\/admin\/workspaces\/([^/]+)\/ai-connections(\/check)?$/);
+    if (connectionsMatch) {
+      const wsId = connectionsMatch[1];
+      if (!actor.telegramId) return apiErr(401, "Unauthorized", origin);
+      if (!canManageWorkspace(actor, wsId)) return apiErr(404, "Workspace not found", origin);
+      const { data } = await supabase.from("workspaces").select("id").eq("id", wsId).maybeSingle();
+      if (!data) return apiErr(404, "Workspace not found", origin);
+      try {
+        if (req.method === "GET" && !connectionsMatch[2]) {
+          return json(await listConnections(supabase, wsId), 200, origin);
+        }
+        if (connectionsMatch[2] ? req.method !== "POST" : !["PUT", "DELETE"].includes(req.method)) {
+          return apiErr(405, "Method not allowed", origin);
+        }
+        const body = await readBody(req);
+        if (!body) return apiErr(400, "Invalid JSON", origin);
+        return json(
+          await editConnection(supabase, wsId, connectionsMatch[2] ? "check" : req.method, body, deps.fetchImpl),
+          200,
+          origin,
+        );
+      } catch (e) {
+        if (e instanceof TextProviderError) return apiErr(e.status, e.code, origin, e.code);
+        throw e;
+      }
+    }
+    if (req.method !== "GET") {
+      const old = routePath.match(/^\/admin\/workspaces\/([^/]+)\/(text-provider(?:\/check)?|openai-key)$/);
+      if (old && canManageWorkspace(actor, old[1]) && await connectionManifest(supabase, old[1]) !== null) {
+        return apiErr(409, "Use connection settings", origin, "provider_unavailable");
+      }
+    }
     const textMatch = routePath.match(/^\/admin\/workspaces\/([^/]+)\/text-provider(\/check)?$/);
     if (textMatch) {
       const wsId = textMatch[1];

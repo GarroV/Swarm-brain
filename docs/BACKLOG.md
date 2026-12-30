@@ -1830,3 +1830,7 @@ swarm-mcp валидирует OAuth-токен (вместо/поверх те�
 ### Открытые действия
 - 🟡 **Spec Kit — решить:** работает ли команда РАЗНЫМИ AI-агентами (Cursor/Copilot/Gemini) по общим спекам? Если да → поставить (`uv tool install specify-cli` + `specify init` в репах). Если нет → закрыть, superpowers покрывает.
 - 🟡 **Context7 — перепроверить квоту:** бесплатный лимит резали в январе 2026; убедиться, что хватает на объём команды, иначе платный тариф.
+
+## Задача152: расширение capability адаптеров
+
+Multi-key кандидат: [контракт](reference/multiple-ai-connections.md). Третий серверный уровень пока unavailable: для async Officina STT нужны выделенные Swarm identity/route/scope/slot и проверка capacity. General chat/vision/JSON и совместимый1536-dimensional vector API не подтверждены. Личные/root identities и внутренние E5 векторы не использовать. Цена/модели не расширялись. Переносимые решения для ai-providers: manifest с tombstone policy; ссылки на старый vault без копирования; фильтр capability+cooldown; общий deadline/attempt cap; UUID в расходе, прежняя credential identity в incidents; models acceptance отдельно от generation success. Сам shared skill не менялся.

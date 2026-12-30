@@ -625,3 +625,5 @@ deno test -A supabase/functions/_shared/tasks/sprint-closed-carry.test.ts
 **Anthropic text provider (28.12.2026):** admin workspace text-provider, encrypted workspace_secrets, explicit provider/model, no implicit fallback; STT/embeddings OpenAI. [Настройка и выпуск](reference/anthropic-text-provider.md).
 
 **Дневной выпуск (28.12.2026):** ALLOW_DAYTIME_DEPLOY=1 обходит только часы; source/migration/activity gates обязательны, FORCE и другие override-комбинации запрещены. [Контракт](DEPLOY.md#дневной-выпуск-без-обхода-остальных-gates).
+
+**Multi-key AI (задача152, кандидат):** [список подключений, миграция, API и откат](reference/multiple-ai-connections.md); workspace_ai_policy сохраняет opt-out, ai-connection-router задаёт capability/order/deadline, реальные ключи в проверках не нужны.
