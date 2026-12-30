@@ -6,7 +6,7 @@
 
 # Swarm Brain — Quick Reference
 
-**Пакет139+140 (подготовлен, не установлен):** persistent writers сохраняют source и
+**Пакет139+140 (установлен aa30569e):** persistent writers сохраняют source и
 durable backlog; monthly quota ждёт UTC-month review, затем6h retry без новых тревог.
 Один recovery-запрос даёт vector самой очереди. Owner notifications используют
 existing minute transport. Миграции, ручной повтор через authenticated cron handler,

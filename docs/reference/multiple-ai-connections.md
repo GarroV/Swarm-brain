@@ -84,7 +84,7 @@ Chrome for Testing и полностью перехваченные API/static r
 не запускается. Скриншоты остаются во внутренней reports/task152.
 
 Production не менялся. Для выпуска после нового разрешения и в ночное окно:
-согласовать140 budget-fix, повторно сверить runtime hashes и migration ledger,
+сохранить budget-fix140 из main `fc8a39fb` (PR #1423), повторно сверить runtime hashes и migration ledger,
 сделать штатный backup БД, миграция → весь затронутый shared consumer closure → UI.
 Не заменять весь runtime checkout; bootstrap main/hello сохраняются отдельно.
 До выпуска проверить safe branch/preview и CI для точного head.
@@ -101,5 +101,6 @@ Production не менялся. Для выпуска после нового р
 и6проверок короткой транскрибации прошли (пересечения наборов не считаются повторным
 охватом); synthetic remote migration, build, i18n gate и headless desktop/phone
 с добавлением OpenAI3 прошли. Live provider generation и production выпуск не
-выполнялись. Перед совместным выпуском нужен актуальный fix140 budget migration,
-его совместимый observe port согласован; shared ai-providers не изменялся.
+выполнялись. Ветка включает fix140 из main `fc8a39fb` (PR #1423); миграцию
+`20261230190000_budget_incident_notifications.sql`, уже установленную отдельным выпуском140,
+не применять повторно: ledger определяет только оставшуюся миграцию152. Совместимый observe port сохранён; shared ai-providers не изменялся.

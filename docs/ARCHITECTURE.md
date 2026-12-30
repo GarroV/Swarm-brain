@@ -1,6 +1,6 @@
 # Swarm Brain — Architecture
 
-## Отложенная индексация и контроль AI-подключений139+140 (пакет подготовлен)
+## Отложенная индексация и контроль AI-подключений139+140
 
 Общий external-fetch пишет capability/credential-scoped события в расширенное
 существующее хранилище инцидентов; подтверждённый личный маршрут владельца
@@ -10,8 +10,10 @@ tick проверяет только models/auth; генерация и quota о
 `scriba-push-delivery` → `scriba-dispatch?action=owner-health`; она не запускает provider probes.
 Контракты, ограничения и активация: [контроль подключений](reference/connection-health.md).
 Backlog, UTC-month recovery, source CAS и единый порядок установки/отката:
-[отложенная индексация](reference/embedding-recovery.md). Production установка
-и owner acceptance ещё не выполнены.
+[отложенная индексация](reference/embedding-recovery.md). Основа установлена aa30569e;
+сохранение и очередь проверены, реальный private receipt подтверждён. Budget-dedup
+расширение отделяет capability health от общего budget incident и повторно проверяет
+событие при доставке; его миграция и порядок выпуска описаны в контракте подключений.
 
 ## Резерв STT Officina (28.12.2026, подготовлен; включение требует отдельного ключа)
 
