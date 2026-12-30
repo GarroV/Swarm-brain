@@ -152,6 +152,9 @@ test("working auth failure immediately reaches safe owner event path without pro
   const payloads: Array<Record<string, unknown>> = [];
   globalThis.fetch = ((input, init) => {
     const url = String(input);
+    if (url.startsWith("https://synthetic.invalid/rest/v1/workspace_ai_policy?")) {
+      return Promise.resolve(Response.json(null));
+    }
     assert(url.startsWith("https://synthetic.invalid/rest/v1/rpc/"));
     if (url.endsWith("note_connection_health")) payloads.push(JSON.parse(String(init?.body)));
     return Promise.resolve(Response.json(null));
@@ -236,7 +239,9 @@ test("intentional disable/delete never probes or borrows an available server key
         eq: () => q,
         maybeSingle: () =>
           Promise.resolve({
-            data: table === "workspace_text_provider"
+            data: table === "workspace_ai_policy"
+              ? null
+              : table === "workspace_text_provider"
               ? { provider: "disabled", reserve_enabled: false }
               : { openai_key_disabled: true },
             error: null,
