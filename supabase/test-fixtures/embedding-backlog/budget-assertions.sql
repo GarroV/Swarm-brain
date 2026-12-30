@@ -47,4 +47,7 @@ select pg_temp.note('ready-auth','ready-budget','auth',null,'limited');
 select pg_temp.check_it(claim_connection_notice() is null,'models probe cannot override router readiness');
 select pg_temp.note('ready-e','ready-budget','text','quota','failure');
 select pg_temp.check_it(claim_connection_notice() is not null,'same final router port releases one guarded attempt');
+select note_connection_health('old-caller','server',null,'openai','text','quota','failure','{"en":"legacy"}',array['a']);
+select pg_temp.check_it(exists(select 1 from telegram_outbox o join embedding_incidents i on i.event_id=o.health_event
+ where i.scope_id='old-caller' and o.archived_at is null),'optional RPC fields preserve prior caller behavior');
 rollback;

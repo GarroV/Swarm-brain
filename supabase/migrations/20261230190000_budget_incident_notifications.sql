@@ -49,6 +49,7 @@ begin
  ('quota','project_spend_limit_exceeded','insufficient_quota','billing_hard_limit_reached','billing_not_active');
  perform note_connection_capability_health(p_scope,p_source,p_group,p_provider,p_capability,p_reason,p_evidence,
    p_texts,p_groups,p_reserve,p_ready);
+ if p_budget_scope is null then return; end if;
  select event_id into capability_event from embedding_incidents where scope_id=p_scope;
  -- No per-capability quota alarm, or partial budget recovery. Monitoring/state still records every outcome.
  if p_reason='quota' or (p_reason is null and b.active) then
@@ -56,7 +57,6 @@ begin
    where o.health_event=capability_event and o.kind='connection_health_owner' and o.sent_at is null
      and o.health_delivery_claimed_at is null;
  end if;
- if p_budget_scope is null then return; end if;
  update embedding_incidents set budget_scope=p_budget_scope where scope_id=any(p_related_scopes||array[p_scope]);
  if not b.active and old_since is not null then
    update connection_budget_incidents set active=true,known=true,started_at=old_since,
