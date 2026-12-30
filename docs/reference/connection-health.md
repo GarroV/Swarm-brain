@@ -1,15 +1,17 @@
 # Контроль подключений и личные уведомления владельцу (deliverable140)
 
-Подготовленный исходный код, по умолчанию выключен. Production, ключи, scheduler,
-реальные провайдеры и сообщения в рамках разработки не затрагиваются.
+Основа установлена aa30569e (PR1421/1422), CONNECTION_HEALTH_ENABLED=on.
+Сохранение/очередь проверены; реальный private receipt подтвердил доставку30.12.2026.
+Восстановление OpenAI не подтверждено. Следующий описанный budget-dedup follow-up
+требует миграцию20261230190000 до функций; установка фиксируется отдельно от source.
 
 ## Охват и доказательства
 
 Инвентарь строится из `workspaces`, `allowed_markets`, `workspace_text_provider` и
 существующих resolver-функций ключей. Список стран не дублируется: уведомление
-называет пространство и его коды рынков. Это область настройки пространства,
+называет максимум два пространства без списка стран. Это область настройки пространства,
 а не вывод о местонахождении пользователя или стране биллинга провайдера.
-Фактические production-подключения этой source-only проверкой не читались.
+Credential identifiers, ключи и их digest не попадают в сообщения.
 
 Поддержаны OpenAI (текст, STT, embeddings) и Anthropic (текст), ключи пространства
 и сервера. Источник и пространство наследуются из того же async-контекста, что
@@ -39,10 +41,45 @@ rate-limit инцидент endpoint auth; quota и инциденты гене�
 служебным состоянием уведомления. Строки140 имеют отдельный префикс scope и
 внутреннюю credential identity. Сам ключ, last4 и digest не попадают в сообщения.
 Смена ключа создаёт другую область: успех нового ключа не закрывает старый инцидент.
-Первый отказ создаёт event; повторы и смена категории внутри инцидента его не
-повторяют. Подтверждённое восстановление создаёт один recovery; новый отказ после
-него может создать новый event. Row lock и запись в outbox в одной транзакции
-защищают постановку от параллельных workers и перезапусков.
+Capability сохраняет свой reason/evidence независимо от других функций. Бюджетный
+инцидент и доставка определяются отдельным контрактом ниже. Row lock и запись в
+outbox в одной транзакции защищают постановку от параллельных workers и перезапусков.
+
+### Общий budget incident и совместимость
+
+`20261230190000_budget_incident_notifications.sql` создаёт service-role-only/RLS
+`connection_budget_incidents`: budget_scope, provider/source/group_id, affected_scopes,
+started_at/next_check_at, active/known, generation/event_id и notice_scope. Внутренний
+budget_scope вычисляется из фактической credential, source, tenant для workspace-key
+и явно переданных OpenAI project/organization headers. Без подтверждённого project
+связь ограничена конкретным соединением. Независимые ключи, tenant и явные billing
+partitions не объединяются. Hash прежних capability scopes без partition сохранён.
+`embedding_incidents.budget_scope` связывает отдельные capability rows; очередь139
+и её CAS/lease/version/vector-space не изменяются.
+
+Порт `observeProviderResult(..., deferDelivery=false)` сохранён. Это разрешение
+попытаться доставить, а не обход readiness. SQL RPC `note_connection_health` сохраняет
+прежние11 аргументов и добавляет optional p_budget_scope/p_related_scopes/p_review_at/
+p_budget_texts. Сначала блокируется budget row, затем capability. Старые quota rows
+принимаются как known только через scopes той же фактической credential; первое
+новое наблюдение не вызывает тревогу о давно известном ограничении. Дальнейшая STT
+quota после embeddings обновляет affected scopes, без новой owner аварии.
+
+Новый действительный budget failure создаёт один event/generation. Только его
+notice_scope может завершить deferred readiness; auth tick и другая capability этого
+не делают. GET models остаётся limited и не закрывает budget incident. Recovery
+возможен после подтверждённых результатов всех затронутых capability/gate; частичный
+успех не снимает общий outage. После полного recovery следующий отказ создаёт новую
+generation. Нормализованный quota сам по себе не доказывает общий billing project.
+
+Review для enforced monthly limit — начало следующего календарного месяца UTC,
+не обещание reset. Известный139 review сохраняется при принятии старого состояния.
+Другие quota review используют6ч; это статус ожидания, не новый платный probe.
+Нейтральные RU/EN dictionaries объясняют сохранность материалов, начало и следующий
+review. Язык берётся из действующего profile/user language, при его отсутствии —
+текущий RU default non-demo продукта; неизвестная явная locale использует English.
+Даты форматируются Intl в UTC непосредственно перед отправкой; служебные health_dates
+не передаются Telegram.
 
 Почасовой `granola_poll` вызывает `runProductMaintenance`: один существующий tick,
 никакого нового cron/daemon. Страница до20 пространств, до20 scope probes за проход,
@@ -67,15 +104,26 @@ GET models до10с; после15с новые probes не начинаются.
 SQL требует `allowed_users.telegram_chat_id = telegram_id > 0`, то есть привязанный
 личный маршрут; группы, ADMIN_CHAT_ID и прочие администраторы не используются.
 Нет привязки — event остаётся undeliverable в outbox без попытки отправки; после
-появления подтверждённой привязки transport может забрать его. Даже если до
-привязки произошло recovery, оба события сохраняются отдельно.
+появления подтверждённой привязки transport проверяет актуальность заново, а не
+выпускает накопленные старые тревоги. События сохраняются для audit отдельно.
 Для legacy positive owner account старые receipts без bot provenance недостаточны.
 После установки владелец открывает `https://t.me/swarm_brain_bot?start=owner_health`
 и нажимает Start. Текущий authenticated webhook принимает только private inbound
 от канонического владельца, прошедшего whitelist, и записывает явную route в его
 текущем tenant. Cron, группа, другой sender/identity и отсутствующий доступ route
 не подтверждают. Эта команда молча подтверждает маршрут, не отправляя сообщение;
-доставляемость проверяется отдельным одобренным личным тестом, не старым receipt.
+первое подтверждение хранится в telegram_private_confirmed_at. Уже принятый текущим
+transport личный receipt также доказывает маршрут; одного совпадения чисел мало.
+Реальная доставка30.12 подтвердила маршрут, отдельный искусственный тест отменён.
+
+Перед claim проверяются current event/generation, known ongoing incident, private
+binding и его время. Событие старше15мин либо созданное до первого подтверждения
+маршрута архивируется с health_resolution=stale_or_known_incident. Тот же event
+после recovery/новой generation не отправляется как свежая авария. Миграция сохраняет
+старые unsent quota events как known_incident_retained: sent_at не подделывается,
+payload/event/hold marker остаются. Retained11/12 не переотправлять: они являются
+историческими недоставленными наблюдениями известного incident, не новой очередью
+уведомлений. Sent receipt13 сохраняется неизменным.
 
 Доставка — существующий `telegram_outbox` и `sendTelegramCall`, отдельный kind
 `connection_health_owner`. Для технической тревоги действует немедленная попытка
@@ -120,8 +168,8 @@ backlog и доступности внешних служб не заявляе�
 Это границы попытки доставки/Telegram acceptance, не времени прочтения человеком.
 Detection неиспользуемого ключа остаётся почасовым обходом по20 пространств и
 может занимать несколько часов; рабочий отказ фиксируется независимо от обхода.
-Фактическое включение минутного cron и его runtime lag в production этой
-source-only работой не проверялись и должны проверяться при разрешённом выпуске.
+Установленный минутный cron active с прежней auth; реальная доставка подтверждена
+receipt. Будущая доступность scheduler/Telegram не гарантируется этим наблюдением.
 
 ## Проверка и выпуск
 
@@ -131,16 +179,18 @@ source-only работой не проверялись и должны пров�
 документированном MUSPELHEIM test-контуре через `stand_ssh_psql` и удаляет её
 через EXIT trap. Общая БД стенда и production не мигрируются этим тестом.
 
-Для активации отдельно согласовать миграции `20261229170000_connection_health.sql`
-и `20261229190000_owner_health_delivery_tick.sql` поверх базы139, функции со всеми потребителями `_shared`, включая
-`scriba-dispatch`, подтверждение личной
-привязки владельца и действующий bot transport, затем `CONNECTION_HEALTH_ENABLED=on`.
+Основа уже включает миграции `20261229170000_connection_health.sql`
+и `20261229190000_owner_health_delivery_tick.sql` поверх базы139, функции со всеми
+потребителями `_shared`, включая `scriba-dispatch`, и действующий bot transport.
+Личный маршрут подтверждён, `CONNECTION_HEALTH_ENABLED=on`.
 Флаг одновременно переключает старые прямые model/key/embedding notices на owner
 outbox; состояние и recovery gate139 продолжают работать. Применять миграцию до
 кода/флага. Сначала проверить ограниченный synthetic runtime-flow, затем разрешить
 реальные probes/рассылки. Нового scheduler нет: подтвердить существующий
 `scriba-push-delivery` active с cadence `* * * * *` и прежний внутренний transport,
-а также часовой tick для provider detection. До approval не делать push, включая CF preview.
+а также часовой tick для provider detection. Budget-dedup follow-up: scoped backup,
+миграция20261230190000, затем все consumers изменённого shared через штатные
+ACT1/2/3/source/migration gates. Ни новых probes, ни тестовых отправок для него нет.
 
 Адресная проверка этой транспортной правки: `deno test
 supabase/functions/_shared/key-health-delivery.test.ts` (fake clock, inline и
@@ -154,4 +204,14 @@ supabase/functions/_shared/key-health-delivery.test.ts` (fake clock, inline и
 Не удалять инциденты/outbox ради отката. Они входят в обычный backup БД; restore
 выполняется вместе с БД по действующей инструкции, без отдельного хранилища.
 Единый пакет139+140 включает [backlog, recovery, проверки и rollback](embedding-recovery.md).
-Код и synthetic evidence подготовлены; установка и owner acceptance ещё не выполнены.
+Адресная budget проверка: `budget-health.test.ts` вместе с health/delivery/route
+тестами —17 mocks; `bash scripts/test-budget-health` —20 SQL assertions в собственной
+synthetic DB с cleanup. Покрыты late binding, принятие legacy quota, STT после
+embedding failure, разные keys/tenant/project, partial recovery, readiness и
+stale claim. Общая БД стенда и реальные provider calls не используются.
+
+Rollback budget follow-up: сохранить таблицу и health_resolution/audit, не снимать
+hold и не сбрасывать claim. Возврат к aa30569e возобновит старую quota notification
+семантику, поэтому предпочтительно исправление вперёд. Для совместимого возврата
+старого SQL требуется отдельная migration с прежними note/claim definitions из
+20261229170000; обратный SQL не выполнять автоматически и новые данные не удалять.
