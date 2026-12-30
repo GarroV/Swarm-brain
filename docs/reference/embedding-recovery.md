@@ -2,7 +2,9 @@
 
 Сохранение встреч, тезисов, личных заметок, знаний и документов не зависит от
 embeddings. Исходный материал сохраняется, индекс догоняет его после восстановления
-провайдера. Пакет подготовлен на synthetic данных, production установка не выполнена.
+провайдера. Основа установлена aa30569e (PR1421/1422). Реальная private запись
+сохранена с одним durable job; quota review назначен на 01.01.2027 00:00 UTC.
+Восстановление OpenAI и catch-up до фактического успешного vector не подтверждены.
 
 ## Входы и durable backlog
 
@@ -51,8 +53,11 @@ Monthly policy применяется только к project_spend_limit_exceed
 CONNECTION_HEALTH_ENABLED старые model/key/embedding отправители подавлены. Один
 owner event сообщает сохранность content, начало и следующее review; повторный отказ
 обновляет состояние без повторного event. Реальный success создаёт один recovery,
-следующий отказ может создать новый incident. Начало — первая persisted observation
-этого scope, исторические legacy rows не угадываются по capability.
+следующий отказ может создать новый incident. Budget-dedup миграция принимает старое
+quota-состояние как известное только по scope, вычисленным из той же фактической
+credential/source/tenant и явного request billing partition. Одинаковый provider или
+reason не связывает независимые подключения. Capability health остаётся раздельным;
+общий recovery требует фактического успеха всех затронутых функций, включая139 gate.
 При включении140 старые key issues исключены из прежнего admin health response:
 сохранённые legacy quota rows больше не показывают ложное «AI не работает».
 Stalled-meeting status остаётся прежним; новая админская панель не добавляется.
@@ -97,13 +102,15 @@ freeze/CAS/lease; ранний повтор разрешён лишь через
 
 Единый пакет: миграции20261229141000 →20261229170000 →20261229190000, затем functions
 со всеми consumers изменённых _shared (включая swarm-bot/api/mcp, meeting-claim/process,
-read-ai-webhook, scriba-dispatch), затем отдельно одобренное включение140.
+read-ai-webhook, scriba-dispatch), затем включение140.
 Consumers сверять по dependency graph точного release commit. Подтвердить existing
 hourly tick и минутный scriba-push-delivery с прежним private transport и private
 binding владельца. Проверить разрешённый synthetic flow и counts pending/expired/
-recovered без чтения source content, identity или payload. Установка и реальная
-owner acceptance требуют отдельного решения. Source push/PR не выполнялись:
-отсутствие CF preview для рабочей ветки не доказано.
+recovered без чтения source content, identity или payload. Основа уже установлена
+по отдельному разрешению с ACT/source/migration gates; очередь принята на одной
+реальной private технической записи. Доставка подтверждена реальным receipt,
+дополнительного тестового сообщения не требуется. Budget-dedup follow-up устанавливается
+после миграции20261230190000; подробности в [контроле подключений](connection-health.md).
 
 ## Backup и rollback
 
@@ -119,4 +126,4 @@ Jobs/incidents/outbox входят в обычный backup PostgreSQL; restore 
 удаление trigger entries_embedding_outbox отдельной одобренной миграцией; новые
 таблицы не удалять. Это возвращает quota-зависимые writers и старый backfill без CAS,
 поэтому при продолжающемся outage предпочтительно исправление вперёд. Повторная
-установка139 восстановит missing jobs bounded reconciliation. Production не менялся.
+установка139 восстановит missing jobs bounded reconciliation.

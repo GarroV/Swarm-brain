@@ -12,15 +12,35 @@ export type HealthReason =
   | "provider"
   | "unsupported";
 export type Evidence = {
+  monthly?: boolean;
   reason: HealthReason | null;
   proof: "failure" | "limited" | "confirmed" | "configuration";
   indexing?: { since: string | null; next: string };
 };
 export type Connection = {
+  /** Actual request billing headers, if present; never infer that different keys share a project. */
+  billingPartition?: string;
   provider: "openai" | "anthropic";
   source: "workspace" | "server";
   groupId?: string;
   capability: Capability;
+};
+export function budgetReview(now: Date): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
+}
+export const budgetWords: Record<string, { waiting: string; recovered: string }> = {
+  en: {
+    waiting:
+      "Known {provider} spending-limit incident: {scope}. Since {since}; next review {next} UTC (not a guarantee of reset). Content is saved; capability status is tracked separately.",
+    recovered:
+      "{provider} budget incident recovered: {scope}. All affected functions have confirmed working results. Saved indexing resumes in bounded batches.",
+  },
+  ru: {
+    waiting:
+      "Известное ограничение расходов {provider}: {scope}. Начало {since}; следующая проверка {next} UTC (не гарантия сброса). Содержимое сохраняется; статус функций учитывается отдельно.",
+    recovered:
+      "Ограничение расходов {provider} снято: {scope}. Все затронутые функции подтвердили рабочий результат. Индексация сохранённого продолжается небольшими порциями.",
+  },
 };
 export function classifyHealth(status: number, code?: string | null): Evidence {
   if (status >= 200 && status < 300) return { reason: null, proof: "limited" };

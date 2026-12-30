@@ -1,5 +1,19 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import type { TelegramCall } from "./telegram-outbox.ts";
+import { budgetWords } from "./key-health.ts";
+
+export function renderOwnerNotice(payload: Record<string, unknown>): Record<string, unknown> {
+  const { health_dates: dates, ...wire } = payload;
+  if (!dates) return payload;
+  const values = dates as { language: string; since: string | null; next: string | null };
+  const language = Object.hasOwn(budgetWords, values.language) ? values.language : "en";
+  const format = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+  const date = (value: string | null) => value ? format.format(new Date(value)) : "—";
+  return {
+    ...wire,
+    text: String(wire.text).replace("{since}", date(values.since)).replace("{next}", date(values.next)),
+  };
+}
 
 /** Existing outbox transport; one bounded urgent owner delivery, private binding rechecked by SQL.
  * At-most-once attempt: interruption/timeout remains archived as an unknown delivery outcome.
@@ -14,7 +28,7 @@ export async function deliverConnectionNotice(
   if (!data) return false;
   let patch: Record<string, unknown>;
   try {
-    await send("sendMessage", data.payload);
+    await send("sendMessage", renderOwnerNotice(data.payload));
     patch = { sent_at: new Date(now()).toISOString() };
   } catch {
     patch = { archived_at: new Date(now()).toISOString(), last_error: "delivery outcome unknown" };

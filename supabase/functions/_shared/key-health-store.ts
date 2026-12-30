@@ -1,5 +1,7 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
+  budgetReview,
+  budgetWords,
   classifyHealth,
   type Connection,
   connectionFor,
@@ -22,9 +24,40 @@ export async function connectionScope(c: Connection, credential: string): Promis
       c.source === "server" ? "" : c.groupId,
       c.capability,
       credential,
+      ...(c.billingPartition ? [c.billingPartition] : []),
     ])),
   );
   return "connection:" + Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+export async function budgetIdentity(c: Connection, credential: string) {
+  const bytes = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(JSON.stringify([
+      "connection-budget",
+      c.provider,
+      c.source,
+      c.source === "server" ? "" : c.groupId,
+      c.billingPartition ?? "",
+      credential,
+    ])),
+  );
+  const scope = "budget:" + Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
+  const related = await Promise.all(
+    (["text", "stt", "embeddings"] as const).map((capability) => connectionScope({ ...c, capability }, credential)),
+  );
+  if (c.provider === "openai" && !c.billingPartition) {
+    const legacy = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(JSON.stringify([
+        "openai:embeddings:text-embedding-3-small:1536",
+        c.source,
+        c.source === "server" ? "" : c.groupId,
+        `Bearer ${credential}`,
+      ])),
+    );
+    related.push(Array.from(new Uint8Array(legacy), (b) => b.toString(16).padStart(2, "0")).join(""));
+  }
+  return { scope, related };
 }
 export async function saveConnectionHealth(
   db: SupabaseClient,
@@ -46,6 +79,7 @@ export async function saveConnectionHealth(
     if (error) throw new Error("connection relations unavailable");
     groups = [...new Set([...groups, ...(data ?? []) as string[]])];
   }
+  const budget = await budgetIdentity(c, credential);
   const { error } = await db.rpc("note_connection_health", {
     p_scope: await connectionScope(c, credential),
     p_source: c.source,
@@ -58,6 +92,11 @@ export async function saveConnectionHealth(
     p_reserve: reserve,
     p_ready: ready,
     p_texts: Object.fromEntries(Object.keys(healthWords).map((lang) => [lang, healthNotice(lang, c, e, reserve)])),
+    p_budget_scope: budget.scope,
+    p_related_scopes: budget.related,
+    p_review_at: e.indexing?.next ??
+      (e.monthly ? budgetReview(new Date()) : new Date(Date.now() + 6 * 3600_000).toISOString()),
+    p_budget_texts: budgetWords,
   });
   if (error) throw new Error("connection health persistence unavailable");
 }
@@ -81,10 +120,12 @@ export async function observeProviderResult(
   }
   const c = connectionFor(url, source, groupId);
   if (!c || !credential) return;
+  const project = headers.get("openai-project"), organization = headers.get("openai-organization");
+  if (project || organization) c.billingPartition = JSON.stringify([project, organization]);
   try {
     const body = res && !res.ok ? await res.clone().json().catch(() => null) : null;
     let evidence = classifyHealth(res?.status ?? 0, body?.error?.code ?? body?.error?.type);
-    evidence = { ...evidence, indexing };
+    evidence = { ...evidence, indexing, monthly: body?.error?.code === "project_spend_limit_exceeded" };
     if (confirmed && res?.ok && c.capability !== "auth") evidence = { reason: null, proof: "confirmed" };
     if (res?.ok && c.capability === "embeddings" && !confirmed) {
       evidence = { reason: "provider", proof: "failure", indexing };
