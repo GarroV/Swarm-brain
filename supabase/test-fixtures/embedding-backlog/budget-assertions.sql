@@ -17,6 +17,10 @@ select pg_temp.check_it((select active and known and started_at='2026-12-29T09:0
  from connection_budget_incidents where budget_scope='budget-key1'),'same-credential initial state adopts known quota and original review');
 select pg_temp.note('legacy-s','budget-key1','stt','quota','failure',array['legacy-e','legacy-s','legacy-gate']);
 select pg_temp.check_it(not exists(select 1 from telegram_outbox where health_budget_scope='budget-key1'),'STT after known embedding quota creates no new alarm');
+update embedding_incidents set next_check_at=now()-interval '1 hour' where scope_id='legacy-gate';
+select pg_temp.note('legacy-s','budget-key1','stt','quota','failure',array['legacy-e','legacy-s','legacy-gate']);
+select pg_temp.check_it((select next_check_at='2027-01-01T00:00:00Z' from connection_budget_incidents
+ where budget_scope='budget-key1'),'elapsed legacy review cannot replace a newly scheduled review');
 select pg_temp.check_it(claim_connection_notice() is null,'new binding does not release stale first events');
 select pg_temp.note('fresh-e','fresh-budget','embeddings','quota','failure');
 select pg_temp.note('fresh-s','fresh-budget','stt','quota','failure',array['fresh-e']);

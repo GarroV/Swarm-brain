@@ -47,6 +47,8 @@ begin
  into old_scopes,old_since,old_review from embedding_incidents where scope_id=any(p_related_scopes||array[p_scope])
  and capability is distinct from 'auth' and reason in
  ('quota','project_spend_limit_exceeded','insufficient_quota','billing_hard_limit_reached','billing_not_active');
+ -- An elapsed legacy window must not replace the current observation's next review.
+ if old_review<=now() then old_review:=null; end if;
  perform note_connection_capability_health(p_scope,p_source,p_group,p_provider,p_capability,p_reason,p_evidence,
    p_texts,p_groups,p_reserve,p_ready);
  if p_budget_scope is null then return; end if;

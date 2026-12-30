@@ -205,7 +205,7 @@ supabase/functions/_shared/key-health-delivery.test.ts` (fake clock, inline и
 выполняется вместе с БД по действующей инструкции, без отдельного хранилища.
 Единый пакет139+140 включает [backlog, recovery, проверки и rollback](embedding-recovery.md).
 Адресная budget проверка: `budget-health.test.ts` вместе с health/delivery/route
-тестами —17 mocks; `bash scripts/test-budget-health` —21 SQL assertions в собственной
+тестами —17 mocks; `bash scripts/test-budget-health` —22 SQL assertions в собственной
 synthetic DB с cleanup. Покрыты late binding, принятие legacy quota, STT после
 embedding failure, разные keys/tenant/project, partial recovery, readiness и
 stale claim. Общая БД стенда и реальные provider calls не используются.
