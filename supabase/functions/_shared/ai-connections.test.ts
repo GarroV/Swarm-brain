@@ -8,6 +8,9 @@ import { connectionCredential, connectionManifest, listConnections } from "./ai-
 
 Deno.test("multikey: independent same-provider vault entries, masked list, replacement and deletion", async () => {
   const before = Deno.env.get("WORKSPACE_SECRETS_KEY");
+  const activeBefore = Deno.env.get("WORKSPACE_SECRETS_KEY_ACTIVE"),
+    v2Before = Deno.env.get("WORKSPACE_SECRETS_KEY_V2");
+  Deno.env.set("WORKSPACE_SECRETS_KEY_ACTIVE", "1");
   Deno.env.set("WORKSPACE_SECRETS_KEY", btoa(String.fromCharCode(...new Uint8Array(32).fill(7))));
   try {
     const fake = makeFakeDb({ workspaces: [{ id: "synthetic" }] });
@@ -33,6 +36,11 @@ Deno.test("multikey: independent same-provider vault entries, masked list, repla
     assertEquals(calls, 2);
     assertEquals(await connectionCredential(fake.client, rows[0]), key);
     assertEquals(await connectionCredential(fake.client, rows[1]), second);
+    Deno.env.set("WORKSPACE_SECRETS_KEY_V2", btoa(String.fromCharCode(...new Uint8Array(32).fill(8))));
+    Deno.env.set("WORKSPACE_SECRETS_KEY_ACTIVE", "2");
+    assertEquals(await connectionCredential(fake.client, rows[0]), key);
+    assertEquals(fake.tables.workspace_ai_connections.find((c) => c.id === rows[0].id)?.key_version, 2);
+    assertEquals(fake.tables.workspace_ai_connections.find((c) => c.id === rows[0].id)?.revision, rows[0].revision);
     const serialized = JSON.stringify(await listConnections(fake.client, "synthetic"));
     assertEquals(serialized.includes(key), false);
     assertEquals(serialized.includes("ciphertext"), false);
@@ -52,6 +60,12 @@ Deno.test("multikey: independent same-provider vault entries, masked list, repla
     await editConnection(fake.client, "synthetic", "DELETE", { id: rows[1].id }, check);
     assertEquals(await connectionManifest(fake.client, "synthetic"), []);
   } finally {
+    activeBefore === undefined
+      ? Deno.env.delete("WORKSPACE_SECRETS_KEY_ACTIVE")
+      : Deno.env.set("WORKSPACE_SECRETS_KEY_ACTIVE", activeBefore);
+    v2Before === undefined
+      ? Deno.env.delete("WORKSPACE_SECRETS_KEY_V2")
+      : Deno.env.set("WORKSPACE_SECRETS_KEY_V2", v2Before);
     before === undefined ? Deno.env.delete("WORKSPACE_SECRETS_KEY") : Deno.env.set("WORKSPACE_SECRETS_KEY", before);
   }
 });

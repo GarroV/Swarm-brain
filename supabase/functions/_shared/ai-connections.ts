@@ -1,6 +1,6 @@
 /** Workspace manifest and vault adapter. No secret-bearing row is returned by the admin API. */
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { openSecretVersioned, sealSecretVersioned, secretsKeyConfigured } from "./secret-box.ts";
+import { activeKeyVersion, openSecretVersioned, sealSecretVersioned, secretsKeyConfigured } from "./secret-box.ts";
 import { checkProviderKey, TEXT_MODELS, type TextProvider, TextProviderError } from "./text-provider.ts";
 export const CAPABILITIES = ["text", "vision", "tools", "stt", "embeddings"] as const;
 export type AiCapability = typeof CAPABILITIES[number];
@@ -53,9 +53,13 @@ export async function connectionCredential(db: SupabaseClient, c: AiConnection):
     if (!key) throw new TextProviderError("key_missing");
     return key;
   }
-  let row: { ciphertext: string; iv: string; key_version?: number } = data, aad = `${c.group_id}:connection:${c.id}`;
+  let row: { ciphertext: string; iv: string; key_version?: number; revision?: string } = data,
+    aad = `${c.group_id}:connection:${c.id}`;
   if (data.legacy_kind) {
-    const old = await db.from("workspace_secrets").select("ciphertext,iv,key_version").eq("group_id", c.group_id).eq(
+    const old = await db.from("workspace_secrets").select("ciphertext,iv,key_version,revision").eq(
+      "group_id",
+      c.group_id,
+    ).eq(
       "kind",
       data.legacy_kind,
     ).maybeSingle();
@@ -63,11 +67,27 @@ export async function connectionCredential(db: SupabaseClient, c: AiConnection):
     row = old.data;
     aad = `${c.group_id}:${data.legacy_kind}`;
   }
+  let key: string;
   try {
-    return await openSecretVersioned(row, aad);
+    key = await openSecretVersioned(row, aad);
   } catch {
     throw new TextProviderError("key_unreadable");
   }
+  // Encryption-only rotation preserves logical credential revision, so concurrent outcome CAS stays valid.
+  // A replacement/delete changes revision or removes the row and cannot be overwritten by this reseal.
+  try {
+    const version = row.key_version ?? 1;
+    if (row.revision && activeKeyVersion() !== version) {
+      const sealed = await sealSecretVersioned(key, aad);
+      const query = db.from(data.legacy_kind ? "workspace_secrets" : "workspace_ai_connections").update(sealed)
+        .eq("group_id", c.group_id).eq("revision", row.revision).eq("key_version", version);
+      const result = data.legacy_kind ? await query.eq("kind", data.legacy_kind) : await query.eq("id", c.id);
+      if (result.error) console.error("[ai-connections] encryption rotation persistence failed");
+    }
+  } catch {
+    console.error("[ai-connections] encryption rotation unavailable");
+  }
+  return key;
 }
 export function eligibleConnections(
   rows: readonly AiConnection[],

@@ -23,7 +23,7 @@ ciphertext или изменения AAD. Секреты старого OpenAI �
 удаление ссылки удаляет исходный секрет лишь после последней ссылки. Замена создаёт
 собственный AES-GCM envelope с AAD `group_id:connection:UUID` и versioned secret-box.
 Импортированный legacy OpenAI сохраняет поведение WORKSPACE_OWN_KEYS=off.
-Смена модели/приоритета не заменяет ключ. При переезде человека policy, connections,
+Смена модели/приоритета не заменяет ключ. Старые envelopes читаются своей версией и при обращении перешифровываются активной через CAS revision+key_version; это не меняет credential identity, cooldown или incident. Ротация учитывает оба vault в docs/DEPLOY.md. При переезде человека policy, connections,
 секреты и opt-out остаются в исходном workspace; копирования в другой tenant нет.
 
 ## Маршрутизация
