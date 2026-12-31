@@ -63,7 +63,15 @@ async function once(
   purpose: string,
   signal?: AbortSignal,
   verbose = false,
-): Promise<{ ok: true; text: string } | { ok: false; status: number; message: string; code?: unknown }> {
+): Promise<
+  { ok: true; text: string; model?: string } | {
+    ok: false;
+    status: number;
+    message: string;
+    code?: unknown;
+    managed?: boolean;
+  }
+> {
   const timeout = AbortSignal.timeout(SHORT_TRANSCRIBE_TIMEOUT_MS);
   let res: Response;
   try {
@@ -81,9 +89,17 @@ async function once(
     throw error;
   }
   const data = await res.json().catch(() => null) as (WhisperReply & { error?: { code?: unknown } }) | null;
-  if (!res.ok) return { ok: false, status: res.status, message: `HTTP ${res.status}`, code: data?.error?.code };
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: res.status,
+      message: `HTTP ${res.status}`,
+      code: data?.error?.code,
+      managed: res.headers.has("x-swarm-ai-managed"),
+    };
+  }
   const text = verbose ? refineWhisperReply(data ?? {}).segments.map((s) => s.text).join(" ") : data?.text;
-  return { ok: true, text: cleanShortText(text) };
+  return { ok: true, text: cleanShortText(text), model: res.headers.get("x-swarm-ai-model") ?? undefined };
 }
 
 /**
@@ -100,9 +116,9 @@ async function primaryShortClip(
   const fetcher = opts.fetcher ?? openaiFetch;
   const purpose = opts.purpose ?? "task:voice-transcription";
   const first = await once(fetcher, auth, SHORT_TRANSCRIBE_MODEL, audio, filename, opts.lang, purpose, opts.signal);
-  if (first.ok) return { text: first.text, model: SHORT_TRANSCRIBE_MODEL, fallback: false };
+  if (first.ok) return { text: first.text, model: first.model ?? SHORT_TRANSCRIBE_MODEL, fallback: false };
   if (sttAvailabilityFailure(first.status, first.code)) throw new SttFailure("openai_stt_unavailable", true);
-  if (!MODEL_REJECTED.has(first.status)) {
+  if (first.managed || !MODEL_REJECTED.has(first.status)) {
     throw new Error(`${SHORT_TRANSCRIBE_MODEL}: ${first.message}`);
   }
   console.warn(
@@ -121,7 +137,7 @@ async function primaryShortClip(
   if (!second.ok) {
     throw new SttFailure(`openai_stt_http_${second.status}`, sttAvailabilityFailure(second.status, second.code));
   }
-  return { text: second.text, model: SHORT_TRANSCRIBE_FALLBACK_MODEL, fallback: true };
+  return { text: second.text, model: second.model ?? SHORT_TRANSCRIBE_FALLBACK_MODEL, fallback: true };
 }
 
 /** Shared opt-in reserve; successful primary never invokes Officina. */

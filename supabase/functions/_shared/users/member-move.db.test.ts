@@ -53,6 +53,8 @@ const GROUP_ID_TABLES = [
   "task_labels",
   "tasks",
   "telegram_outbox",
+  "workspace_ai_connections",
+  "workspace_ai_policy",
   "workspace_secrets",
   "workspace_text_provider",
 ];

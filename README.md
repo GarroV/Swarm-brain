@@ -289,4 +289,6 @@ cd recorder && ./install.sh                                   # подробно
 
 См. [SETUP_CLAUDE_DESKTOP.md](./docs/SETUP_CLAUDE_DESKTOP.md)
 
-Настройка текстового AI: [Anthropic и OpenAI в админке](docs/reference/anthropic-text-provider.md).
+Несколько подключений ИИ (кандидат задачи152): [контракт, выпуск и откат](docs/reference/multiple-ai-connections.md).
+
+Настройка прежнего текстового AI: [Anthropic и OpenAI в админке](docs/reference/anthropic-text-provider.md).

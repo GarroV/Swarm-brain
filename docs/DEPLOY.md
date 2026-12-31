@@ -160,7 +160,7 @@ make migrate                             # 3. накат на прод — В О
 
 ## Ротация ключа шифрования ключей пространств (backlog#1524)
 
-Ключи OpenAI пространств лежат в `workspace_secrets` зашифрованными; у строки есть `key_version`.
+Ключи пространств лежат в `workspace_secrets`, а самостоятельные multi-key подключения — в `workspace_ai_connections`; у ciphertext есть `key_version`. Импортированные подключения ссылаются на прежний vault без копии ciphertext.
 Версия 1 — прежний `WORKSPACE_SECRETS_KEY`, **он не меняется**: им же шифруются ключи Granola
 (`user_integrations`, без версии). Порядок замены (все шаги — правка прода, по «да» владельца и в окно):
 
@@ -169,7 +169,7 @@ make migrate                             # 3. накат на прод — В О
    (`swarm_server env-reload`). Старый ключ остаётся.
 3. Поставить `WORKSPACE_SECRETS_KEY_ACTIVE=2` и перечитать окружение. Новые записи идут версией 2;
    старые читаются своим ключом и перешифровываются при первом обращении (условной записью по `key_version` и `revision`, без гонок).
-4. Когда `select key_version, count(*) from workspace_secrets group by 1` показывает только 2, ключ версии 1
+4. Проверить версии в обеих таблицах: `select key_version, count(*) from (select key_version from workspace_secrets union all select key_version from workspace_ai_connections where ciphertext is not null) v group by 1` (после миграции152). Пока на старую версию ссылается любой ciphertext, её keyring slot сохраняется. Когда осталась только 2, ключ версии 1
    всё равно остаётся в `WORKSPACE_SECRETS_KEY` (на нём ключи Granola). Строка без ключа своей версии
    читается ошибкой, а не молчаливым ключом сервера.
 5. Откат: `ACTIVE=1` — новые записи снова версией 1; строки версии 2 остаются читаемыми, пока есть `_V2`.

@@ -53,3 +53,22 @@ Deno.test("тишина и «титры» превращаются в пусту
   assertEquals(cleanShortText(undefined), "");
   assertEquals(cleanShortText("добавить задачу"), "добавить задачу");
 });
+
+Deno.test("managed connections return actual model and do not restart the list on model rejection", async () => {
+  let calls = 0;
+  const fetcher = () => {
+    calls++;
+    return Promise.resolve(
+      Response.json({ error: { code: "provider" } }, { status: 400, headers: { "x-swarm-ai-managed": "true" } }),
+    );
+  };
+  await assertRejects(() => transcribeShortClip(auth, clip, "a.m4a", { fetcher }), Error);
+  assertEquals(calls, 1);
+  const result = await transcribeShortClip(auth, clip, "a.m4a", {
+    fetcher: () =>
+      Promise.resolve(
+        Response.json({ text: "synthetic transcript" }, { headers: { "x-swarm-ai-model": "whisper-1" } }),
+      ),
+  });
+  assertEquals(result.model, "whisper-1");
+});

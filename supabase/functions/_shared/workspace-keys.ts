@@ -1,3 +1,4 @@
+import { connectionManifest } from "./ai-connections.ts";
 import { type CheckStatus, reserveEnabled, resolveReserveProvider, resolveTextProvider } from "./text-provider.ts";
 import { connectionHealthEnabled } from "./key-health-store.ts";
 // Ключ к нейронке у пространства (#233). Потребители берут ключ через `getOpenAIKey` /
@@ -251,6 +252,7 @@ export async function noteOpenAIFailure(
  */
 export type KeyHandle = {
   key: string;
+  multiConnection?: boolean;
   source?: OpenAIKeySource;
   textConfig?: () => ReturnType<typeof resolveTextProvider>;
   reserveConfig?: () => ReturnType<typeof resolveReserveProvider>;
@@ -269,6 +271,17 @@ export async function openAIKeyHandle(
   supabase: SupabaseClient,
   groupId: string | null | undefined,
 ): Promise<KeyHandle> {
+  const manifest = groupId ? await connectionManifest(supabase, groupId) : null;
+  if (manifest !== null) {
+    return {
+      key: "",
+      source: "workspace",
+      groupId,
+      multiConnection: true,
+      noteResponse: () => Promise.resolve(),
+      noteError: () => Promise.resolve(),
+    };
+  }
   const resolved = await resolveOpenAIKey(supabase, groupId);
   return {
     key: resolved.key ?? "",

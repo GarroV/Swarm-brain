@@ -13,6 +13,8 @@ export type FakeDb = {
 
 const KEYS: Record<string, string[]> = {
   workspace_text_provider: ["group_id"],
+  workspace_ai_policy: ["group_id"],
+  workspace_ai_connections: ["id"],
   workspace_secrets: ["group_id", "kind"],
   master_admins: ["telegram_id"],
   workspaces: ["id"],

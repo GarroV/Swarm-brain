@@ -1,3 +1,4 @@
+import { connectionManifest } from "../../_shared/ai-connections.ts";
 import { textFetch } from "../../_shared/text-fetch.ts";
 // Ретрай переехал в lib/retry.ts — тот же алгоритм (3 попытки, 500 мс × 2^i),
 // но общий с дневным сводом и покрытый тестами.
@@ -31,11 +32,12 @@ export function getEmbedding(text: string, groupId: string | null | undefined): 
 // дефолтной 1.0 галлюцинирует, напр. подставляет знакомую страну незнакомому городу).
 // opts.json — response_format json_object (промпт обязан содержать слово JSON). НЕ включать
 // для summary/тезисов (там markdown, не JSON).
-export function chatComplete(
+export async function chatComplete(
   system: string,
   user: string,
   opts: { temperature?: number; json?: boolean; groupId: string | null | undefined },
 ): Promise<string> {
+  const attempts = opts.groupId && await connectionManifest(supabase, opts.groupId) !== null ? 1 : 3;
   return withRetry(async () => {
     const key = await openAIKeyHandle(supabase, opts.groupId);
     const body: Record<string, unknown> = {
@@ -57,5 +59,5 @@ export function chatComplete(
     const data = await res.json();
     if (!res.ok) throw new Error(data.error?.message ?? "OpenAI error");
     return data.choices[0].message.content;
-  });
+  }, { attempts });
 }

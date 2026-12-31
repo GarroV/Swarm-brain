@@ -96,3 +96,7 @@ tail, выполняются. Отсутствующая строка/черно
   проходила бы зелёной, ничего не проверив.
 - **Не проверять «кнопки нет в DOM», если она просто скрыта.** Кнопки свайпа физически есть —
   проверяется, что сверху в их точке лежит контент строки (`elementFromPoint`).
+
+### AI connections (задача152)
+
+После npm run build: `SWARM_E2E_URL=https://swarm-task152.invalid/ node e2e/ai-connections.mjs`. Собранные static bytes и synthetic API полностью перехватываются браузерной фикстурой, сервер не запускается. Только собственный headless Chrome for Testing. Проверяются desktop/phone и добавление ещё одного OpenAI; evidence — внутренняя reports/task152.

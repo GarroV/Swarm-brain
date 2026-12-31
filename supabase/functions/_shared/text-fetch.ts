@@ -28,6 +28,7 @@ export async function textFetch(
       ...(typeof key === "string" ? {} : { source: key.source, groupId: key.groupId ?? undefined }),
     }),
   };
+  if (typeof key !== "string" && key.multiConnection) return await externalFetch(url, init, opts);
   const config = typeof key === "string" ? null : await key.textConfig?.();
   const reserveEnabled = typeof key !== "string" && await key.reserveEnabled?.();
   const primaryInit = config?.provider === "openai"

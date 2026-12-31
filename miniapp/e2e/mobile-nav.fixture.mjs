@@ -2,7 +2,7 @@
 const installed = new WeakMap();
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-export async function installMobileFixture(page) {
+export async function installMobileFixture(page, { staticResponse, apiResponse } = {}) {
   if (installed.has(page)) return installed.get(page);
   if (process.env.SWARM_E2E_HIDE_MENU === "1") {
     await page.evaluateOnNewDocument(() => {
@@ -133,8 +133,10 @@ export async function installMobileFixture(page) {
   await page.setRequestInterception(true);
   page.on("request", (req) => {
     const url = new URL(req.url()), p = url.pathname, method = req.method();
+    if (apiResponse?.(req)) return;
     if (req.isNavigationRequest() && req.frame() === page.mainFrame()) reset();
     if (!p.startsWith("/api/")) {
+      if (staticResponse) return void staticResponse(req);
       if (
         method === "GET" &&
         !["fetch", "xhr", "eventsource", "websocket"].includes(
