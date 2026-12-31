@@ -49,6 +49,7 @@ import { wrapUntrusted } from "./untrusted.ts";
 import { CONFIRM_SECRET_ENV, confirmationChallenge, decideConfirmation, withConfirmationArgument } from "./confirm.ts";
 import { type JournalOutcome, recordToolCall } from "./journal.ts";
 import { checkTokenRow, TOKEN_MISSING_MESSAGE, type TokenRow } from "./token-state.ts";
+import { tokenStubTool } from "./token-stub.ts";
 import { oauthConfig, resolveOAuthAccessToken } from "../_shared/mcp-oauth/index.ts";
 import { oauthUnauthorized } from "./http-auth.ts";
 import { sha256 } from "../_shared/mcp-oauth/rules.ts";
@@ -990,9 +991,8 @@ Deno.serve(async (req: Request) => {
   }
 
   if (method === "tools/list") {
-    // Токен есть, но протух или отозван: хендшейк жив, инструментов нет — отказ с причиной
-    // придёт на tools/call (рушить хендшейк нельзя, коннектор отвалился бы молча).
-    if (tokenError) return ok(id, { tools: [] });
+    // Токен непригоден: хендшейк жив, но вместо пустого списка — заглушка с причиной (token-stub.ts, #2417).
+    if (tokenError) return ok(id, { tools: [tokenStubTool(tokenError)] });
     // Личность — из токена: схемы не должны просить агента передавать её самому (issue #502).
     const reports = verifiedTelegramId !== null && await reportCaller(verifiedTelegramId).catch(() => null);
     return ok(id, {
