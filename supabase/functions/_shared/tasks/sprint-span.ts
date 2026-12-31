@@ -12,6 +12,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { itemTaskVisible } from "./sprint-items.ts";
 import { postReasonComment } from "./sprint-reason-post.ts";
 import type { ReasonLang } from "./sprint-reason-comment.ts";
+import { t } from "../i18n/translate.ts";
 import { COMMENT_MAX } from "./comments.ts";
 
 const supabase = createClient(
@@ -79,7 +80,7 @@ export async function setTaskSpan(input: SpanInput): Promise<SpanResult | null> 
     const last = added[added.length - 1];
     const { data: cycle } = await supabase.from("sprint_cycles").select("name").eq("id", last).maybeSingle();
     const name = (cycle as { name: string } | null)?.name ?? "";
-    const head = `${input.lang === "en" ? "Work plan" : "План работы"} (${name}): `;
+    const head = `${t(input.lang ?? "ru", "sprint.reason.work_plan")} (${name}): `;
     await postReasonComment(input.taskId, input.viewer, head + reason.slice(0, COMMENT_MAX - head.length));
   }
   return { added, removed: out.removed ?? [] };

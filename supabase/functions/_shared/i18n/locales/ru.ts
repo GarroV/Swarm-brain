@@ -62,4 +62,18 @@ export const messages: Record<MessageKey, string> = {
   "project.privateChildren": "В проекте есть недоступные тебе подпроекты; сначала их должны архивировать авторы.",
   "project.failed": "Не удалось архивировать проект. Успех не подтверждён; перед повтором проверь состояние проекта.",
   "project.archived": "✅ Проект и его подпроекты архивированы. Задачи и их связи с проектами сохранены.",
+  "keyhealth.workspace_alert":
+    "Ключ нейросети в пространстве «{workspace}» перестал работать. Обновите его: Настройки → Пространство.",
+  "keyhealth.server_alert":
+    "Общий ключ нейросети перестал работать ({reason}). Пространства без своего ключа сейчас без обработки.",
+  "keyhealth.server_reason.rejected": "ключ отклонён",
+  "keyhealth.server_reason.quota": "закончились деньги или квота",
+  "keyhealth.server_reason.errors": "ошибки не проходят",
+  "sprint.reason.carry_over": "Перенос",
+  "sprint.reason.check": "Сверка",
+  "sprint.reason.check_with_status": "Сверка — {status}",
+  "sprint.reason.status.ok": "по плану",
+  "sprint.reason.status.risk": "риск",
+  "sprint.reason.status.problem": "проблема",
+  "sprint.reason.work_plan": "План работы",
 };

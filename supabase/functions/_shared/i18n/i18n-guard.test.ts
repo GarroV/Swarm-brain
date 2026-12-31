@@ -26,10 +26,7 @@ const CONTENT_LANGUAGE_FILES = ["_shared/stt-reserve.ts"];
 
 /** Долг: файл → сколько мест. Перенос на словари уменьшает число; новых записей не добавлять. */
 const LEGACY: Readonly<Record<string, number>> = {
-  "_shared/ai-health.ts": 2,
   "_shared/calendar-missed.ts": 1,
-  "_shared/tasks/sprint-reason-comment.ts": 3,
-  "_shared/tasks/sprint-span.ts": 1,
 };
 
 /** Число мест с языком-литералом в исходнике; комментарии не считаются. Чистая функция. */

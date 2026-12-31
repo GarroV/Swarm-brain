@@ -11,6 +11,8 @@
 // раза в ALERT_COOLDOWN_MS на пространство. Баннер в вебе — `keyIssues` (`GET /admin/ai-health`),
 // гаснет первым успешным вызовом.
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import type { Lang } from "./i18n/registry.ts";
+import { t } from "./i18n/translate.ts";
 import { notifyPerson } from "./notify-person.ts";
 import { listMasterAdmins } from "./users/master-admins.ts";
 
@@ -128,25 +130,15 @@ export function nextHealth(
 }
 
 /** Текст письма — слово в слово как утвердил владелец (19.10.2026). */
-export function alertText(workspaceName: string, lang: "ru" | "en"): string {
-  return lang === "en"
-    ? `The AI key for workspace «${workspaceName}» has stopped working. Update it: Settings → Workspace.`
-    : `Ключ нейросети в пространстве «${workspaceName}» перестал работать. Обновите его: Настройки → Пространство.`;
+export function alertText(workspaceName: string, lang: Lang): string {
+  return t(lang, "keyhealth.workspace_alert", { workspace: workspaceName });
 }
 
 // ── хранение ────────────────────────────────────────────────────────────────
 
-const SERVER_REASON_RU: Record<FailureReason, string> = {
-  rejected: "ключ отклонён",
-  quota: "закончились деньги или квота",
-  errors: "ошибки не проходят",
-};
-
 /** Письмо мастер-админам об общем ключе сервера (решение безопасности 19.10.2026: не админам пространств). */
-export function serverAlertText(reason: FailureReason): string {
-  return `Общий ключ нейросети перестал работать (${
-    SERVER_REASON_RU[reason]
-  }). Пространства без своего ключа сейчас без обработки.`;
+export function serverAlertText(reason: FailureReason, lang: Lang = "ru"): string {
+  return t(lang, "keyhealth.server_alert", { reason: t(lang, `keyhealth.server_reason.${reason}`) });
 }
 
 /** Строка, на которой считается суточный кулдаун письма об общем ключе — одна на все пространства. */
