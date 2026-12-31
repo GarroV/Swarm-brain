@@ -288,6 +288,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let diag = Diagnostics.shared
         let launchedBy = AutoStart.isUnderLaunchd ? "launchd" : "user"
         let verdict = diag.beginSession(build: Updater.currentBuild, launchedBy: launchedBy)
+        // Отчёт о прошлой сессии сохраняем сразу (хвост журнала ещё не разбавлен новой сессией):
+        // уйдёт, когда будет сеть и появится отчёт macOS о падении (#2465).
+        diag.stageSessionReport(PendingSessionReport(
+            kind: verdict.kind, build: Updater.currentBuild, detectedAt: Date(),
+            previousStartedAt: diag.previousStartedAt, lines: diag.tail(lines: 400)))
         diag.pruneOld()
         let macos = ProcessInfo.processInfo.operatingSystemVersionString
         diag.log("LAUNCH build \(Updater.currentBuild) by \(launchedBy), macOS \(macos), прошлая сессия: \(describe(verdict))")
@@ -307,7 +312,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let t = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in self?.uploadDiagnostics() }
         RunLoop.main.add(t, forMode: .common)
         diagTimer = t
-        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.reportPreviousSession(verdict) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in if let cfg = self?.config, self?.configError == nil { SessionReportUploader.flush(config: cfg) } }
     }
 
     private func describe(_ v: SessionVerdict) -> String {
@@ -324,24 +329,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Diagnostics.shared.endSession(reason: "quit")
     }
 
-    private func reportPreviousSession(_ verdict: SessionVerdict) {
-        guard let cfg = config, configError == nil else { return }
-        let diag = Diagnostics.shared
-        // let, а не var: захват var в Task релизный компилятор (macOS 14 SDK) не пропускает.
-        let crash: String? = {
-            if case .abnormal(_, let reports) = verdict, let last = reports.last { return diag.crashSummary(last) }
-            return nil
-        }()
-        let tail = diag.tail(lines: 400)
-        Task {
-            let status = await SwarmClient(config: cfg).uploadDiagnostics(
-                kind: "session_\(verdict.kind)", build: Updater.currentBuild, lines: tail, crash: crash)
-            if status != 200 { Diagnostics.shared.log("DIAG отчёт о прошлой сессии не ушёл: HTTP \(status)") }
-        }
-    }
-
     private func uploadDiagnostics() {
         guard let cfg = config, configError == nil else { return }
+        SessionReportUploader.flush(config: cfg)
         let lines = Diagnostics.shared.takePending()
         guard !lines.isEmpty else { return }
         Task {
