@@ -171,6 +171,13 @@ export function NotificationsBell({ className }: { className?: string }) {
                               ? dt("Срок завтра", "Due tomorrow")
                               : dt("Напоминание, которое ты поставил", "The reminder you set")}
                           </span>
+                        ) : n.type === "task_assigned" || n.type === "task_status_changed" ? (
+                          <>
+                            <span className="font-semibold">{n.actor_name}</span>{" "}
+                            {n.type === "task_assigned"
+                              ? dt("назначил(а) тебя исполнителем", "assigned you to this task")
+                              : dt("закрыл(а) задачу", "marked the task done")}
+                          </>
                         ) : (
                           <>
                             <span className="font-semibold">{n.actor_name}</span>{": "}{n.content}

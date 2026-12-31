@@ -7,8 +7,38 @@ export type NotifiableTask = {
 };
 
 // Тип уведомления. Расширяется вместе с check-ограничением в таблице `notifications`
-// (назначения, смены статуса — см. беклог).
-export type NotificationType = "task_comment";
+// (миграция 20261231100000_notifications_assign_status).
+export type NotificationType = "task_comment" | "task_assigned" | "task_status_changed";
+
+/**
+ * Статусы, переход в которые уведомляет причастных. Только «готово»: смена статуса шумит
+ * сильнее комментария (беклог #213), а закрытие — единственная смена, о которой другому
+ * человеку нужно знать, не открывая доску. Расширяется добавлением в список.
+ */
+export const STATUS_NOTIFY_TARGETS = ["done"] as const;
+
+export function isStatusNotifyTarget(status: unknown): boolean {
+  return typeof status === "string" &&
+    (STATUS_NOTIFY_TARGETS as readonly string[]).includes(status);
+}
+
+/**
+ * Кого назначили этим изменением: исполнители «после» минус исполнители «до», минус сам
+ * назначавший (себе не уведомляем). Порядок «после», без дублей и нулей.
+ */
+export function newAssignees(
+  before: ReadonlyArray<number> | null | undefined,
+  after: ReadonlyArray<number> | null | undefined,
+  actorTelegramId: number | null | undefined,
+): number[] {
+  const had = new Set(before ?? []);
+  const out: number[] = [];
+  for (const id of after ?? []) {
+    if (!id || id === actorTelegramId || had.has(id) || out.includes(id)) continue;
+    out.push(id);
+  }
+  return out;
+}
 
 /** Явное состояние подписки человека на задачу (строка в `task_subscriptions`). */
 export type SubscriptionState = "subscribed" | "muted";
