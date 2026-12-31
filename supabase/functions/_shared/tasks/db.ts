@@ -9,6 +9,7 @@ import { duplicateRecurClose, recurCloseNote } from "./recur-close.ts";
 import { ASSIGNEE_SCAN_LIMIT, narrowByAssignee } from "./assignee-filter.ts";
 import { archivePatch } from "./live.ts";
 import { mirrorCountry, parseTaskCountries } from "./countries.ts";
+import { notifyTaskChange, type TaskChange } from "./change-fanout.ts";
 
 export { countriesFields, parseCountryFilter } from "./countries.ts";
 import {
@@ -278,7 +279,8 @@ type UpdateFields = Partial<TaskInput> & {
   url?: string;
   due_date?: string | null;
 };
-type UpdateOpts = { actor?: string; actorTelegramId?: number };
+// quiet — без уведомлений в колокольчик (каскад закрытия на подзадачи: о них говорит сам родитель).
+type UpdateOpts = { actor?: string; actorTelegramId?: number; quiet?: boolean };
 
 /**
  * Строку изменили между чтением снимка и записью (ответ функции task_apply_update с кодом
@@ -517,6 +519,19 @@ async function updateTaskOnce(
     throw new Error(`Задача не сохранена: ${error.message}`);
   }
 
+  // Колокольчик: назначили / закрыли (#213). Каскад закрытия подзадач молчит (`quiet`), перекат
+  // регулярной задачи — тоже: это не закрытие и не новое назначение.
+  if (row && !opts.quiet && !result) {
+    await notifyTaskChange(supabase, {
+      taskId: id,
+      groupId,
+      projectId: ("project_id" in patch ? patch.project_id : row.project_id) as string | null ?? null,
+      before: row as unknown as TaskChange["before"],
+      patch,
+      actorTelegramId: opts.actorTelegramId ?? null,
+    });
+  }
+
   // Каскад закрытия на подзадачи (#478). Через ту же функцию: у каждой подзадачи свой журнал и
   // своя дата закрытия. Каждая подзадача — своя транзакция: родитель к этому моменту уже
   // записан, а сбой на подзадаче уходит наверх ошибкой, а не теряется в логе.
@@ -532,7 +547,7 @@ async function updateTaskOnce(
     }
     for (const k of (kids ?? []) as Array<{ id: string; status: string }>) {
       if (isClosedStatus(k.status)) continue;
-      await updateTask(k.id, { status: nextStatus }, opts);
+      await updateTask(k.id, { status: nextStatus }, { ...opts, quiet: true });
     }
   }
 

@@ -17,12 +17,12 @@ export type NotificationRow = {
   read_at: string | null;
   created_at: string;
   payload: Record<string, unknown> | null;
-  tasks: { title: string } | null;
+  tasks: { title: string; project_id?: string | null } | null;
   task_comments: { content: string } | null;
 };
 
 const SELECT_WITH_REFS = "id, type, task_id, comment_id, actor_telegram_id, read_at, created_at, payload, " +
-  "tasks(title), task_comments(content)";
+  "tasks(title, project_id), task_comments(content)";
 
 /** Типы без задачи: содержимое события лежит в `payload`. Рассылает их SQL-функция
  *  `public.maintenance_announce()` (миграция 20260928200000). */
@@ -46,6 +46,15 @@ export function feedGroupFilter(groupId: string | null): string {
   return groupId ? `group_id.eq.${groupId},group_id.is.null` : "group_id.is.null";
 }
 
+export type FeedVisibilityLoader = (
+  groupId: string | undefined,
+  viewerId: number,
+) => Promise<import("../tasks/project-visibility.ts").ProjectVisibility>;
+
+// Настоящая загрузка ходит в базу своим клиентом, поэтому подключается лениво (и подменяется в тестах).
+const defaultLoadVisibility: FeedVisibilityLoader = async (groupId, viewerId) =>
+  (await import("../tasks/project-visibility.ts")).loadProjectVisibility(groupId, viewerId);
+
 /**
  * Строки ленты, новые сверху. Уведомление о задаче, которой больше нет (связь пуста), выпадает;
  * системные (без задачи) остаются.
@@ -55,6 +64,7 @@ export async function loadNotificationFeed(
   telegramId: number,
   limit: number,
   groupId: string | null,
+  loadVisibility: FeedVisibilityLoader = defaultLoadVisibility,
 ): Promise<{ ok: true; rows: NotificationRow[] } | { ok: false; cause: unknown }> {
   const { data, error } = await db
     .from("notifications")
@@ -64,11 +74,18 @@ export async function loadNotificationFeed(
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) return { ok: false, cause: error };
-  const rows = (data ?? []) as unknown as NotificationRow[];
-  return {
-    ok: true,
-    rows: rows.filter((r) => isSystemNotification(r.type) || r.tasks !== null),
-  };
+  const rows = ((data ?? []) as unknown as NotificationRow[])
+    .filter((r) => isSystemNotification(r.type) || r.tasks !== null);
+  // Задачу могли перенести в приватный проект уже после записи уведомления: видимость
+  // проверяется при чтении. Сбой проверки — ошибка ленты, а не показ.
+  if (!rows.some((r) => r.tasks?.project_id)) return { ok: true, rows };
+  try {
+    const v = await loadVisibility(groupId ?? undefined, telegramId);
+    const { projectVisible } = await import("../tasks/project-visibility.ts");
+    return { ok: true, rows: rows.filter((r) => projectVisible(r.tasks?.project_id, v)) };
+  } catch (cause) {
+    return { ok: false, cause };
+  }
 }
 
 /** Пометить прочитанным: ids=null — всё. Чужие уведомления не пометить даже по точному id. */
