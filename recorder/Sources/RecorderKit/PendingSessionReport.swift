@@ -36,6 +36,12 @@ public enum SessionReportPolicy {
         return now.timeIntervalSince(report.detectedAt) >= crashWaitSeconds ? .send : .waitForCrashReport
     }
 
+    // Отчёт о падении macOS прикладывается только к оборванной сессии: у штатной и у первого
+    // запуска падения нет, а `.ips` «с даты прошлого старта» относится уже к другой сессии.
+    public static func attachesCrashReport(_ report: PendingSessionReport) -> Bool {
+        report.kind == "abnormal"
+    }
+
     // Добавить отчёт к очереди с потолком maxPending (старые выпадают первыми).
     public static func appending(_ report: PendingSessionReport, to queue: [PendingSessionReport]) -> [PendingSessionReport] {
         Array((queue + [report]).suffix(maxPending))

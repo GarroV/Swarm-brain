@@ -23,7 +23,7 @@ enum SessionReportUploader {
         let diag = Diagnostics.shared
         let now = Date()
         let ready: [(report: PendingSessionReport, crash: String?)] = diag.pendingSessionReports().compactMap { report in
-            let found = diag.crashReports(since: report.previousStartedAt)
+            let found = SessionReportPolicy.attachesCrashReport(report) ? diag.crashReports(since: report.previousStartedAt) : []
             guard SessionReportPolicy.readiness(of: report, now: now, crashReportFound: !found.isEmpty) == .send
             else { return nil }
             return (report, found.last.flatMap { diag.crashSummary($0) })

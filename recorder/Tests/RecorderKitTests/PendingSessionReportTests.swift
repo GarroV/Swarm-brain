@@ -29,6 +29,13 @@ final class PendingSessionReportTests: XCTestCase {
         }
     }
 
+    func testОтчётОПаденииПрикладываетсяТолькоКОборваннойСессии() {
+        XCTAssertTrue(SessionReportPolicy.attachesCrashReport(report("abnormal")))
+        for kind in ["clean", "first_run"] {
+            XCTAssertFalse(SessionReportPolicy.attachesCrashReport(report(kind)))
+        }
+    }
+
     func testОчередьДержитПоследниеИВытесняетСтарые() {
         var queue: [PendingSessionReport] = []
         for i in 0..<(SessionReportPolicy.maxPending + 2) {
