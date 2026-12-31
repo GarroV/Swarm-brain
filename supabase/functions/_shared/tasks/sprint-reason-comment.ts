@@ -9,9 +9,11 @@
 // текста, который вписал человек: автоматика (срок ушёл за конец спринта) причину не пишет.
 // Создание самого комментария — `sprint-reason-post.ts` (там клиент базы; этот файл чистый).
 
+import type { Lang } from "../i18n/registry.ts";
+import { t } from "../i18n/translate.ts";
 import { COMMENT_MAX } from "./comments.ts";
 
-export type ReasonLang = "ru" | "en";
+export type ReasonLang = Lang;
 export type ReasonField = "carry_reason" | "check_note";
 
 export interface ReasonChange {
@@ -24,16 +26,14 @@ export interface ReasonChange {
   checkStatus: string | null;
 }
 
-const CHECK_LABEL: Record<ReasonLang, Record<string, string>> = {
-  ru: { ok: "по плану", risk: "риск", problem: "проблема" },
-  en: { ok: "on track", risk: "at risk", problem: "problem" },
-};
+const CHECK_STATUSES = ["ok", "risk", "problem"] as const;
 
 function label(c: ReasonChange, lang: ReasonLang): string {
-  if (c.field === "carry_reason") return lang === "ru" ? "Перенос" : "Carry-over";
-  const base = lang === "ru" ? "Сверка" : "Check";
-  const status = c.checkStatus ? CHECK_LABEL[lang][c.checkStatus] : undefined;
-  return status ? `${base} — ${status}` : base;
+  if (c.field === "carry_reason") return t(lang, "sprint.reason.carry_over");
+  const status = CHECK_STATUSES.find((known) => known === c.checkStatus);
+  return status
+    ? t(lang, "sprint.reason.check_with_status", { status: t(lang, `sprint.reason.status.${status}`) })
+    : t(lang, "sprint.reason.check");
 }
 
 /**

@@ -91,4 +91,18 @@ export const messages = {
   "project.failed":
     "Could not archive the project. No successful result was confirmed; check the project before retrying.",
   "project.archived": "✅ Project and its subprojects archived. Tasks and their project links are preserved.",
+  "keyhealth.workspace_alert":
+    "The AI key for workspace «{workspace}» has stopped working. Update it: Settings → Workspace.",
+  "keyhealth.server_alert":
+    "The shared AI key has stopped working ({reason}). Workspaces without their own key are not being processed right now.",
+  "keyhealth.server_reason.rejected": "key rejected",
+  "keyhealth.server_reason.quota": "out of funds or quota",
+  "keyhealth.server_reason.errors": "requests keep failing",
+  "sprint.reason.carry_over": "Carry-over",
+  "sprint.reason.check": "Check",
+  "sprint.reason.check_with_status": "Check — {status}",
+  "sprint.reason.status.ok": "on track",
+  "sprint.reason.status.risk": "at risk",
+  "sprint.reason.status.problem": "problem",
+  "sprint.reason.work_plan": "Work plan",
 } as const;
