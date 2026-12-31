@@ -315,9 +315,11 @@ func runAnalyze(_ files: [String]) {
             let url = URL(fileURLWithPath: path)
             let asset = AVURLAsset(url: url)
             let full = (try? await asset.load(.duration).seconds) ?? 0
-            guard let blocks = await SilenceTrimmer.speechBlocks(url) else {
+            guard let analysis = await SilenceTrimmer.analyze(url) else {
                 print("ANALYZE \(url.lastPathComponent): анализ не удался"); continue
             }
+            let blocks = analysis.blocks
+            print("ANALYZE \(url.lastPathComponent): \(analysis.logLine)")
             let speech = blocks.reduce(0.0) { $0 + ($1.end - $1.start) }
             let pct = full > 0 ? (1 - speech / full) * 100 : 0
             print(String(format: "ANALYZE %@: полн %.0fс, речь %.0fс, блоков %d → экономия -%.0f%%",
