@@ -137,7 +137,10 @@ export function uploadSlotsSince(nowMs: number): string {
 }
 
 /** Превышен ли суточный потолок незавершённых загрузок одного человека. */
-export function pendingQuotaExceeded(pendingToday: number, max = MAX_PENDING_PER_DAY): boolean {
+export function pendingQuotaExceeded(
+  pendingToday: number,
+  max = MAX_PENDING_PER_DAY,
+): boolean {
   return pendingToday >= max;
 }
 
@@ -146,13 +149,24 @@ export function isInline(name: string): boolean {
   return INLINE_EXT.has(fileExt(name));
 }
 
+/** encodeURIComponent оставляет `'()*` — для filename* (RFC 5987) их тоже кодируем. */
+function encodeRfc5987(name: string): string {
+  return encodeURIComponent(name).replace(
+    /['()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
 /** Content-Disposition с именем в UTF-8 (RFC 6266) и ASCII-запасом для старых клиентов. */
 export function contentDisposition(name: string, inline: boolean): string {
   const ascii = name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
-  return `${inline ? "inline" : "attachment"}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+  return `${inline ? "inline" : "attachment"}; filename="${ascii}"; filename*=UTF-8''${encodeRfc5987(name)}`;
 }
 
-export type FileRemoveCtx = { uploadedBy: number; taskCreatorId: number | null };
+export type FileRemoveCtx = {
+  uploadedBy: number;
+  taskCreatorId: number | null;
+};
 
 /** Убрать файл может тот, кто его прикрепил, создатель задачи или админ. */
 export function canRemoveTaskFile(

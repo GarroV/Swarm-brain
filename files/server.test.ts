@@ -1,5 +1,10 @@
 import { assertEquals } from "@std/assert";
-import { type FilesConfig, handle } from "./server.ts";
+import {
+  type FilesConfig,
+  handle,
+  publishPart,
+  sweepPartFiles,
+} from "./server.ts";
 import {
   type FileClaims,
   signFileToken,
@@ -151,4 +156,58 @@ Deno.test("swarm-files: чужой origin не получает CORS-разре�
     cfg,
   );
   assertEquals(res.headers.get("access-control-allow-origin"), null);
+});
+
+Deno.test("swarm-files: скачивание не отдаёт Referer, обрывки приёма на старте выметаются", async () => {
+  const { cfg, tok } = await setup();
+  await handle(
+    new Request(at(`/f/${K}`, await tok({ op: "put", max: 100 })), {
+      method: "PUT",
+      body: new Uint8Array([1, 2, 3]),
+    }),
+    cfg,
+  );
+  const got = await handle(
+    new Request(at(`/f/${K}`, await tok({ op: "get" }))),
+    cfg,
+  );
+  assertEquals(got.headers.get("referrer-policy"), "no-referrer");
+  await got.body?.cancel();
+  const part = `${cfg.dataDir}/${K}.part-${crypto.randomUUID()}`;
+  await Deno.writeFile(part, new Uint8Array([9]));
+  assertEquals(await sweepPartFiles(cfg.dataDir), 1);
+  assertEquals(
+    (await Array.fromAsync(Deno.readDir(cfg.dataDir))).map((e) => e.name),
+    [K],
+  );
+});
+
+Deno.test("swarm-files: второй PUT в тот же объект не заменяет первый (409, байты прежние)", async () => {
+  const { cfg, tok } = await setup();
+  const put = async (b: number) =>
+    await handle(
+      new Request(at(`/f/${K}`, await tok({ op: "put", max: 100 })), {
+        method: "PUT",
+        body: new Uint8Array([b]),
+      }),
+      cfg,
+    );
+  assertEquals((await put(1)).status, 201);
+  assertEquals((await put(2)).status, 409);
+  assertEquals(Array.from(await Deno.readFile(`${cfg.dataDir}/${K}`)), [1]);
+});
+
+Deno.test("swarm-files: без жёстких ссылок объект кладётся копированием, существующий не заменяется", async () => {
+  const dir = await Deno.makeTempDir();
+  const noLink = () => Promise.reject(new Deno.errors.PermissionDenied("link"));
+  await Deno.writeFile(`${dir}/a.part-1`, new Uint8Array([1, 2]));
+  assertEquals(await publishPart(`${dir}/a.part-1`, `${dir}/a`, noLink), true);
+  assertEquals(Array.from(await Deno.readFile(`${dir}/a`)), [1, 2]);
+  await Deno.writeFile(`${dir}/a.part-2`, new Uint8Array([9]));
+  assertEquals(await publishPart(`${dir}/a.part-2`, `${dir}/a`, noLink), false);
+  assertEquals(Array.from(await Deno.readFile(`${dir}/a`)), [1, 2]);
+  assertEquals((await Array.fromAsync(Deno.readDir(dir))).map((e) => e.name), [
+    "a",
+  ]);
+  await Deno.remove(dir, { recursive: true });
 });
