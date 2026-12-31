@@ -1,3 +1,4 @@
+import { serverLocale } from "./i18n/registry.ts";
 // Дефолтное название записи, у которой нет своего.
 //
 // Запись без календаря (ручной старт, звонок из браузера с нераспознанным заголовком) раньше
@@ -35,7 +36,7 @@ export function displayNameOf(src: NameSource): string | null {
 }
 
 function stampOf(when: Date): string {
-  return new Intl.DateTimeFormat("ru-RU", {
+  return new Intl.DateTimeFormat(serverLocale(), {
     timeZone: TITLE_TZ,
     day: "2-digit",
     month: "2-digit",

@@ -1,3 +1,4 @@
+import { serverLocale } from "../../_shared/i18n/registry.ts";
 import { supabase } from "../lib/supabase.ts";
 import { chatComplete } from "../lib/openai.ts";
 import { sendMessage } from "../lib/telegram.ts";
@@ -19,8 +20,8 @@ export async function generatePersonalDigest(
 ): Promise<void> {
   const say = (text: string) => proactive ? notifyMessage(chatId, text, "digest") : sendMessage(chatId, text);
   const since = new Date(Date.now() - daysBack * 86_400_000).toISOString();
-  const periodStart = new Date(Date.now() - daysBack * 86_400_000).toLocaleDateString("ru-RU");
-  const periodEnd = new Date().toLocaleDateString("ru-RU");
+  const periodStart = new Date(Date.now() - daysBack * 86_400_000).toLocaleDateString(serverLocale());
+  const periodEnd = new Date().toLocaleDateString(serverLocale());
   const periodLabel = `${periodStart} — ${periodEnd}`;
 
   const { data: profile } = await supabase.from("user_profiles")
@@ -77,7 +78,7 @@ export async function generatePersonalDigest(
   }
 
   const entriesText = relevant.map((e: EntryRow) => {
-    const date = new Date(e.created_at).toLocaleDateString("ru-RU");
+    const date = new Date(e.created_at).toLocaleDateString(serverLocale());
     const text = (e.summary ?? e.content).slice(0, 300);
     return `[${e.source} · ${date}] ${text}`;
   }).join("\n\n---\n\n");

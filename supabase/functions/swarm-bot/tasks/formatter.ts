@@ -1,3 +1,4 @@
+import { serverLocale } from "../../_shared/i18n/registry.ts";
 import { sendInlineMessage } from "../lib/telegram.ts";
 import type { Task } from "./types.ts";
 import { taskCountriesText } from "../../_shared/tasks/countries.ts";
@@ -15,7 +16,7 @@ export const STATUS_LABEL: Record<string, string> = {
 function formatDue(due: string | null): string {
   if (!due) return "";
   const d = new Date(due + "T12:00:00");
-  return `📅 до ${d.toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}`;
+  return `📅 до ${d.toLocaleDateString(serverLocale(), { day: "numeric", month: "long" })}`;
 }
 
 // Регулярная задача обязана быть видна ДО нажатия «Готово»: галочка её не закроет, а перенесёт

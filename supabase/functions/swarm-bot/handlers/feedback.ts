@@ -1,3 +1,4 @@
+import { serverLocale } from "../../_shared/i18n/registry.ts";
 import { supabase } from "../lib/supabase.ts";
 import { makeFeedbackPingDeps, sendFeedbackPing } from "../../_shared/feedback-ping.ts";
 import { removeStorageObject } from "../../_shared/storage-links.ts";
@@ -108,7 +109,7 @@ async function saveFeedback(
   const channelId = await getFeedbackChannelId();
   if (!channelId) return;
 
-  const date = new Date().toLocaleString("ru-RU", {
+  const date = new Date().toLocaleString(serverLocale(), {
     day: "2-digit",
     month: "long",
     hour: "2-digit",

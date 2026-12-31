@@ -14,6 +14,8 @@ const LANG_LITERAL = new RegExp(
     String.raw`["'](?:ru|en)["']\s*(?:===?|!==?)`,
     String.raw`["']ru["']\s*\|\s*["']en["']`,
     String.raw`["']en["']\s*\|\s*["']ru["']`,
+    // Тег Intl вписан в код: формат человеку идёт через intlTag()/serverLocale() реестра.
+    String.raw`["']ru-RU["']`,
   ].join("|"),
   "g",
 );
@@ -27,6 +29,15 @@ const CONTENT_LANGUAGE_FILES = ["_shared/stt-reserve.ts"];
 /** Долг: файл → сколько мест. Перенос на словари уменьшает число; новых записей не добавлять. */
 const LEGACY: Readonly<Record<string, number>> = {
   "_shared/calendar-missed.ts": 1,
+  // Монолиты из реестра размера исходников: не имеют права вырасти даже на строку импорта
+  // `serverLocale()`. Переносятся вместе с выносом кода из файла.
+  "swarm-api/index.ts": 5,
+  "swarm-bot/handlers/granola.ts": 6,
+  "swarm-bot/handlers/knowledge.ts": 1,
+  "swarm-bot/handlers/meetings.ts": 4,
+  "swarm-bot/index.ts": 2,
+  "swarm-bot/tasks/handlers.ts": 4,
+  "swarm-mcp/index.ts": 5,
 };
 
 /** Число мест с языком-литералом в исходнике; комментарии не считаются. Чистая функция. */
@@ -66,6 +77,7 @@ Deno.test("сторож краснеет на сравнении с кодом �
   assertEquals(languageLiteralHits("if ('en' !== lang) return;"), 1);
   assertEquals(languageLiteralHits('type L = "ru" | "en";'), 1);
   assertEquals(languageLiteralHits('type L = "en" | "ru";'), 1);
+  assertEquals(languageLiteralHits('d.toLocaleDateString("ru-RU")'), 1);
   assertEquals(languageLiteralHits('// lang === "ru" — в комментарии не считается'), 0);
   assertEquals(languageLiteralHits('const x = t(lang, "notice.captcha");'), 0);
 });

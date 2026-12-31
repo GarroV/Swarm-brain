@@ -2,7 +2,7 @@
 // без решения владельца — i18n.test.ts сверяет вывод с эталоном прежних строк.
 import type { MessageKey } from "./index.ts";
 
-export const meta = { code: "ru", name: "Русский", dir: "ltr" } as const;
+export const meta = { code: "ru", name: "Русский", dir: "ltr", intl: "ru-RU" } as const;
 
 export const messages: Record<MessageKey, string> = {
   "notice.door_waiting":

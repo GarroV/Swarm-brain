@@ -27,3 +27,19 @@ export function resolveLang(value: unknown): Lang {
   const base = code.slice(0, 2);
   return isLang(base) ? base : FALLBACK_LANG;
 }
+
+/**
+ * Язык получателя серверных сообщений, пока профиль на сервере его не хранит (этап 2 плана #1527):
+ * бот и письма говорят по-русски. Когда язык человека появится, сюда подставится он.
+ */
+export const SERVER_DEFAULT_LANG: Lang = "ru";
+
+/** Тег `Intl` языка: даты и числа форматируются им, а не вписанным `"ru-RU"`. */
+export function intlTag(lang: Lang): string {
+  return LOCALES[lang].meta.intl;
+}
+
+/** Тег `Intl` для сообщений получателю по умолчанию (`SERVER_DEFAULT_LANG`). */
+export function serverLocale(): string {
+  return intlTag(SERVER_DEFAULT_LANG);
+}

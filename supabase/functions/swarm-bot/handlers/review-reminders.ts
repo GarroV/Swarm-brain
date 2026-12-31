@@ -6,6 +6,7 @@
 // напоминание; дальше каждые 24 ч, пока не вычитают. Только в рабочие часы по Белграду (будни
 // 9–19), чтобы не пинговать ночью/в выходные. Кнопка ведёт в веб (уводим из Telegram в веб).
 
+import { serverLocale } from "../../_shared/i18n/registry.ts";
 import { isDemoAccount } from "../../_shared/demo-session.ts";
 
 export const REMINDER_TZ = "Europe/Belgrade";
@@ -78,7 +79,7 @@ function pluralMeetings(n: number): string {
 function ruShortDate(dateStr: string): string {
   const d = new Date(`${dateStr}T12:00:00`);
   if (Number.isNaN(d.getTime())) return dateStr;
-  return d.toLocaleDateString("ru-RU", { day: "2-digit", month: "short" });
+  return d.toLocaleDateString(serverLocale(), { day: "2-digit", month: "short" });
 }
 
 // Сообщение владельцу: текст + по кнопке на встречу (ссылка в веб `/?meeting=<id>`).

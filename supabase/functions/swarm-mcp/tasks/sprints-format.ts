@@ -4,6 +4,7 @@
 // таблице `sprints` (поле `kind`, issue #423). Здесь есть только пространства: выбор по имени
 // идёт из списка `kind = 'space'`, вкладок проектов этот модуль не видит и не трогает.
 
+import { serverLocale } from "../../_shared/i18n/registry.ts";
 import type { Sprint } from "../../_shared/tasks/types.ts";
 import type { SprintCycle } from "../../_shared/tasks/sprint-cycles.ts";
 import type { SprintItem } from "../../_shared/tasks/sprint-items.ts";
@@ -173,7 +174,7 @@ export function formatJournal(
   if (events.length === 0) {
     return `Журнал «${spaceName}» за ${period}: событий нет.`;
   }
-  const fmt = new Intl.DateTimeFormat("ru-RU", {
+  const fmt = new Intl.DateTimeFormat(serverLocale(), {
     timeZone: "Europe/Belgrade",
     day: "2-digit",
     month: "2-digit",

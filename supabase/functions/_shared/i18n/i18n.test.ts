@@ -4,7 +4,7 @@ import { assert, assertEquals, assertThrows } from "https://deno.land/std@0.224.
 import { NOTICE_KINDS, renderNotice } from "../notices.ts";
 import { botSilentAlert, detailLabel, noTitle } from "../bot-notice-texts.ts";
 import { LOCALES, type MessageKey, type Messages } from "./locales/index.ts";
-import { FALLBACK_LANG, isLang, LANGS, resolveLang } from "./registry.ts";
+import { FALLBACK_LANG, intlTag, isLang, LANGS, resolveLang, serverLocale } from "./registry.ts";
 import { setupHelp, type SetupHelpKey } from "../setup-help.ts";
 import { createTranslator, interpolate } from "./translate.ts";
 
@@ -142,4 +142,13 @@ Deno.test("рендер уведомления для языка вне реес
     1,
   );
   assertEquals(text.includes(noTitle("en")), true);
+});
+
+Deno.test("форматы по языку через Intl: сообщения получателю по умолчанию идут в ru-RU, у каждого языка есть тег", () => {
+  assertEquals(serverLocale(), "ru-RU");
+  const date = new Date(Date.UTC(2026, 11, 31, 12));
+  const opts = { day: "numeric", month: "long", timeZone: "UTC" } as const;
+  assertEquals(date.toLocaleDateString(serverLocale(), opts), "31 декабря");
+  assertEquals(date.toLocaleDateString(intlTag("en"), opts), "December 31");
+  for (const lang of LANGS) assert(intlTag(lang).length >= 2, `${lang}: нет тега Intl`);
 });

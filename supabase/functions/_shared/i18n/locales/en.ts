@@ -2,7 +2,7 @@
 // набор (i18n.test.ts). Ключи плоские, `область.имя`; подстановки — `{имя}`, значение вставляется
 // как есть и повторно не разбирается. Новый текст для человека заводится здесь и в каждом словаре.
 // Разметка текстов Telegram — HTML (parse_mode: "HTML"): допустимы <b>, <i>, <code>.
-export const meta = { code: "en", name: "English", dir: "ltr" } as const;
+export const meta = { code: "en", name: "English", dir: "ltr", intl: "en-US" } as const;
 
 export const messages = {
   // Бот стоит у двери (профиль: door.waitSeconds), его не впустили. Просит впустить, называет встречу,
