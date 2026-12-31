@@ -9,15 +9,8 @@
 //   GET  /f/<uuid>?t=<ссылка>   — отдать (имя и тип — из ссылки); HEAD — только размер
 //   GET  /health                — жив ли сервис и сколько места на диске
 
-import {
-  type FileOp,
-  importVerifyKey,
-  verifyFileToken,
-} from "../supabase/functions/_shared/files-token.ts";
-import {
-  contentDisposition,
-  isInline,
-} from "../supabase/functions/_shared/task-files.ts";
+import { type FileOp, importVerifyKey, verifyFileToken } from "../supabase/functions/_shared/files-token.ts";
+import { contentDisposition, isInline } from "../supabase/functions/_shared/task-files.ts";
 
 export type FilesConfig = {
   dataDir: string;
@@ -112,9 +105,10 @@ export async function handle(
     "Content-Type": check.claims.m ?? "application/octet-stream",
     "Cache-Control": "private, max-age=600",
     "X-Content-Type-Options": "nosniff",
+    // Подписанная ссылка 10 минут работает как пропуск: в Referer она уходить не должна.
+    "Referrer-Policy": "no-referrer",
     // Даже открытый в браузере файл не может выполнить скрипт от имени сервиса.
-    "Content-Security-Policy":
-      "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'",
+    "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'",
     ...cors(req, cfg),
   };
   if (name) {
@@ -171,8 +165,30 @@ async function receive(
     await Deno.remove(tmp).catch(() => {});
     return reply(req, cfg, 400, { error: "empty body" });
   }
-  await Deno.rename(tmp, path);
+  // Жёсткая ссылка не заменяет существующую цель (в отличие от rename): две гонки PUT — один победитель.
+  try {
+    await Deno.link(tmp, path);
+  } catch (e) {
+    await Deno.remove(tmp).catch(() => {});
+    if (e instanceof Deno.errors.AlreadyExists) {
+      return reply(req, cfg, 409, { error: "already stored" });
+    }
+    throw e;
+  }
+  await Deno.remove(tmp).catch(() => {});
   return reply(req, cfg, 201, { size: written });
+}
+
+/** Обрывки приёма (`<uuid>.part-*`) после падения процесса: на старте метём, пока PUT ещё не идут. */
+export async function sweepPartFiles(dataDir: string): Promise<number> {
+  let removed = 0;
+  for await (const entry of Deno.readDir(dataDir)) {
+    if (entry.isFile && /\.part-[0-9a-f-]{36}$/.test(entry.name)) {
+      await Deno.remove(`${dataDir}/${entry.name}`).catch(() => {});
+      removed++;
+    }
+  }
+  return removed;
 }
 
 if (import.meta.main) {
@@ -189,6 +205,8 @@ if (import.meta.main) {
       .map((s) => s.trim()).filter(Boolean),
   };
   await Deno.mkdir(cfg.dataDir, { recursive: true });
+  const swept = await sweepPartFiles(cfg.dataDir);
+  if (swept) console.log(`swarm-files: убрано обрывков приёма: ${swept}`);
   Deno.serve({
     port: Number(Deno.env.get("PORT") ?? 8031),
     hostname: "0.0.0.0",

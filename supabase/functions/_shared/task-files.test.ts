@@ -98,6 +98,13 @@ Deno.test("task-files: Content-Disposition несёт UTF-8 имя и ASCII-за
   );
 });
 
+Deno.test("task-files: filename* кодирует и '()* (RFC 5987)", () => {
+  assertEquals(
+    contentDisposition("a'(b)*.pdf", false).split("filename*=UTF-8''")[1],
+    "a%27%28b%29%2A.pdf",
+  );
+});
+
 Deno.test("task-files: убрать файл — прикрепивший, создатель задачи, админ; остальным нет", () => {
   const f = { uploadedBy: 1, taskCreatorId: 2 };
   assertEquals([1, 2, 3].map((id) => canRemoveTaskFile(f, id, false)), [
@@ -115,9 +122,14 @@ Deno.test("task-files: убрать файл — прикрепивший, со�
 Deno.test("task-files: незавершённая загрузка со свежей ссылкой занимает место в лимите файлов", () => {
   // 9 готовых + 1 загрузка, чья ссылка ещё жива, = 10: одиннадцатый не заводится (иначе цикл
   // POST без PUT-подтверждения кладёт на диск сколько угодно объектов по 50 МБ).
-  assertEquals(checkNewFile({ name: "a.pdf", size: 5 }, limits, 9 + 1), { error: "too_many" });
+  assertEquals(checkNewFile({ name: "a.pdf", size: 5 }, limits, 9 + 1), {
+    error: "too_many",
+  });
   const now = Date.parse("2026-09-30T12:00:00Z");
-  assertEquals(uploadSlotsSince(now), new Date(now - UPLOAD_TTL_SEC * 1000).toISOString());
+  assertEquals(
+    uploadSlotsSince(now),
+    new Date(now - UPLOAD_TTL_SEC * 1000).toISOString(),
+  );
 });
 
 Deno.test("task-files: у человека не больше MAX_PENDING_PER_DAY незавершённых загрузок за сутки", () => {
