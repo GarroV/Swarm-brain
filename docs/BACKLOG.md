@@ -1834,3 +1834,15 @@ swarm-mcp валидирует OAuth-токен (вместо/поверх те�
 ## Задача152: расширение capability адаптеров
 
 Multi-key кандидат: [контракт](reference/multiple-ai-connections.md). Третий серверный уровень пока unavailable: для async Officina STT нужны выделенные Swarm identity/route/scope/slot и проверка capacity. General chat/vision/JSON и совместимый1536-dimensional vector API не подтверждены. Личные/root identities и внутренние E5 векторы не использовать. Цена/модели не расширялись. Переносимые решения для ai-providers: manifest с tombstone policy; ссылки на старый vault без копирования; фильтр capability+cooldown; общий deadline/attempt cap; UUID в расходе, прежняя credential identity в incidents; models acceptance отдельно от generation success. Сам shared skill не менялся.
+
+### Задача152: остаток runtime приёмки после выпуска31.12
+
+Установлен `eef048b9`, но production policy/connections0. Положительный защищённый
+admin CRUD/readback и настроенный резерв не подтверждены: нужен уже разрешённый
+owner/test web-admin context либо штатный operator product route. MCP knowledge/inspection
+не заменяет этот доступ. До его появления не запрашивать новый логин, не извлекать
+JWT/cookies/env, не менять реальные slots и не вызывать провайдеров ради proof.
+Следующий шаг при наличии контекста: readback → tenant denial → CRUD в отдельно
+разрешённом test workspace; после этого отдельно подтвердить provider outcome.
+Синтетические CRUD/права и фактические schema/health/state-preservation остаются
+раздельными доказательствами; [канон подключения](reference/multiple-ai-connections.md).

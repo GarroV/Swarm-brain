@@ -83,7 +83,22 @@ Headless browser fixture: miniapp/e2e/ai-connections.mjs, собранный min
 Chrome for Testing и полностью перехваченные API/static requests; stand на Mac
 не запускается. Скриншоты остаются во внутренней reports/task152.
 
-Production не менялся. Для выпуска после нового разрешения и в ночное окно:
+Пакет установлен31.12.2026 как `eef048b9` (PR #1424), с явным разрешением дневного
+выпуска и сохранением ACT/source/migration gates. Применена только миграция152;
+517 runtime TS совпали с revision, веб подтверждён тем же SHA. Legacy vault/selection,
+holds11/12/13, monthly pause и acceptance job сохранены. Policy/connections на момент
+приёмки —0: это установленная схема и интерфейс, а не настроенный рабочий резерв.
+
+Положительный runtime admin CRUD/readback не проверен: отсутствует разрешённый
+owner/test web-admin auth context или штатный authenticated operator product route.
+Прежние synthetic CRUD/tenant/права проверены отдельно; фактические RLS/схема,
+health200 и отказ anonymous401 подтверждены после установки. Live generation и
+восстановление embeddings не подтверждены. При появлении штатной сессии: GET списка,
+проверка запрета чужого tenant и CRUD в отдельном разрешённом test workspace без
+изменения реальных slots; затем отдельное подтверждение фактического provider outcome.
+Не извлекать env/JWT/cookies и не создавать impersonated owner session ради проверки.
+
+Для следующего выпуска после отдельного разрешения:
 сохранить budget-fix140 из main `fc8a39fb` (PR #1423), повторно сверить runtime hashes и migration ledger,
 сделать штатный backup БД, миграция → весь затронутый shared consumer closure → UI.
 Не заменять весь runtime checkout; bootstrap main/hello сохраняются отдельно.
