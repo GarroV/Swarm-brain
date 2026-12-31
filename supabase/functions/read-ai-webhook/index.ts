@@ -1,3 +1,4 @@
+import { serverLocale } from "../_shared/i18n/registry.ts";
 import { textFetch } from "../_shared/text-fetch.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { COUNTRY_PROMPT_RULE, normalizeCountries } from "../_shared/countries.ts";
@@ -265,7 +266,7 @@ Deno.serve(async (req: Request) => {
 
     // Extract meeting date for display
     const meetingDateStr = startTime
-      ? new Date(startTime).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" })
+      ? new Date(startTime).toLocaleDateString(serverLocale(), { day: "2-digit", month: "2-digit", year: "numeric" })
       : "неизвестна";
     const entryDateIso = startTime ? startTime.split("T")[0] : null;
 

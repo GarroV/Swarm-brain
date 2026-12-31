@@ -1,3 +1,4 @@
+import { serverLocale } from "../_shared/i18n/registry.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { externalFetch, VIA_GRANOLA } from "../_shared/external-fetch.ts";
 import { notifyPerson } from "../_shared/notify-person.ts";
@@ -80,7 +81,7 @@ async function pollUser(integration: Integration): Promise<number> {
   for (const note of newNotes) {
     const title = note.title || "Встреча";
     const ts = note.calendar_event?.scheduled_start_time ?? note.created_at;
-    const date = new Date(ts).toLocaleString("ru-RU", {
+    const date = new Date(ts).toLocaleString(serverLocale(), {
       day: "2-digit",
       month: "2-digit",
       year: "numeric",

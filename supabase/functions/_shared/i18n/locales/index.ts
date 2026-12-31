@@ -10,6 +10,8 @@ export interface LocaleMeta {
   readonly code: string;
   readonly name: string;
   readonly dir: "ltr" | "rtl";
+  /** BCP 47 для `Intl`: даты, числа, множественное число. */
+  readonly intl: string;
 }
 
 export const LOCALES = { en, ru } as const;

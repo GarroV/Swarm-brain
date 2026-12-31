@@ -4,6 +4,7 @@
 // OSM удаляет только свои непроверенные точки, реестр по проверенной выручке шлёт кандидата.
 // Линт просит короткое имя из карты импортов; см. пояснение в sprint-items.ts.
 // deno-lint-ignore-file no-import-prefix
+import { serverLocale } from "../i18n/registry.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { locKey, markManualFed, must } from "./db.ts";
 import { EDITORIAL_BLOCKS, type EditorialBlock, parseEditorial } from "./editorial.ts";
@@ -173,7 +174,9 @@ export async function setCompanyYear(
       .eq("year", year).maybeSingle(),
     "financials",
   );
-  const conv = eur.note ? `${revenue.toLocaleString("ru-RU")} ${input.currency.toUpperCase()}, ${eur.note}` : null;
+  const conv = eur.note
+    ? `${revenue.toLocaleString(serverLocale())} ${input.currency.toUpperCase()}, ${eur.note}`
+    : null;
   const after = await must<FinRow>(
     sb.from("mkt_financials").upsert({
       company_id: company.id,
