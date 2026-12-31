@@ -2,6 +2,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { commentRecipients, isStatusNotifyTarget, newAssignees, type NotifiableTask } from "./notify.ts";
 import { loadSubscribers } from "./comment-fanout.ts";
 import { onlyWorkspaceMembers } from "./recipients-scope.ts";
+import type { ProjectVisibility } from "./project-visibility.ts";
 
 // Колокольчик о смене задачи: «тебя назначили» и «задачу закрыли» (беклог #213). Вызывается
 // из `updateTask` (_shared/tasks/db.ts) — через неё ходят веб, бот и MCP, поэтому все
@@ -14,6 +15,8 @@ import { onlyWorkspaceMembers } from "./recipients-scope.ts";
 export type TaskChange = {
   taskId: string;
   groupId: string | null;
+  /** Проект задачи после правки (из патча, иначе из снимка): от него зависит, кто её видит. */
+  projectId: string | null;
   /** Состояние до правки (снимок). */
   before: NotifiableTask & { status: string };
   /** Патч, который записан. */
@@ -62,7 +65,36 @@ export function draftChangeNotifications(
   return out;
 }
 
-export async function notifyTaskChange(supabase: SupabaseClient, change: TaskChange): Promise<void> {
+type LoadVisibility = (groupId: string | undefined, viewerId: number) => Promise<ProjectVisibility>;
+
+// Тест подменяет загрузку: настоящая ходит в базу собственным клиентом.
+const defaultLoadVisibility: LoadVisibility = async (groupId, viewerId) =>
+  (await import("./project-visibility.ts")).loadProjectVisibility(groupId, viewerId);
+
+/**
+ * Оставляет получателей, которым задача видна по её проекту (уведомления учитывают видимость
+ * приватных проектов). Сбой проверки — никого: лучше без уведомления, чем показать чужую задачу.
+ */
+export async function onlyProjectViewers<T extends { recipient_telegram_id: number }>(
+  rows: T[],
+  change: Pick<TaskChange, "groupId" | "projectId">,
+  loadVisibility: LoadVisibility = defaultLoadVisibility,
+): Promise<T[]> {
+  if (!change.projectId) return rows;
+  const { projectVisible } = await import("./project-visibility.ts");
+  const out: T[] = [];
+  for (const r of rows) {
+    const v = await loadVisibility(change.groupId ?? undefined, r.recipient_telegram_id);
+    if (projectVisible(change.projectId, v)) out.push(r);
+  }
+  return out;
+}
+
+export async function notifyTaskChange(
+  supabase: SupabaseClient,
+  change: TaskChange,
+  loadVisibility: LoadVisibility = defaultLoadVisibility,
+): Promise<void> {
   try {
     const wantsStatus = isStatusNotifyTarget(change.patch.status) && change.patch.status !== change.before.status;
     const subscribers = wantsStatus ? await loadSubscribers(supabase, change.taskId) : [];
@@ -71,7 +103,11 @@ export async function notifyTaskChange(supabase: SupabaseClient, change: TaskCha
     const members = new Set(
       await onlyWorkspaceMembers(supabase, change.groupId, drafts.map((d) => d.recipient_telegram_id)),
     );
-    const rows = drafts.filter((d) => members.has(d.recipient_telegram_id));
+    const rows = await onlyProjectViewers(
+      drafts.filter((d) => members.has(d.recipient_telegram_id)),
+      change,
+      loadVisibility,
+    );
     if (rows.length === 0) return;
     const { error } = await supabase.from("notifications").insert(rows);
     if (error) console.error("task change notifications insert failed:", error);

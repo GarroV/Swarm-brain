@@ -525,6 +525,7 @@ async function updateTaskOnce(
     await notifyTaskChange(supabase, {
       taskId: id,
       groupId,
+      projectId: ("project_id" in patch ? patch.project_id : row.project_id) as string | null ?? null,
       before: row as unknown as TaskChange["before"],
       patch,
       actorTelegramId: opts.actorTelegramId ?? null,
