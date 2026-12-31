@@ -369,7 +369,7 @@
   Нечитаемый файл откладывается как `notepad-unreadable-<метка>.json`.
 - **Язык** — из `Locale.preferredLanguages`: `ru*` → русский, иначе английский. Доска, меню,
   статусы, подсказки разрешений и основные карточки (`notice.*`) используют `BoardL10n.dictionaries`; строки меню вынесены
-  в `RecorderKit/RecorderMenuStrings.swift`. Третий язык добавляется словарём.
+  в `RecorderKit/RecorderMenuStrings.swift`. Третий язык добавляется словарём. Сторож `UiLiteralGuardTests` краснеет на новом русском литерале в `Sources/SwarmRecorder` вне словарей (логи, комментарии и файлы проверок не считаются); старый долг заморожен потолками по файлам в `debtCeiling`, их можно только снижать.
 - **Вызовы** (все с web-JWT из `POST {IngestBase}/meeting-webtoken`, кэш 11 ч, один перевыпуск на 401, `swarm-api/…`):
   `GET board/today?date&tz_offset`, `POST tasks/voice` (multipart, `Content-Length` обязателен),
   `PATCH tasks/:id` (`{"status":"done"|"open"}`), `DELETE tasks/:id`, `POST tasks`, `GET me`, `GET config`.

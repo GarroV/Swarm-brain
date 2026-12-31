@@ -65,6 +65,16 @@ enum RecorderMenuStrings {
         "notice.sysstall.body": "Звук собеседника не поступает уже больше минуты, хотя звонок идёт. Рекордер несколько раз пробовал переподключиться сам. Твой микрофон пишется нормально. Проверь вывод звука на компьютере — это сообщение не появится снова в этой записи.",
         "notice.recovered.title": "Восстановлена прерванная запись",
         "notice.recovered.body": "Нашла запись, прерванную сбоем/перезапуском — отправила в обработку. Тезисы придут в Telegram.",
+        "notice.deferred.colleague": "коллега",
+        "notice.deferred.otherParticipant": "другой участник",
+        "notice.deferred.published.title": "Встреча уже собрана",
+        "notice.deferred.published.body": "Эту встречу записал и уже опубликовал %@ — твоя запись (%@) не нужна. Копия хранится 3 суток и удалится сама.",
+        "notice.deferred.processing.title": "Запись обрабатывает %@",
+        "notice.deferred.shorter.bodyBoth": "В обработку пошла запись %@ — %@ против твоих %@. Делать ничего не нужно, тезисы придут всем. Твоя копия хранится 3 суток.",
+        "notice.deferred.shorter.body": "В обработку пошла запись %@, она полнее твоей (%@). Делать ничего не нужно, тезисы придут всем. Твоя копия хранится 3 суток.",
+        "notice.deferred.similar.bodyBoth": "Записи практически совпали: твоя %@, в обработке %@ у %@. Право осталось у того, кто заявился первым — перезапускать обработку из-за такой разницы смысла нет. Твоя копия хранится 3 суток.",
+        "notice.deferred.similar.body": "Записи практически совпали по длительности (твоя %@) — обрабатывается запись %@, заявившаяся первой. Твоя копия хранится 3 суток.",
+        "notice.deferred.default.body": "Эту встречу обрабатывает %@ — двойная транскрибация не нужна. Твоя запись (%@) хранится 3 суток на случай сбоя.",
     ]
     static let en: [String: String] = [
         "recorder.join.waiting": "Waiting to enter the meeting",
@@ -131,5 +141,15 @@ enum RecorderMenuStrings {
         "notice.sysstall.body": "No audio from the other participants for over a minute although the call is on. The recorder tried to reconnect several times by itself. Your microphone is recording normally. Check the computer's sound output — this message will not appear again in this recording.",
         "notice.recovered.title": "Interrupted recording recovered",
         "notice.recovered.body": "Found a recording interrupted by a crash or restart and sent it for processing. The summary will arrive in Telegram.",
+        "notice.deferred.colleague": "a colleague",
+        "notice.deferred.otherParticipant": "another participant",
+        "notice.deferred.published.title": "The meeting is already assembled",
+        "notice.deferred.published.body": "%@ recorded and already published this meeting — your recording (%@) is not needed. The copy is kept for 3 days and deletes itself.",
+        "notice.deferred.processing.title": "%@ is processing the recording",
+        "notice.deferred.shorter.bodyBoth": "The recording from %@ went into processing — %@ against your %@. Nothing to do, everyone will get the summary. Your copy is kept for 3 days.",
+        "notice.deferred.shorter.body": "The recording from %@ went into processing; it is fuller than yours (%@). Nothing to do, everyone will get the summary. Your copy is kept for 3 days.",
+        "notice.deferred.similar.bodyBoth": "The recordings are nearly the same: yours is %@, %@ from %@ is being processed. The right stays with whoever claimed first — restarting processing over such a small difference makes no sense. Your copy is kept for 3 days.",
+        "notice.deferred.similar.body": "The recordings are nearly the same length (yours is %@) — the one from %@, who claimed first, is being processed. Your copy is kept for 3 days.",
+        "notice.deferred.default.body": "%@ is processing this meeting — a second transcription is not needed. Your recording (%@) is kept for 3 days in case of a failure.",
     ]
 }

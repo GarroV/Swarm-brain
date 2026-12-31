@@ -136,7 +136,7 @@ extension AppDelegate {
                     RecorderNotices.shared.post(id: "resend-\(Int(Date().timeIntervalSince1970))",
                                                 title: BoardL10n.text("deferred.mine.sent", lang: BoardL10n.language()),
                                                 lifetime: Self.longNoticeSeconds)
-                case .stillDeferred(let holder): self.notifyResendOutcome(sent: 0, refused: holder ?? "другой участник", error: nil)
+                case .stillDeferred(let holder): self.notifyResendOutcome(sent: 0, refused: holder ?? recorderText("notice.deferred.otherParticipant"), error: nil)
                 case .failed(let why): self.notifyResendOutcome(sent: 0, refused: nil, error: why)
                 }
             }
@@ -155,35 +155,32 @@ extension AppDelegate {
     // published (встречу правил человек или её опубликовали) досылание не сработает вообще
     // никогда. Поэтому текст разведён по причине отказа, которую теперь присылает сервер.
     func notifyDeferred(holder: String?, seconds: Double, heldSeconds: Double?, reason: String?) {
-        let who = holder.map { "@\($0)" } ?? "коллега"
+        let who = holder.map { "@\($0)" } ?? recorderText("notice.deferred.colleague")
         let mine = Self.humanDuration(seconds)
+        let theirs = heldSeconds.map { Self.humanDuration($0) }
         let title: String, body: String
 
         switch reason {
         case "published":
             // Перехват запрещён навсегда — предлагать что-либо сделать было бы ложью.
-            title = "Встреча уже собрана"
-            body = "Эту встречу записал и уже опубликовал \(who) — твоя запись (\(mine)) не нужна. Копия хранится 3 суток и удалится сама."
+            title = recorderText("notice.deferred.published.title")
+            body = recorderText("notice.deferred.published.body", who, mine)
         case "shorter":
             // Держатель ДЛИННЕЕ — называем обе длительности, решение сервера видно из чисел.
-            let theirs = heldSeconds.map { Self.humanDuration($0) }
-            title = "Запись обрабатывает \(who)"
-            body = theirs.map {
-                "В обработку пошла запись \(who) — \($0) против твоих \(mine). Делать ничего не нужно, тезисы придут всем. Твоя копия хранится 3 суток."
-            } ?? "В обработку пошла запись \(who), она полнее твоей (\(mine)). Делать ничего не нужно, тезисы придут всем. Твоя копия хранится 3 суток."
+            title = recorderText("notice.deferred.processing.title", who)
+            body = theirs.map { recorderText("notice.deferred.shorter.bodyBoth", who, $0, mine) }
+                ?? recorderText("notice.deferred.shorter.body", who, mine)
         case "similar":
             // Наша запись НЕ короче, но разница не дотянула до порогов перехвата. Числа тут
             // показывать обязательно с объяснением: «взяли 36 мин вместо твоих 38» без причины
             // читается как ошибка, хотя это защита от перетранскрибации почти одинаковых записей.
-            title = "Запись обрабатывает \(who)"
-            let theirsSimilar = heldSeconds.map { Self.humanDuration($0) }
-            body = theirsSimilar.map {
-                "Записи практически совпали: твоя \(mine), в обработке \($0) у \(who). Право осталось у того, кто заявился первым — перезапускать обработку из-за такой разницы смысла нет. Твоя копия хранится 3 суток."
-            } ?? "Записи практически совпали по длительности (твоя \(mine)) — обрабатывается запись \(who), заявившаяся первой. Твоя копия хранится 3 суток."
+            title = recorderText("notice.deferred.processing.title", who)
+            body = theirs.map { recorderText("notice.deferred.similar.bodyBoth", mine, $0, who) }
+                ?? recorderText("notice.deferred.similar.body", mine, who)
         default:
             // race / unknown / старый сервер без причины — общий honest-текст без просьб.
-            title = "Запись обрабатывает \(who)"
-            body = "Эту встречу обрабатывает \(who) — двойная транскрибация не нужна. Твоя запись (\(mine)) хранится 3 суток на случай сбоя."
+            title = recorderText("notice.deferred.processing.title", who)
+            body = recorderText("notice.deferred.default.body", who, mine)
         }
 
         RecorderNotices.shared.post(id: "deferred-\(Int(Date().timeIntervalSince1970))", title: title, body: body,
