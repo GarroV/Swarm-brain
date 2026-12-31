@@ -29,8 +29,12 @@ import {
   scheduleAfter,
   STALE_SENDING_SECONDS,
 } from "./notices.ts";
-import { NO_TITLE, NOTICE_TEXTS } from "./bot-notice-texts.ts";
+import { botParams, noticeMessageKey, type NoticeTextKey, noTitle } from "./bot-notice-texts.ts";
+import { t } from "./i18n/translate.ts";
 import { BOT_PROFILE } from "./bot-profile.ts";
+
+/** Языки, чьи формулировки проверяются по смыслу (регулярками): пробный третий язык — заглушка, смысл не проверяем. */
+const REVIEWED_LANGS = ["en", "ru"] as const;
 
 const MEETING_ID = "5f0c6b1e-8a2d-4c3f-9b7e-1d2a3c4b5e6f";
 const KEY = "abc123@google.com:2026-09-23";
@@ -153,7 +157,7 @@ Deno.test("страница ошибки Meet — свои виды, а не «�
 });
 
 Deno.test("текст страницы ошибки не говорит, что кто-то отклонил вход, и говорит, что сделать", () => {
-  for (const lang of NOTICE_LANGS) {
+  for (const lang of REVIEWED_LANGS) {
     const blocked = renderNotice(notice({ kind: "door_blocked", lang }), null, 1);
     const unavailable = renderNotice(notice({ kind: "meeting_unavailable", lang }), null, 1);
     const denied = renderNotice(notice({ kind: "door_denied", lang }), null, 1);
@@ -177,7 +181,7 @@ Deno.test("Контур.Толк: комната закрыта для гост�
 });
 
 Deno.test("БЛОКИРУЮЩИЙ: текст «комната закрыта для гостей» называет причину и время ожидания из профиля, а не хоста", () => {
-  for (const lang of NOTICE_LANGS) {
+  for (const lang of REVIEWED_LANGS) {
     const text = renderNotice(notice({ kind: "guest_access_closed", lang }), null, 1);
     assert(!/declined|отклонил/i.test(text), `${lang}: никто не отклонял — ${text}`);
     assert(
@@ -196,7 +200,7 @@ Deno.test("БЛОКИРУЮЩИЙ: ранний «стук» guest_access_waitin
   const parsed = notice({ kind: "guest_access_waiting" });
   assertEquals(parsed.scope.type, "meeting");
   assertEquals(scheduleAfter("guest_access_waiting", 1), { shouldLeave: false, nextReminderInSeconds: null });
-  for (const lang of NOTICE_LANGS) {
+  for (const lang of REVIEWED_LANGS) {
     const text = renderNotice(notice({ kind: "guest_access_waiting", lang }), "Weekly", 1);
     assert(text.includes("Weekly") && !text.includes("{"), `${lang}: подстановки не заполнены — ${text}`);
     assert(/external participants|внешних участников/i.test(text), `${lang}: не сказано, что открыть — ${text}`);
@@ -210,7 +214,7 @@ Deno.test("вход аккаунта бота слетел (T175) — свой �
 });
 
 Deno.test("текст «вход бота слетел» не винит хоста и доступ встречи, а говорит, кому и что сделать", () => {
-  for (const lang of NOTICE_LANGS) {
+  for (const lang of REVIEWED_LANGS) {
     const text = renderNotice(notice({ kind: "account_signin_required", lang }), null, 1);
     const blocked = renderNotice(notice({ kind: "door_blocked", lang }), null, 1);
     assert(text !== blocked, `${lang}: текст совпал со «страницей ошибки»`);
@@ -261,22 +265,21 @@ Deno.test("пустое название — это отсутствие наз�
 Deno.test("БЛОКИРУЮЩИЙ: у каждого отказа есть непустой текст на английском и на русском", () => {
   const keys = [...NOTICE_KINDS, "door_waiting_last"];
   for (const key of keys) {
-    const entry = NOTICE_TEXTS[key as keyof typeof NOTICE_TEXTS];
-    assert(entry, `нет текстов для «${key}» — отказ дойдёт до человека пустым сообщением`);
     for (const lang of NOTICE_LANGS) {
-      const text = entry[lang];
+      const text = t(lang, noticeMessageKey(key as NoticeTextKey), { ...botParams(), title: "T" });
       assert(
         typeof text === "string" && text.trim().length >= 20,
         `текст «${key}» на ${lang} пустой или слишком короткий, чтобы что-то объяснить`,
       );
     }
     assert(
-      entry.en !== entry.ru,
+      t("en", noticeMessageKey(key as NoticeTextKey), { ...botParams(), title: "T" }) !==
+        t("ru", noticeMessageKey(key as NoticeTextKey), { ...botParams(), title: "T" }),
       `«${key}»: русский текст совпадает с английским — перевод не заведён, а скопирован`,
     );
   }
   for (const lang of NOTICE_LANGS) {
-    assert(NO_TITLE[lang].trim().length > 0, `нет замены названию на ${lang}`);
+    assert(noTitle(lang).trim().length > 0, `нет замены названию на ${lang}`);
   }
 });
 
@@ -309,8 +312,8 @@ Deno.test("название встречи экранируется: разме�
 });
 
 Deno.test("нет названия — подставляется внятная замена, а не пустота", () => {
-  for (const lang of NOTICE_LANGS) {
+  for (const lang of REVIEWED_LANGS) {
     const text = renderNotice(notice({ kind: "door_denied", lang }), null, 1);
-    assert(text.includes(NO_TITLE[lang]), `${lang}: замена названию не подставилась — ${text}`);
+    assert(text.includes(noTitle(lang)), `${lang}: замена названию не подставилась — ${text}`);
   }
 });

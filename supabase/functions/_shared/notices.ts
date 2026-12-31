@@ -11,11 +11,13 @@
 // потолок, а просьба: зацикленный контейнер шлёт «попытка 1» сколько угодно раз, и человек
 // получает поток сообщений в личку. Поэтому `attempt` в запросе теперь отвергается.
 import { BOT_PROFILE } from "./bot-profile.ts";
-import { DETAIL_LABEL, fillBotTemplate, NO_TITLE, NOTICE_TEXTS } from "./bot-notice-texts.ts";
+import { botParams, detailLabel, noticeMessageKey, type NoticeTextKey, noTitle } from "./bot-notice-texts.ts";
+import { type Lang, LANGS, resolveLang } from "./i18n/registry.ts";
+import { t } from "./i18n/translate.ts";
 
-/** Языки продукта. EN приоритетный: новый текст заводится на нём и на русском сразу. */
-export const NOTICE_LANGS = ["en", "ru"] as const;
-export type NoticeLang = (typeof NOTICE_LANGS)[number];
+/** Языки продукта — из реестра словарей (`i18n/locales/index.ts`). EN приоритетный и запасной. */
+export const NOTICE_LANGS = LANGS;
+export type NoticeLang = Lang;
 
 /** Все состояния, где бот мог бы промолчать. Список — из spec.md и принципов проекта. */
 export const NOTICE_KINDS = [
@@ -123,8 +125,7 @@ function trimmed(value: unknown, max: number): string | null {
 
 function readLang(value: unknown): NoticeLang {
   // Неизвестный язык — не отказ: сообщение важнее языка. Падаем в английский (он приоритетный).
-  const head = typeof value === "string" ? value.trim().slice(0, 2).toLowerCase() : "";
-  return head === "ru" ? "ru" : "en";
+  return resolveLang(value);
 }
 
 function readScope(kind: NoticeKind, body: Record<string, unknown>): NoticeScope {
@@ -222,7 +223,7 @@ function escapeHtml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function textKey(kind: NoticeKind, attempt: number): keyof typeof NOTICE_TEXTS {
+function textKey(kind: NoticeKind, attempt: number): NoticeTextKey {
   if (kind === "door_waiting" && attempt >= DOOR_MAX_ATTEMPTS) return "door_waiting_last";
   return kind;
 }
@@ -237,9 +238,9 @@ function textKey(kind: NoticeKind, attempt: number): keyof typeof NOTICE_TEXTS {
  * @param attempt номер отправки, решённый сервером: от него зависит текст у двери.
  */
 export function renderNotice(notice: ParsedNotice, title: string | null, attempt: number): string {
-  const template = NOTICE_TEXTS[textKey(notice.kind, attempt)][notice.lang];
-  const shown = escapeHtml(title ?? NO_TITLE[notice.lang]);
-  const body = fillBotTemplate(template).replaceAll("{title}", shown).replace(/[ \t]+\n/g, "\n").trim();
+  const shown = escapeHtml(title ?? noTitle(notice.lang));
+  const text = t(notice.lang, noticeMessageKey(textKey(notice.kind, attempt)), { ...botParams(), title: shown });
+  const body = text.replace(/[ \t]+\n/g, "\n").trim();
   if (notice.detail === null) return body;
-  return `${body}\n\n${DETAIL_LABEL[notice.lang]} <code>${escapeHtml(notice.detail)}</code>`;
+  return `${body}\n\n${detailLabel(notice.lang)} <code>${escapeHtml(notice.detail)}</code>`;
 }
