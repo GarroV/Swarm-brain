@@ -19,7 +19,8 @@
 //
 // Сбросы флага — дедуп, а не удаление данных: так сторож не повторяет алерт каждый час.
 // Решение «жив/мёртв» принимает код (isSilent), а не SQL — чтобы его держали тесты.
-import { BOT_SILENT_ALERT, fillBotTemplate, NO_TITLE } from "../../_shared/bot-notice-texts.ts";
+import { botSilentAlert } from "../../_shared/bot-notice-texts.ts";
+import type { Lang } from "../../_shared/i18n/registry.ts";
 import { BOT_PROFILE } from "../../_shared/bot-profile.ts";
 
 /** Рекордер бьёт раз в 15 мин → живой всегда свежее 20. */
@@ -84,11 +85,15 @@ function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
-/** Язык человека сервер не знает — поэтому оба, английский первым (правило проекта). */
+/**
+ * Язык человека сервер не знает — поэтому оба, английский первым (правило проекта). Список
+ * зафиксирован: новый язык в реестре не добавляет третье сообщение в уже работающую рассылку.
+ */
+const ALERT_LANGS: readonly Lang[] = ["en", "ru"];
+
 export function agentAlertText(title: string | null): string {
-  const fill = (lang: "en" | "ru") =>
-    fillBotTemplate(BOT_SILENT_ALERT[lang]).replaceAll("{title}", escapeHtml(title ?? NO_TITLE[lang]));
-  return `${fill("en")}\n\n${fill("ru")}`;
+  const escaped = title === null ? null : escapeHtml(title);
+  return ALERT_LANGS.map((lang) => botSilentAlert(lang, escaped)).join("\n\n");
 }
 
 async function checkHumans(deps: WatchdogDeps): Promise<number> {

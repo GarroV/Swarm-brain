@@ -20,7 +20,7 @@
 // Сколько раз. Пропуск встречи — один на встречу и причину (ключ = ключ встречи). Причина человека
 // встречи не имеет — один в сутки команды (ключ `autojoin:<дата по Белграду>`).
 import type { DispatchJob, DispatchSkip } from "./calendar-dispatch.ts";
-import { NO_TITLE } from "./bot-notice-texts.ts";
+import { noTitle } from "./bot-notice-texts.ts";
 import { BOT_PROFILE } from "./bot-profile.ts";
 import { BOT_PLATFORMS } from "./meeting-invite.ts";
 
@@ -211,7 +211,7 @@ const PLATFORM_NAME: Readonly<Record<string, string>> = { zoom: "Zoom", kontur: 
 
 /** Что сказать человеку о пропуске — обычный текст, EN и RU (рекордер показывает на своём языке). */
 export function missMessage(miss: MissRecord): Record<Lang, string> {
-  const t = { en: miss.title ?? NO_TITLE.en, ru: miss.title ?? NO_TITLE.ru };
+  const t = { en: miss.title ?? noTitle("en"), ru: miss.title ?? noTitle("ru") };
   switch (miss.reason) {
     case "unsupported_platform": {
       const p = miss.platform === null ? undefined : PLATFORM_NAME[miss.platform];
