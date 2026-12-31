@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import RecorderKit
 
 // Обрезка тишины перед отправкой в Whisper. Мотив: mic-дорожка на реальных встречах на ~85%
 // состоит из тишины (владелец слушает, а не говорит) — Whisper тарифицируется по длительности
@@ -12,9 +13,11 @@ import AVFoundation
 // (см. meeting-processor: s.start + p.offset), поэтому склейка sys/mic по времени не ломается —
 // серверную часть трогать не нужно.
 enum SilenceTrimmer {
-    // Порог речи (dBFS). Ниже — тишина. −30 dB подтверждён на реальном аудио: sys стабильна на
+    // БАЗОВЫЙ порог речи (dBFS). Ниже — тишина. −30 dB подтверждён на реальном аудио: sys стабильна на
     // всех порогах −25…−40, на mic разница −30 vs −40 = единицы «слов», и те — галлюцинации.
-    // Override через env SWARM_VAD_DB (для тюнинга без пересборки).
+    // Если дорожка шумит выше него, порог поднимается до «пол шума + 10 dB»
+    // (AdaptiveSilenceThreshold, #1458) — иначе обрезка молча выключалась целиком.
+    // Override базы через env SWARM_VAD_DB (для тюнинга без пересборки).
     static let thresholdDb: Float = envFloat("SWARM_VAD_DB") ?? -30
     // Минимальная длина паузы (сек), по которой РЕЖЕМ на границе блоков. Короткие паузы внутри
     // речи не трогаем (остаются в блоке) — чтобы не плодить сотни частей (каждый блок = отдельный
@@ -30,8 +33,28 @@ enum SilenceTrimmer {
 
     struct Block { let start: Double; let end: Double }
 
+    // Итог анализа дорожки: блоки + то, как выбран порог (для строки в журнале).
+    struct Analysis {
+        let blocks: [Block]
+        let decision: AdaptiveSilenceThreshold.Decision
+        let totalSeconds: Double
+        var speechSeconds: Double { blocks.reduce(0) { $0 + ($1.end - $1.start) } }
+        var keptFraction: Double { totalSeconds > 0 ? speechSeconds / totalSeconds : 0 }
+
+        // Одна строка на дорожку: по ней видно, шум это или эхо (пол шума, порог, доля оставленного).
+        var logLine: String {
+            String(format: "VAD пол шума %.1f dB, порог %.1f dB%@, оставлено %.0f%% (%.0f из %.0f с)",
+                   decision.noiseFloorDb, decision.thresholdDb, decision.isRaised ? " (поднят)" : "",
+                   keptFraction * 100, speechSeconds, totalSeconds)
+        }
+    }
+
     // Речевые блоки файла. nil → анализ не удался (вызывающий берёт весь файл как есть).
     static func speechBlocks(_ url: URL) async -> [Block]? {
+        await analyze(url)?.blocks
+    }
+
+    static func analyze(_ url: URL) async -> Analysis? {
         let asset = AVURLAsset(url: url)
         guard let track = try? await asset.loadTracks(withMediaType: .audio).first else { return nil }
         guard let desc = try? await track.load(.formatDescriptions).first,
@@ -53,18 +76,15 @@ enum SilenceTrimmer {
         reader.add(output)
 
         let windowSamples = max(1, Int(window * sampleRate))
-        // Порог по МОЩНОСТИ (сравниваем RMS² с amp², без log в горячем цикле).
-        let ampThreshold = powf(10, thresholdDb / 20)
-        let powThreshold = ampThreshold * ampThreshold
-
         guard reader.startReading() else { return nil }
 
-        // Признак речи по каждому окну (true = речь). Идём потоково, не держим всё аудио в памяти.
-        var isSpeech: [Bool] = []
+        // Средняя мощность (RMS²) по окнам. Идём потоково, держим только по числу на окно (50 мс),
+        // не всё аудио: порог зависит от шума всей дорожки, поэтому решаем после прохода.
+        var meanSquares: [Float] = []
         var acc: Float = 0     // сумма квадратов в текущем окне
         var accN = 0
         func flushWindow() {
-            if accN > 0 { isSpeech.append(acc / Float(accN) >= powThreshold) }
+            if accN > 0 { meanSquares.append(acc / Float(accN)) }
             acc = 0; accN = 0
         }
 
@@ -88,9 +108,14 @@ enum SilenceTrimmer {
         }
         flushWindow()
         guard reader.status == .completed else { return nil }
-        if isSpeech.isEmpty { return [] }
+        let decision = AdaptiveSilenceThreshold.decide(meanSquares: meanSquares, baseDb: thresholdDb)
+        let total = Double(meanSquares.count) * Double(windowSamples) / sampleRate
+        if meanSquares.isEmpty { return Analysis(blocks: [], decision: decision, totalSeconds: 0) }
 
-        return blocksFromWindows(isSpeech, sampleRate: sampleRate, windowSamples: windowSamples)
+        let powThreshold = AdaptiveSilenceThreshold.power(fromDb: decision.thresholdDb)
+        let isSpeech = meanSquares.map { $0 >= powThreshold }
+        let blocks = blocksFromWindows(isSpeech, sampleRate: sampleRate, windowSamples: windowSamples)
+        return Analysis(blocks: blocks, decision: decision, totalSeconds: total)
     }
 
     // Свести признаки окон в блоки: блок рвётся, когда подряд тишины ≥ cutSilence.

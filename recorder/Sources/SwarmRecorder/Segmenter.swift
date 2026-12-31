@@ -57,10 +57,12 @@ enum Segmenter {
         let asset = AVURLAsset(url: url)
         let fullDuration = (try? await asset.load(.duration).seconds) ?? 0
 
-        guard let blocks = await SilenceTrimmer.speechBlocks(url) else {
+        guard let analysis = await SilenceTrimmer.analyze(url) else {
             // Анализ не удался — старое поведение (весь файл), аудио не теряем.
             return try await segmentBySize(url, asset: asset)
         }
+        let blocks = analysis.blocks
+        Diagnostics.shared.log("\(url.lastPathComponent): \(analysis.logLine)")
         if blocks.isEmpty {
             return allowEmpty ? [] : try await segmentBySize(url, asset: asset)
         }
