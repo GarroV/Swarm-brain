@@ -32,6 +32,12 @@ final class BoardL10nTests: XCTestCase {
         XCTAssertEqual(BoardL10n.language(preferred: []), "en")
     }
 
+    func testRecorderNoticesAreLocalizedAndFormatted() {
+        XCTAssertEqual(BoardL10n.format("notice.update.upToDate.body", lang: "en", 66), "Build 66 — nothing to update.")
+        XCTAssertEqual(BoardL10n.format("notice.update.upToDate.body", lang: "ru", 66), "Сборка 66 — обновлять нечего.")
+        XCTAssertEqual(BoardL10n.text("notice.uploaded.title", lang: "en"), "Recording sent")
+    }
+
     func testFallbackAndFormat() {
         XCTAssertEqual(BoardL10n.text("tasks.empty", lang: "sl"), "All clear for today")
         XCTAssertEqual(BoardL10n.text("no.such.key", lang: "ru"), "no.such.key")
