@@ -368,7 +368,7 @@
   запуске переносится в блоки (строки с «☐ »/«☑ » — пункты, остальные — тезисы) и остаётся на месте.
   Нечитаемый файл откладывается как `notepad-unreadable-<метка>.json`.
 - **Язык** — из `Locale.preferredLanguages`: `ru*` → русский, иначе английский. Доска, меню,
-  статусы и подсказки разрешений используют `BoardL10n.dictionaries`; строки меню вынесены
+  статусы, подсказки разрешений и основные карточки (`notice.*`) используют `BoardL10n.dictionaries`; строки меню вынесены
   в `RecorderKit/RecorderMenuStrings.swift`. Третий язык добавляется словарём.
 - **Вызовы** (все с web-JWT из `POST {IngestBase}/meeting-webtoken`, кэш 11 ч, один перевыпуск на 401, `swarm-api/…`):
   `GET board/today?date&tz_offset`, `POST tasks/voice` (multipart, `Content-Length` обязателен),

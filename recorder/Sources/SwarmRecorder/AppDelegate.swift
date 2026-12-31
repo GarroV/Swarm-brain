@@ -567,24 +567,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func applyUpdateDecision(_ decision: Updater.Decision) {
         switch decision {
         case .noConfig:
-            postInfoNotice("Нужен токен", "bumblebee пока не подключён — вставь токен из бота, потом обновляй.")
+            postInfoNotice(recorderText("notice.update.noToken.title"), recorderText("notice.update.noToken.body"))
         case .notInstalled(let path):
-            postInfoNotice("Обновление недоступно",
-                      "Приложение запущено не из /Applications, а из \(path). Обновляется только копия в /Applications.")
+            postInfoNotice(recorderText("notice.update.notInstalled.title"), recorderText("notice.update.notInstalled.body", path))
         case .busy:
-            postInfoNotice("Сейчас идёт запись",
-                      "Обновлю после встречи — прерывать запись ради обновления нельзя. Можно вернуться к этому пункту, когда запись закончится.")
+            postInfoNotice(recorderText("notice.update.busy.title"), recorderText("notice.update.busy.body"))
         case .unreachable:
-            postInfoNotice("Не удалось проверить обновление",
-                      "Сервер не ответил — похоже, нет сети. bumblebee проверяет обновления и сам, в простое, так что можно просто попробовать позже.")
+            postInfoNotice(recorderText("notice.update.unreachable.title"), recorderText("notice.update.unreachable.body"))
         case .upToDate(let build):
-            postInfoNotice("Установлена последняя версия", "Сборка \(build) — обновлять нечего.")
+            postInfoNotice(recorderText("notice.update.upToDate.title"), recorderText("notice.update.upToDate.body", build))
         case .available(let build, let from, let assetURL, let sha256):
             updateSpawnedAt = Date()
             Diagnostics.shared.log("UPDATE по кнопке \(from) → \(build)")
             Updater.runUpdater(currentBuild: from, targetBuild: build, assetURL: assetURL, sha256: sha256)
-            postInfoNotice("Обновляю до сборки \(build)",
-                      "Сейчас \(from). Скачаю и перезапущу — это займёт несколько секунд. Разрешение на запись звука не слетит, токен останется прежним.")
+            postInfoNotice(recorderText("notice.update.updating.title", build), recorderText("notice.update.updating.body", from))
         }
     }
 
@@ -1013,8 +1009,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // зелёная галка и прячем. Локальный бэкап чистится в фоне сам (UploadQueue.drain, на done).
         processingIds.remove(id)
         if processingNotified.insert(id).inserted {
-            RecorderNotices.shared.post(id: "processing-\(id)", title: "Запись отправлена",
-                                        body: "Встреча пошла в обработку — тезисы придут в Telegram.")
+            RecorderNotices.shared.post(id: "processing-\(id)", title: recorderText("notice.uploaded.title"),
+                                        body: recorderText("notice.uploaded.body"))
         }
         flashProcessingDoneAndHide()
     }
@@ -1508,8 +1504,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         googleReconnectWarned = true
         // Висит, пока человек не закроет: календарь отвалился молча, и это единственное, что скажет об этом.
         RecorderNotices.shared.post(
-            id: "google-reconnect", title: "Переподключи Google-календарь",
-            body: "Доступ к Google-календарю отвалился — авто-название и авто-стоп встреч по расписанию не работают. Открой Swarm в вебе → Настройки → Google-календарь и подключи заново.",
+            id: "google-reconnect", title: recorderText("notice.google.title"),
+            body: recorderText("notice.google.body"),
             lifetime: nil)
     }
 
@@ -1534,8 +1530,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func handleSystemAudioStalledPersistent() {
         guard case .recording = state else { return }
         RecorderNotices.shared.post(
-            id: "sysstall-\(Int(Date().timeIntervalSince1970))", title: "⚠️ Собеседник не пишется",
-            body: "Звук собеседника не поступает уже больше минуты, хотя звонок идёт. Рекордер несколько раз пробовал переподключиться сам. Твой микрофон пишется нормально. Проверь вывод звука на компьютере — это сообщение не появится снова в этой записи.",
+            id: "sysstall-\(Int(Date().timeIntervalSince1970))", title: recorderText("notice.sysstall.title"),
+            body: recorderText("notice.sysstall.body"),
             lifetime: Self.longNoticeSeconds)
     }
 
@@ -1754,8 +1750,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func notifyRecovered() {
         RecorderNotices.shared.post(
-            id: "recovered-\(Int(Date().timeIntervalSince1970))", title: "Восстановлена прерванная запись",
-            body: "Нашла запись, прерванную сбоем/перезапуском — отправила в обработку. Тезисы придут в Telegram.",
+            id: "recovered-\(Int(Date().timeIntervalSince1970))", title: recorderText("notice.recovered.title"),
+            body: recorderText("notice.recovered.body"),
             lifetime: Self.longNoticeSeconds)
     }
 
