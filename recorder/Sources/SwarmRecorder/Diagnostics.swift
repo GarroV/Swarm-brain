@@ -18,10 +18,13 @@ final class Diagnostics {
     private static let pendingCap = 3000         // ~сутки тиков; старое выпадает первым
     private static let uploadLineCap = 1500
     private(set) var marker: SessionMarker?
+    private(set) var previousStartedAt: Date?     // старт прошлого процесса — с него ищем `.ips`
 
     let logDir: URL = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Logs/SwarmRecorder", isDirectory: true)
     private var markerURL: URL { SwarmConfig.configURL().deletingLastPathComponent().appendingPathComponent("session.json") }
+    // Неотправленные отчёты о прошлых сессиях (#2465): живут на диске, пока сервер не ответит 200.
+    private var reportsURL: URL { markerURL.deletingLastPathComponent().appendingPathComponent("session-reports.json") }
 
     private static let stamp: DateFormatter = {
         let f = DateFormatter()
@@ -64,6 +67,7 @@ final class Diagnostics {
     // Старт: читаем маркер прошлого процесса, выносим вердикт, пишем свой (cleanExit=false).
     func beginSession(build: Int, launchedBy: String) -> SessionVerdict {
         let previous = readMarker()
+        previousStartedAt = previous?.startedAt
         let reports = crashReports(since: previous?.startedAt)
         let verdict = SessionVerdict.judge(previous: previous, crashReports: reports)
         let m = SessionMarker(pid: getpid(), build: build, startedAt: Date(), launchedBy: launchedBy,
@@ -106,7 +110,7 @@ final class Diagnostics {
     }
 
     // Отчёты о падениях, которые macOS сохранила после старта прошлой сессии.
-    private func crashReports(since: Date?) -> [String] {
+    func crashReports(since: Date?) -> [String] {
         let dir = fm.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("Logs/DiagnosticReports")
         let exe = Bundle.main.executableURL?.lastPathComponent ?? "SwarmRecorder"
         let items = (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
@@ -139,6 +143,35 @@ final class Diagnostics {
             }
             return Array(all.suffix(n))
         }
+    }
+
+    // ── Отчёты о прошлых сессиях на диске (#2465) ───────────────────────────────
+    // Отчёт сохраняется при старте и удаляется только после ответа 200: без сети он лежит и
+    // уходит на следующей плановой выгрузке (в том числе после ещё одного перезапуска).
+    func pendingSessionReports() -> [PendingSessionReport] {
+        queue.sync { readReports() }
+    }
+
+    func stageSessionReport(_ report: PendingSessionReport) {
+        queue.sync { writeReports(SessionReportPolicy.appending(report, to: readReports())) }
+    }
+
+    func removeSessionReport(detectedAt: Date) {
+        queue.sync { writeReports(readReports().filter { $0.detectedAt != detectedAt }) }
+    }
+
+    private func readReports() -> [PendingSessionReport] {
+        guard let data = try? Data(contentsOf: reportsURL) else { return [] }
+        let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601
+        return (try? d.decode([PendingSessionReport].self, from: data)) ?? []
+    }
+
+    private func writeReports(_ reports: [PendingSessionReport]) {
+        if reports.isEmpty { try? fm.removeItem(at: reportsURL); return }
+        let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601
+        guard let data = try? e.encode(reports) else { return }
+        try? fm.createDirectory(at: reportsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: reportsURL, options: .atomic)
     }
 
     // ── Отправка ─────────────────────────────────────────────────────────────────
