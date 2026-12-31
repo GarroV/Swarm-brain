@@ -66,4 +66,29 @@ export const messages = {
     "⚠️ <b>{title}</b>: {bot} stopped responding in the middle of the meeting — it was recording and then went silent, most likely its container crashed. The recording may be incomplete or missing; check the meeting in Swarm.",
   "notice.no_title": "untitled meeting",
   "notice.detail_label": "Details:",
+  "setup.desktop": "Open Swarm → Settings → Claude Desktop and copy the installation command for Terminal on your Mac.",
+  "setup.recorder": "Open Swarm → Settings → bumblebee and copy the installation command for Terminal on your Mac.",
+  "setup.keys":
+    "Keys for Claude Desktop and bumblebee are issued only on the web after signing in with Touch ID: Swarm → Settings → Claude Desktop or bumblebee. Existing keys keep working.",
+  "setup.desktopRevoked":
+    "Token revoked. Claude access is disabled. Get a new key and installation command in Swarm → Settings → Claude Desktop.",
+  "setup.recorderRevoked":
+    "bumblebee token revoked. Get a new key and installation command in Swarm → Settings → bumblebee.",
+  "setup.recorderExpiry":
+    "Your bumblebee token expires in {days} days. To keep recording, open Swarm → Settings → bumblebee, issue a new key and reinstall using the provided command.",
+  "setup.connectClaude":
+    "Claude Desktop on Mac: Swarm → Settings → Claude Desktop → copy the installation command and run it in Terminal. Once connected, create Projects → New Project and paste the instructions from /claude into Instructions.\n\nclaude.ai connector: Settings → Connectors → Add custom connector → URL {mcpUrl} → Authentication → Bearer token. This requires a personal MCP token, not an installation command. Manage keys in Swarm → Settings → Claude Desktop.\n\nIf the key is revoked or expired, issue a new one in the same settings section and update the connection.",
+  "setup.noIdentity":
+    "Identity is unavailable: the connector has no token. Open Swarm → Settings → Claude Desktop and update the connection.",
+  "setup.expiredAgent":
+    "Token expired — issue a new one in Swarm → Settings → bumblebee or Claude Desktop, depending on the application.",
+  "project.definition":
+    "Archive a board project and its subprojects by id from get_projects. They disappear from the board; tasks and their project links are preserved. Delete tasks separately only when explicitly requested. Sprint spaces are a different entity (archive_sprint_space).",
+  "project.id": "Full project UUID from get_projects",
+  "project.invalidId": "A full project UUID from get_projects is required.",
+  "project.notFound": "Project not found or unavailable in your workspace.",
+  "project.privateChildren": "The project has subprojects you cannot see; their authors must archive them first.",
+  "project.failed":
+    "Could not archive the project. No successful result was confirmed; check the project before retrying.",
+  "project.archived": "✅ Project and its subprojects archived. Tasks and their project links are preserved.",
 } as const;

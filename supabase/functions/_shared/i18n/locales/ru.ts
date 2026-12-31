@@ -39,4 +39,27 @@ export const messages: Record<MessageKey, string> = {
     "⚠️ «<b>{title}</b>»: {bot} перестал отвечать посреди встречи — он вёл запись и замолчал, скорее всего упал его контейнер. Запись может быть неполной или не дойти вовсе; проверьте встречу в Swarm.",
   "notice.no_title": "встреча без названия",
   "notice.detail_label": "Подробности:",
+  "setup.desktop": "Открой Swarm → Настройки → Claude Desktop и скопируй команду установки для Терминала на Mac.",
+  "setup.recorder": "Открой Swarm → Настройки → bumblebee и скопируй команду установки для Терминала на Mac.",
+  "setup.keys":
+    "Ключи Claude Desktop и bumblebee выдаются только в вебе после входа с Touch ID: Swarm → Настройки → Claude Desktop или bumblebee. Уже выданные ключи продолжают работать.",
+  "setup.desktopRevoked":
+    "Токен отозван. Доступ из Claude закрыт. Новый ключ и команда установки — Swarm → Настройки → Claude Desktop.",
+  "setup.recorderRevoked": "Токен bumblebee отозван. Новый ключ и команда установки — Swarm → Настройки → bumblebee.",
+  "setup.recorderExpiry":
+    "Токен bumblebee истекает через {days} дн. Чтобы запись не прервалась, открой Swarm → Настройки → bumblebee, выпусти новый ключ и переустанови приложение предложенной командой.",
+  "setup.connectClaude":
+    "Claude Desktop на Mac: Swarm → Настройки → Claude Desktop → скопируй команду установки и выполни её в Терминале. После подключения создай Projects → New Project и вставь инструкции из /claude в поле Instructions.\n\nКоннектор claude.ai: Settings → Connectors → Add custom connector → URL {mcpUrl} → Authentication → Bearer token. Нужен личный MCP-токен, а не команда установки. Управление ключами — Swarm → Настройки → Claude Desktop.\n\nЕсли ключ отозван или истёк, выпусти новый в этом же разделе настроек и обнови подключение.",
+  "setup.noIdentity":
+    "Личность не определена: коннектор подключён без токена. Открой Swarm → Настройки → Claude Desktop и обнови подключение.",
+  "setup.expiredAgent":
+    "Токен истёк. Выпусти новый в Swarm → Настройки → bumblebee или Claude Desktop, в зависимости от приложения.",
+  "project.definition":
+    "Архивировать проект доски и его подпроекты по id из get_projects. Они исчезнут с доски; задачи и связи с проектами сохранятся. Задачи удаляются отдельно только по явной просьбе. Пространства спринтов — другая сущность (archive_sprint_space).",
+  "project.id": "Полный UUID проекта из get_projects",
+  "project.invalidId": "Нужен полный UUID проекта из get_projects.",
+  "project.notFound": "Проект не найден или недоступен в твоём пространстве.",
+  "project.privateChildren": "В проекте есть недоступные тебе подпроекты; сначала их должны архивировать авторы.",
+  "project.failed": "Не удалось архивировать проект. Успех не подтверждён; перед повтором проверь состояние проекта.",
+  "project.archived": "✅ Проект и его подпроекты архивированы. Задачи и их связи с проектами сохранены.",
 };

@@ -5,6 +5,7 @@ import { NOTICE_KINDS, renderNotice } from "../notices.ts";
 import { botSilentAlert, detailLabel, noTitle } from "../bot-notice-texts.ts";
 import { LOCALES, type MessageKey, type Messages } from "./locales/index.ts";
 import { FALLBACK_LANG, isLang, LANGS, resolveLang } from "./registry.ts";
+import { setupHelp, type SetupHelpKey } from "../setup-help.ts";
 import { createTranslator, interpolate } from "./translate.ts";
 
 const PLACEHOLDER = /\{(\w+)\}/g;
@@ -79,6 +80,18 @@ Deno.test("БЛОКИРУЮЩИЙ: русский вывод уведомлен�
   for (const [key, text] of Object.entries(golden)) assertEquals(actual[key], text, key);
 });
 
+Deno.test("БЛОКИРУЮЩИЙ: подсказки подключения не изменились (эталон до переноса)", async () => {
+  const golden: Record<string, unknown> = JSON.parse(
+    await Deno.readTextFile(new URL("./setup-golden.json", import.meta.url)),
+  );
+  const keys = Object.keys(golden).filter((k) => k.startsWith("setup|"));
+  assert(keys.length === 18, "эталон подсказок неполный — проверка пустая");
+  for (const key of keys) {
+    const [, name, html] = key.split("|");
+    assertEquals(setupHelp(name as SetupHelpKey, html === "true"), golden[key], key);
+  }
+});
+
 Deno.test("язык приводится по реестру: точный код, база региона, неизвестный — запасной", () => {
   assertEquals(resolveLang("ru"), "ru");
   assertEquals(resolveLang(" RU-ru "), "ru");
@@ -107,7 +120,7 @@ Deno.test("БЛОКИРУЮЩИЙ: третий язык входит слова
   assertEquals(parityProblems(reference, stub, "xx"), []);
   const translate = createTranslator({ en: reference, xx: stub });
   for (const key of Object.keys(reference) as MessageKey[]) {
-    const params = { bot: "B", door_wait: 1, guest_wait: 2, title: "T" };
+    const params = Object.fromEntries(placeholders(reference[key]).map((name) => [name, `<${name}>`]));
     assertEquals(translate("xx", key, params), `[xx] ${translate("en", key, params)}`);
   }
 });
