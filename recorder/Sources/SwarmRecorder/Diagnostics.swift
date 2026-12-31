@@ -149,7 +149,12 @@ final class Diagnostics {
     // Отчёт сохраняется при старте и удаляется только после ответа 200: без сети он лежит и
     // уходит на следующей плановой выгрузке (в том числе после ещё одного перезапуска).
     func pendingSessionReports() -> [PendingSessionReport] {
-        queue.sync { readReports() }
+        queue.sync {
+            let all = readReports()
+            let fresh = SessionReportPolicy.unexpired(all, now: Date())
+            if fresh.count != all.count { writeReports(fresh) }
+            return fresh
+        }
     }
 
     func stageSessionReport(_ report: PendingSessionReport) {

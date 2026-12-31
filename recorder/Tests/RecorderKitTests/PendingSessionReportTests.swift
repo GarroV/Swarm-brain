@@ -36,6 +36,19 @@ final class PendingSessionReportTests: XCTestCase {
         }
     }
 
+    func testОтказКлиентаНеПовторяетсяКромеТаймаутаИЧастоты() {
+        for status in [400, 401, 403, 404, 413] { XCTAssertFalse(SessionReportPolicy.shouldRetry(status: status), "\(status)") }
+        for status in [0, 408, 429, 500, 502, 503] { XCTAssertTrue(SessionReportPolicy.shouldRetry(status: status), "\(status)") }
+    }
+
+    func testОтчётСтаршеТрёхСутокВыбрасывается() {
+        let now = t0.addingTimeInterval(SessionReportPolicy.maxAgeSeconds + 10)
+        let old = report("clean", at: t0)
+        let fresh = report("clean", at: now.addingTimeInterval(-60))
+        XCTAssertEqual(SessionReportPolicy.unexpired([old, fresh], now: now), [fresh])
+        XCTAssertEqual(SessionReportPolicy.unexpired([old], now: t0.addingTimeInterval(SessionReportPolicy.maxAgeSeconds)), [old])
+    }
+
     func testОчередьДержитПоследниеИВытесняетСтарые() {
         var queue: [PendingSessionReport] = []
         for i in 0..<(SessionReportPolicy.maxPending + 2) {

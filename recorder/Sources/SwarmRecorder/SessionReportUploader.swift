@@ -36,8 +36,13 @@ enum SessionReportUploader {
                     kind: "session_\(item.report.kind)", build: item.report.build,
                     lines: item.report.lines, crash: item.crash)
                 guard status == 200 else {
-                    diag.log("DIAG отчёт о прошлой сессии не ушёл: HTTP \(status), повторю на следующей выгрузке")
-                    return
+                    if SessionReportPolicy.shouldRetry(status: status) {
+                        diag.log("DIAG отчёт о прошлой сессии не ушёл: HTTP \(status), повторю на следующей выгрузке")
+                        return
+                    }
+                    diag.log("DIAG отчёт о прошлой сессии отклонён: HTTP \(status), повтора не будет")
+                    diag.removeSessionReport(detectedAt: item.report.detectedAt)
+                    continue
                 }
                 diag.removeSessionReport(detectedAt: item.report.detectedAt)
             }

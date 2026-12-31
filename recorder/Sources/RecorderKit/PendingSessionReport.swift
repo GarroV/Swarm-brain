@@ -25,6 +25,9 @@ public enum SessionReportPolicy {
     public static let crashWaitSeconds: TimeInterval = 180
     // Неотправленные отчёты не копятся без конца: новые вытесняют самые старые.
     public static let maxPending = 5
+    // Срок хранения неотправленного отчёта — как хранение диагностики на сервере (3 суток):
+    // более старый уже не нужен и при загрузке очереди выбрасывается.
+    public static let maxAgeSeconds: TimeInterval = 3 * 86_400
 
     public enum Readiness: Equatable { case send, waitForCrashReport }
 
@@ -40,6 +43,18 @@ public enum SessionReportPolicy {
     // запуска падения нет, а `.ips` «с даты прошлого старта» относится уже к другой сессии.
     public static func attachesCrashReport(_ report: PendingSessionReport) -> Bool {
         report.kind == "abnormal"
+    }
+
+    // Отчёты не старше maxAgeSeconds.
+    public static func unexpired(_ queue: [PendingSessionReport], now: Date) -> [PendingSessionReport] {
+        queue.filter { now.timeIntervalSince($0.detectedAt) <= maxAgeSeconds }
+    }
+
+    // Повторять ли отправку после неудачи. Отказ клиента (4xx, кроме 408 «таймаут» и 429 «слишком
+    // часто») от повтора не изменится — такой отчёт выбрасывается; сеть (0), 5xx, 408, 429 — повторяем.
+    public static func shouldRetry(status: Int) -> Bool {
+        guard (400..<500).contains(status) else { return true }
+        return status == 408 || status == 429
     }
 
     // Добавить отчёт к очереди с потолком maxPending (старые выпадают первыми).
