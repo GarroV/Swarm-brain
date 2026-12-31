@@ -9,8 +9,15 @@
 //   GET  /f/<uuid>?t=<ссылка>   — отдать (имя и тип — из ссылки); HEAD — только размер
 //   GET  /health                — жив ли сервис и сколько места на диске
 
-import { type FileOp, importVerifyKey, verifyFileToken } from "../supabase/functions/_shared/files-token.ts";
-import { contentDisposition, isInline } from "../supabase/functions/_shared/task-files.ts";
+import {
+  type FileOp,
+  importVerifyKey,
+  verifyFileToken,
+} from "../supabase/functions/_shared/files-token.ts";
+import {
+  contentDisposition,
+  isInline,
+} from "../supabase/functions/_shared/task-files.ts";
 
 export type FilesConfig = {
   dataDir: string;
@@ -108,7 +115,8 @@ export async function handle(
     // Подписанная ссылка 10 минут работает как пропуск: в Referer она уходить не должна.
     "Referrer-Policy": "no-referrer",
     // Даже открытый в браузере файл не может выполнить скрипт от имени сервиса.
-    "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'",
+    "Content-Security-Policy":
+      "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'",
     ...cors(req, cfg),
   };
   if (name) {
@@ -166,17 +174,64 @@ async function receive(
     return reply(req, cfg, 400, { error: "empty body" });
   }
   // Жёсткая ссылка не заменяет существующую цель (в отличие от rename): две гонки PUT — один победитель.
+  if (!(await publishPart(tmp, path))) {
+    return reply(req, cfg, 409, { error: "already stored" });
+  }
+  return reply(req, cfg, 201, { size: written });
+}
+
+let warnedLinkFallback = false;
+
+/**
+ * Положить готовый `.part` под итоговым именем, не заменяя существующий объект. true — создан,
+ * false — уже был (409). Основной путь — жёсткая ссылка; если файловая система её не даёт
+ * (bind-mount, другой том), запасной: создать цель с `createNew` (атомарный отказ, если она есть)
+ * и скопировать байты. Сбой копирования убирает недописанную цель, чтобы не осталась обрезанной.
+ */
+export async function publishPart(
+  tmp: string,
+  path: string,
+  link: (from: string, to: string) => Promise<void> = Deno.link,
+): Promise<boolean> {
   try {
-    await Deno.link(tmp, path);
+    await link(tmp, path);
   } catch (e) {
-    await Deno.remove(tmp).catch(() => {});
     if (e instanceof Deno.errors.AlreadyExists) {
-      return reply(req, cfg, 409, { error: "already stored" });
+      await Deno.remove(tmp).catch(() => {});
+      return false;
     }
-    throw e;
+    if (!warnedLinkFallback) {
+      warnedLinkFallback = true;
+      console.warn(
+        "swarm-files: жёсткие ссылки недоступны, объекты кладутся копированием:",
+        e,
+      );
+    }
+    try {
+      const src = await Deno.open(tmp, { read: true });
+      let dst: Deno.FsFile;
+      try {
+        dst = await Deno.open(path, { write: true, createNew: true });
+      } catch (err) {
+        src.close();
+        await Deno.remove(tmp).catch(() => {});
+        if (err instanceof Deno.errors.AlreadyExists) return false;
+        throw err;
+      }
+      try {
+        await src.readable.pipeTo(dst.writable);
+      } catch (err) {
+        await Deno.remove(path).catch(() => {});
+        await Deno.remove(tmp).catch(() => {});
+        throw err;
+      }
+    } catch (err) {
+      await Deno.remove(tmp).catch(() => {});
+      throw err;
+    }
   }
   await Deno.remove(tmp).catch(() => {});
-  return reply(req, cfg, 201, { size: written });
+  return true;
 }
 
 /** Обрывки приёма (`<uuid>.part-*`) после падения процесса: на старте метём, пока PUT ещё не идут. */

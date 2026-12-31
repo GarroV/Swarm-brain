@@ -1,6 +1,14 @@
 import { assertEquals } from "@std/assert";
-import { type FilesConfig, handle, sweepPartFiles } from "./server.ts";
-import { type FileClaims, signFileToken } from "../supabase/functions/_shared/files-token.ts";
+import {
+  type FilesConfig,
+  handle,
+  publishPart,
+  sweepPartFiles,
+} from "./server.ts";
+import {
+  type FileClaims,
+  signFileToken,
+} from "../supabase/functions/_shared/files-token.ts";
 
 const K = "0b8e7c4e-2f1a-4c3d-9e8f-123456789abc";
 const ORIGIN = "https://swarm-brain.pages.dev";
@@ -16,11 +24,13 @@ async function setup() {
     allowedOrigins: [ORIGIN],
   };
   const exp = Math.floor(Date.now() / 1000) + 300;
-  const tok = (c: Partial<FileClaims> & Pick<FileClaims, "op">) => signFileToken(kp.privateKey, { k: K, exp, ...c });
+  const tok = (c: Partial<FileClaims> & Pick<FileClaims, "op">) =>
+    signFileToken(kp.privateKey, { k: K, exp, ...c });
   return { cfg, tok };
 }
 
-const at = (path: string, t: string) => `http://x${path}?t=${encodeURIComponent(t)}`;
+const at = (path: string, t: string) =>
+  `http://x${path}?t=${encodeURIComponent(t)}`;
 
 Deno.test("swarm-files: загрузка и скачивание — байты, имя и заголовки безопасности", async () => {
   const { cfg, tok } = await setup();
@@ -103,7 +113,8 @@ Deno.test("swarm-files: объект пишется один раз — повт
 
 Deno.test("swarm-files: без ссылки, со ссылкой на чтение или на чужой объект — 403", async () => {
   const { cfg, tok } = await setup();
-  const put = (t: string) => handle(new Request(at(`/f/${K}`, t), { method: "PUT", body: "abc" }), cfg);
+  const put = (t: string) =>
+    handle(new Request(at(`/f/${K}`, t), { method: "PUT", body: "abc" }), cfg);
   assertEquals((await put("")).status, 403);
   assertEquals((await put(await tok({ op: "get" }))).status, 403);
   const other = await signFileToken(
@@ -184,4 +195,19 @@ Deno.test("swarm-files: второй PUT в тот же объект не зам
   assertEquals((await put(1)).status, 201);
   assertEquals((await put(2)).status, 409);
   assertEquals(Array.from(await Deno.readFile(`${cfg.dataDir}/${K}`)), [1]);
+});
+
+Deno.test("swarm-files: без жёстких ссылок объект кладётся копированием, существующий не заменяется", async () => {
+  const dir = await Deno.makeTempDir();
+  const noLink = () => Promise.reject(new Deno.errors.PermissionDenied("link"));
+  await Deno.writeFile(`${dir}/a.part-1`, new Uint8Array([1, 2]));
+  assertEquals(await publishPart(`${dir}/a.part-1`, `${dir}/a`, noLink), true);
+  assertEquals(Array.from(await Deno.readFile(`${dir}/a`)), [1, 2]);
+  await Deno.writeFile(`${dir}/a.part-2`, new Uint8Array([9]));
+  assertEquals(await publishPart(`${dir}/a.part-2`, `${dir}/a`, noLink), false);
+  assertEquals(Array.from(await Deno.readFile(`${dir}/a`)), [1, 2]);
+  assertEquals((await Array.fromAsync(Deno.readDir(dir))).map((e) => e.name), [
+    "a",
+  ]);
+  await Deno.remove(dir, { recursive: true });
 });
